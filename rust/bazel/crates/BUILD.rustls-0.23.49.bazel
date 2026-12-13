@@ -21,11 +21,14 @@ cargo_toml_env_vars(
 )
 
 rust_library(
-    name = "aws_lc_sys",
+    name = "rustls",
     srcs = glob(
         include = ["**/*.rs"],
         allow_empty = True,
     ),
+    aliases = {
+        "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types": "pki_types",
+    },
     compile_data = glob(
         include = ["**"],
         allow_empty = True,
@@ -39,7 +42,12 @@ rust_library(
         ],
     ),
     crate_features = [
-        "prebuilt-nasm",
+        "aws-lc-rs",
+        "aws_lc_rs",
+        "log",
+        "logging",
+        "std",
+        "tls12",
     ],
     crate_root = "src/lib.rs",
     edition = "2021",
@@ -51,7 +59,7 @@ rust_library(
     ],
     tags = [
         "cargo-bazel",
-        "crate-name=aws-lc-sys",
+        "crate-name=rustls",
         "manual",
         "noclippy",
         "norustfmt",
@@ -65,9 +73,16 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "0.47.0",
+    version = "0.23.49",
     deps = [
-        ":build_script_main",
+        ":build_script_build",
+        "@sdk_vendor__aws-lc-rs-1.20.0//:aws_lc_rs",
+        "@sdk_vendor__log-0.4.35//:log",
+        "@sdk_vendor__once_cell-1.21.4//:once_cell",
+        "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types",
+        "@sdk_vendor__rustls-webpki-0.103.17//:webpki",
+        "@sdk_vendor__subtle-2.6.1//:subtle",
+        "@sdk_vendor__zeroize-1.9.2//:zeroize",
     ],
 )
 
@@ -77,15 +92,6 @@ cargo_build_script(
         include = ["**/*.rs"],
         allow_empty = True,
     ),
-    build_script_env = select({
-        "@rules_rust//rust/platform:aarch64-pc-windows-msvc": {
-            "CC_aarch64_pc_windows_msvc": "$(execpath @windows_cpp_toolchain//:clang_cl)",  # aarch64-pc-windows-msvc
-            "NUM_JOBS": "8",
-        },
-        "//conditions:default": {
-            "NUM_JOBS": "8",
-        },
-    }),
     build_script_env_files = [
         ":cargo_toml_env_vars",
     ],
@@ -103,10 +109,15 @@ cargo_build_script(
         ],
     ),
     crate_features = [
-        "prebuilt-nasm",
+        "aws-lc-rs",
+        "aws_lc_rs",
+        "log",
+        "logging",
+        "std",
+        "tls12",
     ],
-    crate_name = "build_script_main",
-    crate_root = "builder/main.rs",
+    crate_name = "build_script_build",
+    crate_root = "build.rs",
     data = glob(
         include = ["**"],
         allow_empty = True,
@@ -118,17 +129,13 @@ cargo_build_script(
             "WORKSPACE",
             "WORKSPACE.bazel",
         ],
-    ) + select({
-        "@rules_rust//rust/platform:aarch64-pc-windows-msvc": [
-            "@windows_cpp_toolchain//:clang_cl",  # aarch64-pc-windows-msvc
-            "@windows_cpp_toolchain//:clang_files",  # aarch64-pc-windows-msvc
-        ],
-        "//conditions:default": [],
-    }),
+    ),
     edition = "2021",
     emit_warnings = False,
-    links = "aws_lc_0_47_0",
-    pkg_name = "aws-lc-sys",
+    link_deps = [
+        "@sdk_vendor__aws-lc-rs-1.20.0//:aws_lc_rs",
+    ],
+    pkg_name = "rustls",
     rustc_env_files = [
         ":cargo_toml_env_vars",
     ],
@@ -137,37 +144,17 @@ cargo_build_script(
     ],
     tags = [
         "cargo-bazel",
-        "crate-name=aws-lc-sys",
+        "crate-name=rustls",
         "manual",
         "noclippy",
         "norustfmt",
     ],
-    version = "0.47.0",
+    version = "0.23.49",
     visibility = ["//visibility:private"],
-    deps = [
-        "@sdk_vendor__cc-1.14.0//:cc",
-        "@sdk_vendor__cmake-0.1.58//:cmake",
-        "@sdk_vendor__dunce-1.0.5//:dunce",
-        "@sdk_vendor__fs_extra-1.3.0//:fs_extra",
-    ] + select({
-        "@rules_rust//rust/platform:aarch64-apple-darwin": [
-            "@sdk_vendor__pkg-config-0.3.34//:pkg_config",  # cfg(unix)
-        ],
-        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [
-            "@sdk_vendor__pkg-config-0.3.34//:pkg_config",  # cfg(unix)
-        ],
-        "@rules_rust//rust/platform:x86_64-apple-darwin": [
-            "@sdk_vendor__pkg-config-0.3.34//:pkg_config",  # cfg(unix)
-        ],
-        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [
-            "@sdk_vendor__pkg-config-0.3.34//:pkg_config",  # cfg(unix)
-        ],
-        "//conditions:default": [],
-    }),
 )
 
 alias(
-    name = "build_script_main",
+    name = "build_script_build",
     actual = ":_bs",
     tags = ["manual"],
 )

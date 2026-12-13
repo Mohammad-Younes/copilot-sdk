@@ -3657,10 +3657,7 @@ impl Client {
             pending.extend_from_slice(&chunk[..count]);
             let mut rest = pending.as_slice();
             loop {
-                if let Some(newline) = rest[..rest.len().min(CHUNK_SIZE)]
-                    .iter()
-                    .position(|&byte| byte == b'\n')
-                {
+                if let Some(newline) = memchr::memchr(b'\n', &rest[..rest.len().min(CHUNK_SIZE)]) {
                     let line = rest[..newline]
                         .strip_suffix(b"\r")
                         .unwrap_or(&rest[..newline]);

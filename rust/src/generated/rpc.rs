@@ -1313,6 +1313,10 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         &["nextActionPrediction", "updateInput"],
     ),
     (
+        "session.nextActionPrediction.suggest",
+        &["nextActionPrediction", "suggest"],
+    ),
+    (
         "session.nextActionPrediction.reportSessions",
         &["nextActionPrediction", "reportSessions"],
     ),
@@ -10964,6 +10968,64 @@ impl<'a> ClientRpcMcpRegistry<'a> {
         let wire_params = serde_json::to_value(params)?;
         self.client
             .call_typed(rpc_methods::MCP_REGISTRY_CANCEL, Some(wire_params))
+            .await
+    }
+
+    /// Resolves the enterprise MCP registry policy for a host that starts MCP servers outside a runtime session. The runtime resolves the account's credential, fetches the policy for the repository at `cwd`, and keeps each credential it resolves redacted from runtime output until the calling connection closes. The credential never crosses the boundary. A policy fetch failure resolves a policy that blocks every non-default server.
+    ///
+    /// Wire method: `mcp.registry.resolvePolicy`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - The account and workspace whose MCP registry policy a host applies to servers it starts itself.
+    ///
+    /// # Returns
+    ///
+    /// The resolved MCP registry policy, its telemetry metadata, and its log messages.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn resolve_policy(
+        &self,
+        params: McpRegistryResolvePolicyRequest,
+    ) -> Result<McpRegistryResolvePolicyResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::MCP_REGISTRY_RESOLVEPOLICY, Some(wire_params))
+            .await
+    }
+
+    /// Removes the non-default MCP servers that a resolved registry policy blocks from a configuration. A registry policy asks each configured registry about each non-default server. Default servers always pass. The call keeps no state, so a host may filter several configurations with one policy.
+    ///
+    /// Wire method: `mcp.registry.filterConfig`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - An MCP server configuration to filter through a resolved registry policy.
+    ///
+    /// # Returns
+    ///
+    /// The configuration with blocked servers removed, and the policy decision for each non-default server.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn filter_config(
+        &self,
+        params: McpRegistryFilterConfigRequest,
+    ) -> Result<McpRegistryFilterConfigResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::MCP_REGISTRY_FILTERCONFIG, Some(wire_params))
             .await
     }
 }
@@ -28049,6 +28111,32 @@ impl<'a> SessionRpcNextActionPrediction<'a> {
             )
             .await?;
         Ok(())
+    }
+
+    /// Asks for a Next Action Prediction suggestion now: a reply while the agent waits, a steer while it works, or the rest of what the user is typing. Report the input with `updateInput` first. Waits for the prediction, whose suggestion is also published in `next_action_prediction.changed`.
+    ///
+    /// Wire method: `session.nextActionPrediction.suggest`.
+    ///
+    /// # Returns
+    ///
+    /// What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn suggest(&self) -> Result<NextActionPredictionSuggestResult, Error> {
+        let wire_params = serde_json::json!({ "sessionId": self.session.id() });
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_NEXTACTIONPREDICTION_SUGGEST,
+                Some(wire_params),
+            )
+            .await
     }
 
     /// Replaces the host client's typed external-session context for this session's Next Action Prediction. The data stays in memory until replaced or the session ends.

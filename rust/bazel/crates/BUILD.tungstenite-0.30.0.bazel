@@ -120,7 +120,7 @@ rust_library(
         "@sdk_vendor__thiserror-2.0.21//:thiserror",
     ] + select({
         "@rules_rust//rust/platform:aarch64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # aarch64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # aarch64-apple-darwin
             "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types",  # aarch64-apple-darwin
         ],
         "@rules_rust//rust/platform:aarch64-pc-windows-msvc": [
@@ -130,7 +130,7 @@ rust_library(
             "@sdk_vendor__native-tls-0.2.18//:native_tls",  # aarch64-unknown-linux-gnu
         ],
         "@rules_rust//rust/platform:x86_64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # x86_64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # x86_64-apple-darwin
             "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types",  # x86_64-apple-darwin
         ],
         "@rules_rust//rust/platform:x86_64-pc-windows-msvc": [

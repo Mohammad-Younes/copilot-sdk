@@ -89,6 +89,7 @@ export type {
     NextActionPredictionOptions,
     NextActionPredictionReportInteractionRequest,
     NextActionPredictionReportSessionsRequest,
+    NextActionPredictionSuggestResult,
     NextActionPredictionUpdateInputRequest,
     NextActionReportedSession,
     NextActionReportedTurn,

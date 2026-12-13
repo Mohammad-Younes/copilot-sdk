@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "indexmap-2.14.2",
-    actual = "@sdk_vendor__indexmap-2.14.2//:indexmap",
+    name = "memchr-2.8.4",
+    actual = "@sdk_vendor__memchr-2.8.4//:memchr",
     tags = ["manual"],
 )

@@ -81,7 +81,10 @@ public class SessionMcpOptions {
      * </ul>
      * If not set and the client is in {@link CopilotClientMode#EMPTY EMPTY} mode,
      * the SDK defaults to {@code "in-memory"} for safe multitenant behavior. In
-     * other modes this field is left unset.
+     * other modes this field is left unset, so resuming a session that is still
+     * loaded keeps its current storage. For new or cold-resumed CLI server
+     * sessions, grants are shared through the server's configuration home:
+     * {@code --config-dir}, then {@code COPILOT_HOME}, then {@code ~/.copilot}.
      *
      * @param oauthTokenStorage
      *            the storage mode

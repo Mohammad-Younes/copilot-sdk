@@ -88,12 +88,12 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "1.54.1",
+    version = "1.54.2",
     deps = [
         "@sdk_vendor__bytes-1.12.2//:bytes",
-        "@sdk_vendor__mio-1.2.5//:mio",
+        "@sdk_vendor__mio-1.2.6//:mio",
         "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",
-        "@sdk_vendor__socket2-0.6.5//:socket2",
+        "@sdk_vendor__socket2-0.6.7//:socket2",
     ] + select({
         "@rules_rust//rust/platform:aarch64-apple-darwin": [
             "@sdk_vendor__libc-0.2.191//:libc",  # aarch64-apple-darwin

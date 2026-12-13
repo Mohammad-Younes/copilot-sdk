@@ -68,7 +68,7 @@ rust_library(
     deps = [
         "@sdk_vendor__futures-core-0.3.34//:futures_core",
         "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",
-        "@sdk_vendor__tokio-1.54.1//:tokio",
+        "@sdk_vendor__tokio-1.54.2//:tokio",
         "@sdk_vendor__tokio-util-0.7.20//:tokio_util",
     ],
 )

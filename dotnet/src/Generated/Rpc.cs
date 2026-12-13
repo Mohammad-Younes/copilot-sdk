@@ -24468,6 +24468,178 @@ internal sealed class McpRegistryCancelRequest
     public long RequestId { get; set; }
 }
 
+/// <summary>A log message the host writes to its own log.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryPolicyLog
+{
+    /// <summary>Message severity.</summary>
+    [JsonPropertyName("level")]
+    public McpRegistryPolicyLogLevel Level { get; set; }
+
+    /// <summary>Message text.</summary>
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>A resolved MCP registry policy. Send it back unchanged to `mcp.registry.filterConfig`.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryPolicy
+{
+    /// <summary>How the policy filters servers.</summary>
+    [JsonPropertyName("filterKind")]
+    public McpRegistryPolicyFilterKind FilterKind { get; set; }
+
+    /// <summary>The policy outcome for telemetry, such as `registry`, `no_org_plan`, or `policy_fetch_error`.</summary>
+    [JsonPropertyName("outcome")]
+    public string Outcome { get; set; } = string.Empty;
+
+    /// <summary>Registries that decide which non-default servers are allowed.</summary>
+    [JsonPropertyName("registryUrls")]
+    public IList<string> RegistryUrls { get => field ??= []; set; }
+}
+
+/// <summary>The resolved MCP registry policy, its telemetry metadata, and its log messages.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryResolvePolicyResult
+{
+    /// <summary>Milliseconds the policy resolution took.</summary>
+    [JsonPropertyName("durationMs")]
+    public long DurationMs { get; set; }
+
+    /// <summary>Error text when the policy fetch failed.</summary>
+    [JsonPropertyName("errorMessage")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>Error category when the policy fetch failed.</summary>
+    [JsonPropertyName("errorType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorType { get; set; }
+
+    /// <summary>True when `authInfo` resolved a non-empty GitHub credential. The credential stays in the runtime.</summary>
+    [JsonPropertyName("hasGitHubToken")]
+    public bool HasGitHubToken { get; set; }
+
+    /// <summary>Log messages from the policy resolution, in order.</summary>
+    [JsonPropertyName("logs")]
+    public IList<McpRegistryPolicyLog> Logs { get => field ??= []; set; }
+
+    /// <summary>Number of organizations in the policy, when the policy was fetched.</summary>
+    [JsonPropertyName("orgCount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? OrgCount { get; set; }
+
+    /// <summary>The policy to pass to `mcp.registry.filterConfig`.</summary>
+    [JsonPropertyName("policy")]
+    public McpRegistryPolicy Policy { get => field ??= new(); set; }
+
+    /// <summary>Number of configured registries, when the policy was fetched.</summary>
+    [JsonPropertyName("registryCount")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? RegistryCount { get; set; }
+
+    /// <summary>HTTP status of a failed policy fetch.</summary>
+    [JsonPropertyName("statusCode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? StatusCode { get; set; }
+}
+
+/// <summary>The account and workspace whose MCP registry policy a host applies to servers it starts itself.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryResolvePolicyRequest
+{
+    /// <summary>The account whose policy applies, carried opaquely as the host's `AuthInfo`. The runtime resolves its credential and never returns it. Omitted resolves the policy without a credential.</summary>
+    [JsonPropertyName("authInfo")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? AuthInfo { get; set; }
+
+    /// <summary>Working directory whose repository selects the organization policy. A missing or relative path uses the runtime process directory.</summary>
+    [JsonPropertyName("cwd")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Cwd { get; set; }
+
+    /// <summary>The session's third-party MCP policy, as `session.mcp.getThirdPartyPolicy` reports it.</summary>
+    [JsonPropertyName("mcp3pEnabled")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Mcp3pEnabled { get; set; }
+
+    /// <summary>A runtime session whose current credential is preferred when it matches `authInfo`. Omitted, unknown, or mismatched sessions resolve the credential from `authInfo` alone.</summary>
+    [JsonPropertyName("sessionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SessionId { get; set; }
+
+    /// <summary>User agent for the policy request. Omitted uses the runtime default.</summary>
+    [JsonPropertyName("userAgent")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserAgent { get; set; }
+}
+
+/// <summary>MCP server allowed by policy, with server name and optional PII-free explanatory note.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class McpAllowedServer
+{
+    /// <summary>Allowed server name.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>PII-free note explaining why the server was allowed.</summary>
+    [JsonPropertyName("redactedNote")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RedactedNote { get; set; }
+}
+
+/// <summary>MCP server filtered by policy, with name, reason, and optional redacted reason.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class McpFilteredServer
+{
+    /// <summary>Filtered server name.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Human-readable filter reason.</summary>
+    [JsonPropertyName("reason")]
+    public string Reason { get; set; } = string.Empty;
+
+    /// <summary>PII-free filter reason.</summary>
+    [JsonPropertyName("redactedReason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RedactedReason { get; set; }
+}
+
+/// <summary>The configuration with blocked servers removed, and the policy decision for each non-default server.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryFilterConfigResult
+{
+    /// <summary>Non-default servers that the policy allowed.</summary>
+    [JsonPropertyName("allowedServers")]
+    public IList<McpAllowedServer> AllowedServers { get => field ??= []; set; }
+
+    /// <summary>The request configuration without the blocked servers. Other servers and fields are unchanged.</summary>
+    [JsonPropertyName("config")]
+    public JsonElement Config { get; set; } = JsonElement.Parse("null");
+
+    /// <summary>Servers that the policy blocked.</summary>
+    [JsonPropertyName("filteredServers")]
+    public IList<McpFilteredServer> FilteredServers { get => field ??= []; set; }
+
+    /// <summary>Log messages from the filter, in order.</summary>
+    [JsonPropertyName("logs")]
+    public IList<McpRegistryPolicyLog> Logs { get => field ??= []; set; }
+}
+
+/// <summary>An MCP server configuration to filter through a resolved registry policy.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class McpRegistryFilterConfigRequest
+{
+    /// <summary>The configuration to filter, with `mcpServers` keyed by server name. An in-process server carries `serverInstance` as a boolean marker.</summary>
+    [JsonPropertyName("config")]
+    public JsonElement Config { get; set; } = JsonElement.Parse("null");
+
+    /// <summary>The policy from `mcp.registry.resolvePolicy`.</summary>
+    [JsonPropertyName("policy")]
+    public McpRegistryPolicy Policy { get => field ??= new(); set; }
+}
+
 /// <summary>An OAuth client a server configuration pins, without its secret.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class McpOauthStaticClientConfig
@@ -36571,20 +36743,6 @@ internal sealed class SessionMcpMoveLoadingToBackgroundRequest
     public string SessionId { get; set; } = string.Empty;
 }
 
-/// <summary>MCP server allowed by policy, with server name and optional PII-free explanatory note.</summary>
-[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
-public sealed class McpAllowedServer
-{
-    /// <summary>Allowed server name.</summary>
-    [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
-
-    /// <summary>PII-free note explaining why the server was allowed.</summary>
-    [JsonPropertyName("redactedNote")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RedactedNote { get; set; }
-}
-
 /// <summary>MCP server whose connection attempt failed.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class McpFailedServer
@@ -36597,24 +36755,6 @@ public sealed class McpFailedServer
     /// <summary>The config key of the server that failed to connect.</summary>
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
-}
-
-/// <summary>MCP server filtered by policy, with name, reason, and optional redacted reason.</summary>
-[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
-public sealed class McpFilteredServer
-{
-    /// <summary>Filtered server name.</summary>
-    [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
-
-    /// <summary>Human-readable filter reason.</summary>
-    [JsonPropertyName("reason")]
-    public string Reason { get; set; } = string.Empty;
-
-    /// <summary>PII-free filter reason.</summary>
-    [JsonPropertyName("redactedReason")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RedactedReason { get; set; }
 }
 
 /// <summary>MCP server startup filtering result.</summary>
@@ -47651,7 +47791,7 @@ public sealed class SessionUpdateEventOptions
     public bool? Streaming { get; set; }
 }
 
-/// <summary>Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch.</summary>
+/// <summary>Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch. The `suggest*` switches turn off only automatic suggestions, never a `suggest` request.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class NextActionPredictionOptions
 {
@@ -47669,6 +47809,31 @@ public sealed class NextActionPredictionOptions
     [JsonPropertyName("enabled")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Enabled { get; set; }
+
+    /// <summary>Suggest answers to the agent's `ask_user` questions; defaults to true.</summary>
+    [JsonPropertyName("suggestAnswers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SuggestAnswers { get; set; }
+
+    /// <summary>Suggest a response to the agent's plan review; defaults to true.</summary>
+    [JsonPropertyName("suggestPlanReviews")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SuggestPlanReviews { get; set; }
+
+    /// <summary>Redraft the suggested reply when the user pauses typing; defaults to true.</summary>
+    [JsonPropertyName("suggestRedrafts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SuggestRedrafts { get; set; }
+
+    /// <summary>Suggest a reply when the agent hands back; defaults to true.</summary>
+    [JsonPropertyName("suggestReplies")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SuggestReplies { get; set; }
+
+    /// <summary>Suggest steers while the agent works; defaults to true.</summary>
+    [JsonPropertyName("suggestSteers")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SuggestSteers { get; set; }
 
     /// <summary>The user's consent to read their Work IQ mail, chats and meetings; defaults to false.</summary>
     [JsonPropertyName("workIq")]
@@ -56357,6 +56522,11 @@ internal sealed class NextActionPredictionReportInteractionRequest
     [JsonPropertyName("sessionId")]
     public string SessionId { get; set; } = string.Empty;
 
+    /// <summary>For `applied`, the suggestion's `text`, so the edits are measured even once the runtime no longer has the suggestion.</summary>
+    [JsonPropertyName("suggestedText")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SuggestedText { get; set; }
+
     /// <summary>The suggestion's `id`.</summary>
     [JsonPropertyName("suggestionId")]
     public string SuggestionId { get; set; } = string.Empty;
@@ -56400,6 +56570,30 @@ internal sealed class NextActionPredictionUpdateInputRequest
     /// <summary>Bumped on every change; an older version never overwrites a newer one.</summary>
     [JsonPropertyName("version")]
     public long Version { get; set; }
+}
+
+/// <summary>What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class NextActionPredictionSuggestResult
+{
+    /// <summary>Why there is no suggestion, set exactly when `suggestionId` is absent: `disabled` (suggestions are off), `ineligible` (none can be made now), `declined` (the prediction offered nothing that still fits), `failed` or `cancelled` (newer context replaced it).</summary>
+    [JsonPropertyName("reason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reason { get; set; }
+
+    /// <summary>The suggestion's `id`: the open suggestion that already fits, or the one a prediction made. Absent exactly when `reason` is set.</summary>
+    [JsonPropertyName("suggestionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SuggestionId { get; set; }
+}
+
+/// <summary>Identifies the target session.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionNextActionPredictionSuggestRequest
+{
+    /// <summary>Target session identifier.</summary>
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = string.Empty;
 }
 
 /// <summary>A turn of a reported session: what the user sent and the agent's reply.</summary>
@@ -70672,6 +70866,135 @@ internal readonly struct McpConfigReadView : IEquatable<McpConfigReadView>
         public override void Write(Utf8JsonWriter writer, McpConfigReadView value, JsonSerializerOptions options)
         {
             GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(McpConfigReadView));
+        }
+    }
+}
+
+
+/// <summary>Severity of an MCP registry policy log message.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+internal readonly struct McpRegistryPolicyLogLevel : IEquatable<McpRegistryPolicyLogLevel>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="McpRegistryPolicyLogLevel"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="McpRegistryPolicyLogLevel"/>.</param>
+    [JsonConstructor]
+    public McpRegistryPolicyLogLevel(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="McpRegistryPolicyLogLevel"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Diagnostic detail.</summary>
+    public static McpRegistryPolicyLogLevel Debug { get; } = new("debug");
+
+    /// <summary>A condition the user should see.</summary>
+    public static McpRegistryPolicyLogLevel Warning { get; } = new("warning");
+
+    /// <summary>Returns a value indicating whether two <see cref="McpRegistryPolicyLogLevel"/> instances are equivalent.</summary>
+    public static bool operator ==(McpRegistryPolicyLogLevel left, McpRegistryPolicyLogLevel right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="McpRegistryPolicyLogLevel"/> instances are not equivalent.</summary>
+    public static bool operator !=(McpRegistryPolicyLogLevel left, McpRegistryPolicyLogLevel right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is McpRegistryPolicyLogLevel other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(McpRegistryPolicyLogLevel other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{McpRegistryPolicyLogLevel}"/> for serializing <see cref="McpRegistryPolicyLogLevel"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<McpRegistryPolicyLogLevel>
+    {
+        /// <inheritdoc />
+        public override McpRegistryPolicyLogLevel Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, McpRegistryPolicyLogLevel value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(McpRegistryPolicyLogLevel));
+        }
+    }
+}
+
+
+/// <summary>How a resolved MCP registry policy filters servers.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+internal readonly struct McpRegistryPolicyFilterKind : IEquatable<McpRegistryPolicyFilterKind>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="McpRegistryPolicyFilterKind"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="McpRegistryPolicyFilterKind"/>.</param>
+    [JsonConstructor]
+    public McpRegistryPolicyFilterKind(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="McpRegistryPolicyFilterKind"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>The policy allows every server.</summary>
+    public static McpRegistryPolicyFilterKind Noop { get; } = new("noop");
+
+    /// <summary>The policy blocks every non-default server.</summary>
+    public static McpRegistryPolicyFilterKind BlockAll { get; } = new("block_all");
+
+    /// <summary>The policy allows only non-default servers that a configured registry lists.</summary>
+    public static McpRegistryPolicyFilterKind Registry { get; } = new("registry");
+
+    /// <summary>Returns a value indicating whether two <see cref="McpRegistryPolicyFilterKind"/> instances are equivalent.</summary>
+    public static bool operator ==(McpRegistryPolicyFilterKind left, McpRegistryPolicyFilterKind right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="McpRegistryPolicyFilterKind"/> instances are not equivalent.</summary>
+    public static bool operator !=(McpRegistryPolicyFilterKind left, McpRegistryPolicyFilterKind right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is McpRegistryPolicyFilterKind other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(McpRegistryPolicyFilterKind other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{McpRegistryPolicyFilterKind}"/> for serializing <see cref="McpRegistryPolicyFilterKind"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<McpRegistryPolicyFilterKind>
+    {
+        /// <inheritdoc />
+        public override McpRegistryPolicyFilterKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, McpRegistryPolicyFilterKind value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(McpRegistryPolicyFilterKind));
         }
     }
 }
@@ -91058,6 +91381,33 @@ public sealed class ServerMcpRegistryApi
         var request = new McpRegistryCancelRequest { RequestId = requestId };
         return await CopilotClient.InvokeRpcAsync<McpRegistryCancelResult>(_rpc, "mcp.registry.cancel", [request], cancellationToken);
     }
+
+    /// <summary>Resolves the enterprise MCP registry policy for a host that starts MCP servers outside a runtime session. The runtime resolves the account's credential, fetches the policy for the repository at `cwd`, and keeps each credential it resolves redacted from runtime output until the calling connection closes. The credential never crosses the boundary. A policy fetch failure resolves a policy that blocks every non-default server.</summary>
+    /// <param name="authInfo">The account whose policy applies, carried opaquely as the host's `AuthInfo`. The runtime resolves its credential and never returns it. Omitted resolves the policy without a credential.</param>
+    /// <param name="sessionId">A runtime session whose current credential is preferred when it matches `authInfo`. Omitted, unknown, or mismatched sessions resolve the credential from `authInfo` alone.</param>
+    /// <param name="mcp3pEnabled">The session's third-party MCP policy, as `session.mcp.getThirdPartyPolicy` reports it.</param>
+    /// <param name="cwd">Working directory whose repository selects the organization policy. A missing or relative path uses the runtime process directory.</param>
+    /// <param name="userAgent">User agent for the policy request. Omitted uses the runtime default.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>The resolved MCP registry policy, its telemetry metadata, and its log messages.</returns>
+    internal async Task<McpRegistryResolvePolicyResult> ResolvePolicyAsync(object? authInfo = null, string? sessionId = null, bool? mcp3pEnabled = null, string? cwd = null, string? userAgent = null, CancellationToken cancellationToken = default)
+    {
+        var request = new McpRegistryResolvePolicyRequest { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo), SessionId = sessionId, Mcp3pEnabled = mcp3pEnabled, Cwd = cwd, UserAgent = userAgent };
+        return await CopilotClient.InvokeRpcAsync<McpRegistryResolvePolicyResult>(_rpc, "mcp.registry.resolvePolicy", [request], cancellationToken);
+    }
+
+    /// <summary>Removes the non-default MCP servers that a resolved registry policy blocks from a configuration. A registry policy asks each configured registry about each non-default server. Default servers always pass. The call keeps no state, so a host may filter several configurations with one policy.</summary>
+    /// <param name="policy">The policy from `mcp.registry.resolvePolicy`.</param>
+    /// <param name="config">The configuration to filter, with `mcpServers` keyed by server name. An in-process server carries `serverInstance` as a boolean marker.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>The configuration with blocked servers removed, and the policy decision for each non-default server.</returns>
+    internal async Task<McpRegistryFilterConfigResult> FilterConfigAsync(McpRegistryPolicy policy, object? config, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+
+        var request = new McpRegistryFilterConfigRequest { Policy = policy, Config = CopilotClient.ToJsonElementForWire(config) ?? JsonElement.Parse("null") };
+        return await CopilotClient.InvokeRpcAsync<McpRegistryFilterConfigResult>(_rpc, "mcp.registry.filterConfig", [request], cancellationToken);
+    }
 }
 
 /// <summary>Provides server-scoped McpOauth APIs.</summary>
@@ -101040,13 +101390,14 @@ public sealed class NextActionPredictionApi
     /// <param name="requestId">For `applied` to a question or plan, its completed request ID. Mutually exclusive with `messageId`.</param>
     /// <param name="messageId">For `applied` to a message, the ordinary send's message ID. Report after its `user.message` event.</param>
     /// <param name="reason">Optional explanation for a dismissal, retained only in private learning.</param>
+    /// <param name="suggestedText">For `applied`, the suggestion's `text`, so the edits are measured even once the runtime no longer has the suggestion.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
-    public async Task ReportInteractionAsync(string suggestionId, NextActionInteractionAction action, string? requestId = null, string? messageId = null, string? reason = null, CancellationToken cancellationToken = default)
+    public async Task ReportInteractionAsync(string suggestionId, NextActionInteractionAction action, string? requestId = null, string? messageId = null, string? reason = null, string? suggestedText = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(suggestionId);
         _session.ThrowIfDisposed();
 
-        var request = new NextActionPredictionReportInteractionRequest { SessionId = _session.SessionId, SuggestionId = suggestionId, Action = action, RequestId = requestId, MessageId = messageId, Reason = reason };
+        var request = new NextActionPredictionReportInteractionRequest { SessionId = _session.SessionId, SuggestionId = suggestionId, Action = action, RequestId = requestId, MessageId = messageId, Reason = reason, SuggestedText = suggestedText };
         await CopilotClient.InvokeRpcAsync(_session.Rpc, "session.nextActionPrediction.reportInteraction", [request], cancellationToken);
     }
 
@@ -101066,6 +101417,17 @@ public sealed class NextActionPredictionApi
 
         var request = new NextActionPredictionUpdateInputRequest { SessionId = _session.SessionId, InputId = inputId, Version = version, Length = length, Focused = focused, RequestId = requestId, QuestionId = questionId, Text = text };
         await CopilotClient.InvokeRpcAsync(_session.Rpc, "session.nextActionPrediction.updateInput", [request], cancellationToken);
+    }
+
+    /// <summary>Asks for a Next Action Prediction suggestion now: a reply while the agent waits, a steer while it works, or the rest of what the user is typing. Report the input with `updateInput` first. Waits for the prediction, whose suggestion is also published in `next_action_prediction.changed`.</summary>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.</returns>
+    public async Task<NextActionPredictionSuggestResult> SuggestAsync(CancellationToken cancellationToken = default)
+    {
+        _session.ThrowIfDisposed();
+
+        var request = new SessionNextActionPredictionSuggestRequest { SessionId = _session.SessionId };
+        return await CopilotClient.InvokeRpcAsync<NextActionPredictionSuggestResult>(_session.Rpc, "session.nextActionPrediction.suggest", [request], cancellationToken);
     }
 
     /// <summary>Replaces the host client's typed external-session context for this session's Next Action Prediction. The data stays in memory until replaced or the session ends.</summary>
@@ -103543,7 +103905,13 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(McpRegisterExternalClientRequest))]
 [JsonSerializable(typeof(McpRegistryCancelRequest))]
 [JsonSerializable(typeof(McpRegistryCancelResult))]
+[JsonSerializable(typeof(McpRegistryFilterConfigRequest))]
+[JsonSerializable(typeof(McpRegistryFilterConfigResult))]
+[JsonSerializable(typeof(McpRegistryPolicy))]
+[JsonSerializable(typeof(McpRegistryPolicyLog))]
 [JsonSerializable(typeof(McpRegistryRequestIdResult))]
+[JsonSerializable(typeof(McpRegistryResolvePolicyRequest))]
+[JsonSerializable(typeof(McpRegistryResolvePolicyResult))]
 [JsonSerializable(typeof(McpRegistrySearchRequest))]
 [JsonSerializable(typeof(McpRegistrySearchResult))]
 [JsonSerializable(typeof(McpReleaseSessionDisableRequest))]
@@ -103732,6 +104100,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(NextActionPredictionOptions))]
 [JsonSerializable(typeof(NextActionPredictionReportInteractionRequest))]
 [JsonSerializable(typeof(NextActionPredictionReportSessionsRequest))]
+[JsonSerializable(typeof(NextActionPredictionSuggestResult))]
 [JsonSerializable(typeof(NextActionPredictionUpdateInputRequest))]
 [JsonSerializable(typeof(NextActionReportedSession))]
 [JsonSerializable(typeof(NextActionReportedTurn))]
@@ -104412,6 +104781,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionNameGenerateResult))]
 [JsonSerializable(typeof(SessionNameGetRequest))]
 [JsonSerializable(typeof(SessionNameMatch))]
+[JsonSerializable(typeof(SessionNextActionPredictionSuggestRequest))]
 [JsonSerializable(typeof(SessionOpenAgentOptions))]
 [JsonSerializable(typeof(SessionOpenEventOptions))]
 [JsonSerializable(typeof(SessionOpenExecutionOptions))]

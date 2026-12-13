@@ -35,7 +35,9 @@ public record SessionNextActionPredictionReportInteractionParams(
     /** For `applied` to a message, the ordinary send's message ID. Report after its `user.message` event. */
     @JsonProperty("messageId") String messageId,
     /** Optional explanation for a dismissal, retained only in private learning. */
-    @JsonProperty("reason") String reason
+    @JsonProperty("reason") String reason,
+    /** For `applied`, the suggestion's `text`, so the edits are measured even once the runtime no longer has the suggestion. */
+    @JsonProperty("suggestedText") String suggestedText
 ) {
 
     /**
@@ -65,6 +67,7 @@ public record SessionNextActionPredictionReportInteractionParams(
         private String requestId;
         private String messageId;
         private String reason;
+        private String suggestedText;
 
         /**
          * Sets the {@code sessionId} property.
@@ -139,6 +142,18 @@ public record SessionNextActionPredictionReportInteractionParams(
         }
 
         /**
+         * Sets the {@code suggestedText} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestedText(String value) {
+            this.suggestedText = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -147,7 +162,7 @@ public record SessionNextActionPredictionReportInteractionParams(
         public SessionNextActionPredictionReportInteractionParams build() {
             if (suggestionId == null) throw new IllegalStateException("Missing required property: suggestionId");
             if (action == null) throw new IllegalStateException("Missing required property: action");
-            return new SessionNextActionPredictionReportInteractionParams(sessionId, suggestionId, action, requestId, messageId, reason);
+            return new SessionNextActionPredictionReportInteractionParams(sessionId, suggestionId, action, requestId, messageId, reason, suggestedText);
         }
     }
 }

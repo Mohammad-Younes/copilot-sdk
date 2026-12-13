@@ -4749,8 +4749,10 @@ export interface SessionMcpOptions {
      * Controls how MCP OAuth tokens are stored for this session.
      * - `"persistent"` — tokens are stored in the OS keychain (shared across sessions)
      * - `"in-memory"` — tokens are stored in memory and discarded when the session ends
-     *
-     * @default "in-memory"
+     * When unset, empty mode sends `"in-memory"`. In other modes, resuming a
+     * session that is still loaded keeps its current storage. For new or cold-resumed
+     * CLI server sessions, grants are shared through the server's configuration home:
+     * `--config-dir`, then `COPILOT_HOME`, then `~/.copilot`.
      */
     oauthTokenStorage?: "persistent" | "in-memory";
     /**

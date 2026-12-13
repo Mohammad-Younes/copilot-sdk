@@ -456,7 +456,10 @@ type SessionMCPOptions struct {
 	// Servers configures MCP servers for the session
 	Servers map[string]MCPServerConfig
 	// OAuthTokenStorage controls how MCP OAuth tokens are stored for this session.
-	// When empty, the runtime default ("in-memory") is used.
+	// When unset, [ModeEmpty] sends "in-memory". In other modes, resuming a
+	// session that is still loaded keeps its current storage. For new or cold-resumed
+	// CLI server sessions, grants are shared through the server's configuration home:
+	// --config-dir, then COPILOT_HOME, then ~/.copilot.
 	OAuthTokenStorage string
 	// AuthClientIDMetadataURL identifies the host for MCP OAuth authorization.
 	// When empty, no host identity is supplied.

@@ -866,6 +866,10 @@ pub mod rpc_methods {
     pub(crate) const MCP_REGISTRY_SEARCH: &str = "mcp.registry.search";
     /// `mcp.registry.cancel`
     pub(crate) const MCP_REGISTRY_CANCEL: &str = "mcp.registry.cancel";
+    /// `mcp.registry.resolvePolicy`
+    pub(crate) const MCP_REGISTRY_RESOLVEPOLICY: &str = "mcp.registry.resolvePolicy";
+    /// `mcp.registry.filterConfig`
+    pub(crate) const MCP_REGISTRY_FILTERCONFIG: &str = "mcp.registry.filterConfig";
     /// `mcp.discover`
     pub const MCP_DISCOVER: &str = "mcp.discover";
     /// `mcp.listBuiltinServerNames`
@@ -2207,6 +2211,8 @@ pub mod rpc_methods {
     /// `session.nextActionPrediction.updateInput`
     pub const SESSION_NEXTACTIONPREDICTION_UPDATEINPUT: &str =
         "session.nextActionPrediction.updateInput";
+    /// `session.nextActionPrediction.suggest`
+    pub const SESSION_NEXTACTIONPREDICTION_SUGGEST: &str = "session.nextActionPrediction.suggest";
     /// `session.nextActionPrediction.reportSessions`
     pub const SESSION_NEXTACTIONPREDICTION_REPORTSESSIONS: &str =
         "session.nextActionPrediction.reportSessions";
@@ -2782,12 +2788,13 @@ pub use api_domain_session::{
     SessionModelSetReasoningEffortResult, SessionModelSetServiceTierResult,
     SessionModelStartupAdmissionResult, SessionModelSwitchAutoTierResult,
     SessionModelSwitchFusionTierResult, SessionModelSwitchToResult, SessionNameGetParams,
-    SessionNameGetResult, SessionNameMatch, SessionNameSetAutoResult, SessionOpenAgentOptions,
-    SessionOpenEventOptions, SessionOpenExecutionOptions, SessionOpenExperimentOptions,
-    SessionOpenFilesystemOptions, SessionOpenGitHubOptions, SessionOpenGitOptions,
-    SessionOpenHookOptions, SessionOpenInferenceOptions, SessionOpenInstructionOptions,
-    SessionOpenInteractionOptions, SessionOpenMcpOptions, SessionOpenOptions,
-    SessionOpenOptionsAdditionalContentExclusionPolicy,
+    SessionNameGetResult, SessionNameMatch, SessionNameSetAutoResult,
+    SessionNextActionPredictionSuggestParams, SessionNextActionPredictionSuggestResult,
+    SessionOpenAgentOptions, SessionOpenEventOptions, SessionOpenExecutionOptions,
+    SessionOpenExperimentOptions, SessionOpenFilesystemOptions, SessionOpenGitHubOptions,
+    SessionOpenGitOptions, SessionOpenHookOptions, SessionOpenInferenceOptions,
+    SessionOpenInstructionOptions, SessionOpenInteractionOptions, SessionOpenMcpOptions,
+    SessionOpenOptions, SessionOpenOptionsAdditionalContentExclusionPolicy,
     SessionOpenOptionsAdditionalContentExclusionPolicyRule,
     SessionOpenOptionsAdditionalContentExclusionPolicyRuleSource,
     SessionOpenOptionsAdditionalContentExclusionPolicyScope, SessionOpenOptionsEnvValueMode,
@@ -3367,10 +3374,13 @@ pub(crate) use api_domain_integrations::{
     McpOauthStaticClientConfigRequest, McpOauthStaticClientConfigResult, McpOauthStoreKeyRequest,
     McpOauthStoredGrantRequest, McpOauthTestConnectionRequest, McpOauthTestConnectionResult,
     McpRegisterExternalClientRequest, McpRegistryAllocateRequestIdResult, McpRegistryCancelRequest,
-    McpRegistryCancelResult, McpRegistryRequestIdResult, McpRegistrySearchRequest,
-    McpRegistrySearchResult, McpReleaseSessionDisableRequest, McpReloadConfig,
-    McpReloadWithConfigRequest, McpResolveGitHubConfigRequest, McpResolveGitHubConfigResult,
-    McpServerConfigMemory, McpServerConfigMemoryType, McpShouldExcludeGitHubToolsRequest,
+    McpRegistryCancelResult, McpRegistryFilterConfigRequest, McpRegistryFilterConfigResult,
+    McpRegistryPolicy, McpRegistryPolicyFilterKind, McpRegistryPolicyLog,
+    McpRegistryPolicyLogLevel, McpRegistryRequestIdResult, McpRegistryResolvePolicyRequest,
+    McpRegistryResolvePolicyResult, McpRegistrySearchRequest, McpRegistrySearchResult,
+    McpReleaseSessionDisableRequest, McpReloadConfig, McpReloadWithConfigRequest,
+    McpResolveGitHubConfigRequest, McpResolveGitHubConfigResult, McpServerConfigMemory,
+    McpServerConfigMemoryType, McpShouldExcludeGitHubToolsRequest,
     McpShouldExcludeGitHubToolsResult, McpSourcePrepareGitHubAuthResult,
     McpUnregisterExternalClientRequest, PluginBuiltinDiscoverRequest,
     PluginInspectInventoryRequest, PluginInvocationInventoryEntry, PluginInvocationInventoryResult,
@@ -3946,14 +3956,14 @@ pub use api_domain_services::{
     NetworkAuthenticateNegotiateResult, NetworkResolveProxyOptions, NetworkResolveProxyRequest,
     NetworkResolveProxyResult, NetworkScope, NetworkSetProviderRequest,
     NextActionInteractionAction, NextActionPredictionReportInteractionRequest,
-    NextActionPredictionReportSessionsRequest, NextActionPredictionUpdateInputRequest,
-    NextActionReportedSession, NextActionReportedTurn, PendingExternalToolRequestList,
-    PendingPermissionRequestList, PersistenceWriteRawJsonLockedRequest,
-    PersistenceWriteRawJsonLockedResult, PingRequest, PingResult, PlanReadResult,
-    PlanReadSqlTodosResult, PlanReadSqlTodosWithDependenciesResult, PlanUpdateRequest,
-    PrAutoStartRequest, PrAutoStopResult, ProtocolAppendMode, ProtocolCustomizeMode,
-    ProtocolReplaceMode, ProtocolStaticSectionAction, ProtocolStaticSectionOverride,
-    ProtocolStatusResponse, ProtocolSystemMessageAppendConfig,
+    NextActionPredictionReportSessionsRequest, NextActionPredictionSuggestResult,
+    NextActionPredictionUpdateInputRequest, NextActionReportedSession, NextActionReportedTurn,
+    PendingExternalToolRequestList, PendingPermissionRequestList,
+    PersistenceWriteRawJsonLockedRequest, PersistenceWriteRawJsonLockedResult, PingRequest,
+    PingResult, PlanReadResult, PlanReadSqlTodosResult, PlanReadSqlTodosWithDependenciesResult,
+    PlanUpdateRequest, PrAutoStartRequest, PrAutoStopResult, ProtocolAppendMode,
+    ProtocolCustomizeMode, ProtocolReplaceMode, ProtocolStaticSectionAction,
+    ProtocolStaticSectionOverride, ProtocolStatusResponse, ProtocolSystemMessageAppendConfig,
     ProtocolSystemMessageCustomizeConfig, ProtocolSystemMessageReplaceConfig, PushAttachmentBlob,
     PushAttachmentBlobType, PushAttachmentDirectory, PushAttachmentDirectoryType,
     PushAttachmentFile, PushAttachmentFileLineRange, PushAttachmentFileType,

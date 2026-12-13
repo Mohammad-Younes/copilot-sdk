@@ -59,4 +59,26 @@ final class ServerMcpRegistryApi {
         return caller.invoke("mcp.registry.cancel", params, McpRegistryCancelResult.class);
     }
 
+    /**
+     * Resolves the enterprise MCP registry policy for a host that starts MCP servers outside a runtime session. The runtime resolves the account's credential, fetches the policy for the repository at `cwd`, and keeps each credential it resolves redacted from runtime output until the calling connection closes. The credential never crosses the boundary. A policy fetch failure resolves a policy that blocks every non-default server.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<McpRegistryResolvePolicyResult> resolvePolicy(McpRegistryResolvePolicyParams params) {
+        return caller.invoke("mcp.registry.resolvePolicy", params, McpRegistryResolvePolicyResult.class);
+    }
+
+    /**
+     * Removes the non-default MCP servers that a resolved registry policy blocks from a configuration. A registry policy asks each configured registry about each non-default server. Default servers always pass. The call keeps no state, so a host may filter several configurations with one policy.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<McpRegistryFilterConfigResult> filterConfig(McpRegistryFilterConfigParams params) {
+        return caller.invoke("mcp.registry.filterConfig", params, McpRegistryFilterConfigResult.class);
+    }
+
 }

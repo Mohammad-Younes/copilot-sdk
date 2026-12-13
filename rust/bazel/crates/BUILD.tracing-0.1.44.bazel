@@ -43,7 +43,7 @@ rust_library(
     crate_root = "src/lib.rs",
     edition = "2018",
     proc_macro_deps = [
-        "@sdk_vendor__tracing-attributes-0.1.31//:tracing_attributes",
+        "@sdk_vendor__tracing-attributes-0.1.32//:tracing_attributes",
     ],
     rustc_env_files = [
         ":cargo_toml_env_vars",
@@ -70,6 +70,6 @@ rust_library(
     version = "0.1.44",
     deps = [
         "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",
-        "@sdk_vendor__tracing-core-0.1.36//:tracing_core",
+        "@sdk_vendor__tracing-core-0.1.37//:tracing_core",
     ],
 )

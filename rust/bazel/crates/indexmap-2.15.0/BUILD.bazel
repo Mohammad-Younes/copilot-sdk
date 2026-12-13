@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "rustls-0.23.48",
-    actual = "@sdk_vendor__rustls-0.23.48//:rustls",
+    name = "indexmap-2.15.0",
+    actual = "@sdk_vendor__indexmap-2.15.0//:indexmap",
     tags = ["manual"],
 )

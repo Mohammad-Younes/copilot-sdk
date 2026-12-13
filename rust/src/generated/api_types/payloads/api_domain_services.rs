@@ -14202,10 +14202,12 @@ pub struct NextActionPredictionReportInteractionRequest {
     pub reason: Option<String>,
     /// For `applied` to a question or plan, its completed request ID. Mutually exclusive with `messageId`.
     pub request_id: Option<RequestId>,
+    /// For `applied`, the suggestion's `text`, so the edits are measured even once the runtime no longer has the suggestion.
+    pub suggested_text: Option<String>,
     /// The suggestion's `id`.
     pub suggestion_id: String,
 }
-crate::record_serde::wire_record!(NextActionPredictionReportInteractionRequest { action: "action", message_id: "messageId" if is_none, reason: "reason" if is_none, request_id: "requestId" if is_none, suggestion_id: "suggestionId" });
+crate::record_serde::wire_record!(NextActionPredictionReportInteractionRequest { action: "action", message_id: "messageId" if is_none, reason: "reason" if is_none, request_id: "requestId" if is_none, suggested_text: "suggestedText" if is_none, suggestion_id: "suggestionId" });
 
 /// A turn of a reported session: what the user sent and the agent's reply.
 ///
@@ -14267,6 +14269,23 @@ pub struct NextActionPredictionReportSessionsRequest {
 crate::record_serde::wire_record!(NextActionPredictionReportSessionsRequest {
     sessions: "sessions"
 });
+
+/// What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct NextActionPredictionSuggestResult {
+    /// Why there is no suggestion, set exactly when `suggestionId` is absent: `disabled` (suggestions are off), `ineligible` (none can be made now), `declined` (the prediction offered nothing that still fits), `failed` or `cancelled` (newer context replaced it).
+    pub reason: Option<String>,
+    /// The suggestion's `id`: the open suggestion that already fits, or the one a prediction made. Absent exactly when `reason` is set.
+    pub suggestion_id: Option<String>,
+}
+crate::record_serde::wire_record!(NextActionPredictionSuggestResult { reason: "reason" if is_none, suggestion_id: "suggestionId" if is_none });
 
 /// The state of one of the client's inputs, keyed by connection and `inputId`; debounce updates to about 0.4 s.
 ///

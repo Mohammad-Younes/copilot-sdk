@@ -63,6 +63,17 @@ public final class SessionNextActionPredictionApi {
     }
 
     /**
+     * Asks for a Next Action Prediction suggestion now: a reply while the agent waits, a steer while it works, or the rest of what the user is typing. Report the input with `updateInput` first. Waits for the prediction, whose suggestion is also published in `next_action_prediction.changed`.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    public CompletableFuture<SessionNextActionPredictionSuggestResult> suggest() {
+        return caller.invoke("session.nextActionPrediction.suggest", java.util.Map.of("sessionId", this.sessionId), SessionNextActionPredictionSuggestResult.class);
+    }
+
+    /**
      * Replaces the host client's typed external-session context for this session's Next Action Prediction. The data stays in memory until replaced or the session ends.
      * <p>
      * Note: the {@code sessionId} field in the params record is overridden

@@ -130,9 +130,9 @@ rust_library(
             "@sdk_vendor__log-0.4.35//:log",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # aarch64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # aarch64-apple-darwin
             "@sdk_vendor__rustls-platform-verifier-0.7.1//:rustls_platform_verifier",  # aarch64-apple-darwin
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-rustls-0.26.6//:tokio_rustls",  # aarch64-apple-darwin
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -148,7 +148,7 @@ rust_library(
             "@sdk_vendor__native-tls-0.2.18//:native_tls",  # aarch64-pc-windows-msvc
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-native-tls-0.3.1//:tokio_native_tls",  # aarch64-pc-windows-msvc
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -164,7 +164,7 @@ rust_library(
             "@sdk_vendor__native-tls-0.2.18//:native_tls",  # aarch64-unknown-linux-gnu
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-native-tls-0.3.1//:tokio_native_tls",  # aarch64-unknown-linux-gnu
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -179,9 +179,9 @@ rust_library(
             "@sdk_vendor__log-0.4.35//:log",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # x86_64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # x86_64-apple-darwin
             "@sdk_vendor__rustls-platform-verifier-0.7.1//:rustls_platform_verifier",  # x86_64-apple-darwin
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-rustls-0.26.6//:tokio_rustls",  # x86_64-apple-darwin
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -197,7 +197,7 @@ rust_library(
             "@sdk_vendor__native-tls-0.2.18//:native_tls",  # x86_64-pc-windows-msvc
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-native-tls-0.3.1//:tokio_native_tls",  # x86_64-pc-windows-msvc
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -213,7 +213,7 @@ rust_library(
             "@sdk_vendor__native-tls-0.2.18//:native_tls",  # x86_64-unknown-linux-gnu
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__pin-project-lite-0.2.19//:pin_project_lite",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__tokio-1.54.1//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
+            "@sdk_vendor__tokio-1.54.2//:tokio",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tokio-native-tls-0.3.1//:tokio_native_tls",  # x86_64-unknown-linux-gnu
             "@sdk_vendor__tower-0.5.3//:tower",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__tower-http-0.6.11//:tower_http",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))

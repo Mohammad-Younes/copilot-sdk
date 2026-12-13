@@ -147,6 +147,8 @@ def _sdk_deps(features):
         macos = crate_deps(["libc"]),
         linux = crate_deps(["libc"]),
     )
+    if "runtime" in features:
+        deps += crate_deps(["memchr"])
     if "in-process" in features:
         deps += crate_deps(["libloading"])
     if "derive" in features:
@@ -359,8 +361,9 @@ _LOCAL_RUNTIME_DEPS = [
     "@vendor__futures-util-0.3.34//:futures_util",
     "@vendor__getrandom-0.4.4//:getrandom",
     "@vendor__http-1.6.0//:http",
-    "@vendor__indexmap-2.14.2//:indexmap",
+    "@vendor__indexmap-2.15.0//:indexmap",
     "@vendor__libloading-0.9.1//:libloading",
+    "@vendor//memchr",
     "@vendor__parking_lot-0.12.5//:parking_lot",
     "@vendor__regex-1.13.2//:regex",
     "@vendor__serde-1.0.230//:serde",

@@ -21543,6 +21543,71 @@ type MCPRegistryCancelResult struct {
 	Canceled bool `json:"canceled"`
 }
 
+// An MCP server configuration to filter through a resolved registry policy.
+// Experimental: MCPRegistryFilterConfigRequest is part of an experimental API and may
+// change or be removed.
+// Internal: MCPRegistryFilterConfigRequest is an internal SDK API and is not part of the
+// public surface.
+type MCPRegistryFilterConfigRequest struct {
+	// The configuration to filter, with `mcpServers` keyed by server name. An in-process server
+	// carries `serverInstance` as a boolean marker.
+	Config any `json:"config"`
+	// The policy from `mcp.registry.resolvePolicy`.
+	// Internal: Policy is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Policy MCPRegistryPolicy `json:"policy"`
+}
+
+// The configuration with blocked servers removed, and the policy decision for each
+// non-default server.
+// Experimental: MCPRegistryFilterConfigResult is part of an experimental API and may change
+// or be removed.
+// Internal: MCPRegistryFilterConfigResult is an internal SDK API and is not part of the
+// public surface.
+type MCPRegistryFilterConfigResult struct {
+	// Non-default servers that the policy allowed.
+	AllowedServers []MCPAllowedServer `json:"allowedServers"`
+	// The request configuration without the blocked servers. Other servers and fields are
+	// unchanged.
+	Config any `json:"config"`
+	// Servers that the policy blocked.
+	FilteredServers []MCPFilteredServer `json:"filteredServers"`
+	// Log messages from the filter, in order.
+	// Internal: Logs is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Logs []MCPRegistryPolicyLog `json:"logs"`
+}
+
+// A resolved MCP registry policy. Send it back unchanged to `mcp.registry.filterConfig`.
+// Experimental: MCPRegistryPolicy is part of an experimental API and may change or be
+// removed.
+// Internal: MCPRegistryPolicy is an internal SDK API and is not part of the public surface.
+type MCPRegistryPolicy struct {
+	// How the policy filters servers.
+	// Internal: FilterKind is part of the SDK's internal API surface and is not intended for
+	// external use.
+	FilterKind MCPRegistryPolicyFilterKind `json:"filterKind"`
+	// The policy outcome for telemetry, such as `registry`, `no_org_plan`, or
+	// `policy_fetch_error`.
+	Outcome string `json:"outcome"`
+	// Registries that decide which non-default servers are allowed.
+	RegistryURLs []string `json:"registryUrls"`
+}
+
+// A log message the host writes to its own log.
+// Experimental: MCPRegistryPolicyLog is part of an experimental API and may change or be
+// removed.
+// Internal: MCPRegistryPolicyLog is an internal SDK API and is not part of the public
+// surface.
+type MCPRegistryPolicyLog struct {
+	// Message severity.
+	// Internal: Level is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Level MCPRegistryPolicyLogLevel `json:"level"`
+	// Message text.
+	Message string `json:"message"`
+}
+
 // Request id naming a cancellable registry search.
 // Experimental: MCPRegistryRequestIDResult is part of an experimental API and may change or
 // be removed.
@@ -21552,6 +21617,60 @@ type MCPRegistryRequestIDResult struct {
 	// Request ID for `mcp.registry.search` and `mcp.registry.cancel`. It serves one search.
 	// Allocation can reclaim unused IDs at the 1,024-ID reservation limit.
 	RequestID int64 `json:"requestId"`
+}
+
+// The account and workspace whose MCP registry policy a host applies to servers it starts
+// itself.
+// Experimental: MCPRegistryResolvePolicyRequest is part of an experimental API and may
+// change or be removed.
+// Internal: MCPRegistryResolvePolicyRequest is an internal SDK API and is not part of the
+// public surface.
+type MCPRegistryResolvePolicyRequest struct {
+	// The account whose policy applies, carried opaquely as the host's `AuthInfo`. The runtime
+	// resolves its credential and never returns it. Omitted resolves the policy without a
+	// credential.
+	AuthInfo any `json:"authInfo,omitempty"`
+	// Working directory whose repository selects the organization policy. A missing or relative
+	// path uses the runtime process directory.
+	Cwd *string `json:"cwd,omitempty"`
+	// The session's third-party MCP policy, as `session.mcp.getThirdPartyPolicy` reports it.
+	Mcp3pEnabled *bool `json:"mcp3pEnabled,omitempty"`
+	// A runtime session whose current credential is preferred when it matches `authInfo`.
+	// Omitted, unknown, or mismatched sessions resolve the credential from `authInfo` alone.
+	SessionID *string `json:"sessionId,omitempty"`
+	// User agent for the policy request. Omitted uses the runtime default.
+	UserAgent *string `json:"userAgent,omitempty"`
+}
+
+// The resolved MCP registry policy, its telemetry metadata, and its log messages.
+// Experimental: MCPRegistryResolvePolicyResult is part of an experimental API and may
+// change or be removed.
+// Internal: MCPRegistryResolvePolicyResult is an internal SDK API and is not part of the
+// public surface.
+type MCPRegistryResolvePolicyResult struct {
+	// Milliseconds the policy resolution took.
+	DurationMs int64 `json:"durationMs"`
+	// Error text when the policy fetch failed.
+	ErrorMessage *string `json:"errorMessage,omitempty"`
+	// Error category when the policy fetch failed.
+	ErrorType *string `json:"errorType,omitempty"`
+	// True when `authInfo` resolved a non-empty GitHub credential. The credential stays in the
+	// runtime.
+	HasGitHubToken bool `json:"hasGitHubToken"`
+	// Log messages from the policy resolution, in order.
+	// Internal: Logs is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Logs []MCPRegistryPolicyLog `json:"logs"`
+	// Number of organizations in the policy, when the policy was fetched.
+	OrgCount *int64 `json:"orgCount,omitempty"`
+	// The policy to pass to `mcp.registry.filterConfig`.
+	// Internal: Policy is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Policy MCPRegistryPolicy `json:"policy"`
+	// Number of configured registries, when the policy was fetched.
+	RegistryCount *int64 `json:"registryCount,omitempty"`
+	// HTTP status of a failed policy fetch.
+	StatusCode *int64 `json:"statusCode,omitempty"`
 }
 
 // Registry search terms, the credential to search under, and the request id that makes the
@@ -25151,7 +25270,8 @@ type NetworkSetProviderResult struct {
 }
 
 // Next Action Prediction session policy. Omitted or null fields keep their values on
-// update; use false to disable a switch.
+// update; use false to disable a switch. The `suggest*` switches turn off only automatic
+// suggestions, never a `suggest` request.
 // Experimental: NextActionPredictionOptions is part of an experimental API and may change
 // or be removed.
 type NextActionPredictionOptions struct {
@@ -25162,6 +25282,16 @@ type NextActionPredictionOptions struct {
 	ApplySteers *bool `json:"applySteers,omitempty"`
 	// Turns suggestions on where policy and the rollout allow them; defaults to false.
 	Enabled *bool `json:"enabled,omitempty"`
+	// Suggest answers to the agent's `ask_user` questions; defaults to true.
+	SuggestAnswers *bool `json:"suggestAnswers,omitempty"`
+	// Suggest a response to the agent's plan review; defaults to true.
+	SuggestPlanReviews *bool `json:"suggestPlanReviews,omitempty"`
+	// Redraft the suggested reply when the user pauses typing; defaults to true.
+	SuggestRedrafts *bool `json:"suggestRedrafts,omitempty"`
+	// Suggest a reply when the agent hands back; defaults to true.
+	SuggestReplies *bool `json:"suggestReplies,omitempty"`
+	// Suggest steers while the agent works; defaults to true.
+	SuggestSteers *bool `json:"suggestSteers,omitempty"`
 	// The user's consent to read their Work IQ mail, chats and meetings; defaults to false.
 	WorkIq *bool `json:"workIq,omitempty"`
 }
@@ -25180,6 +25310,9 @@ type NextActionPredictionReportInteractionRequest struct {
 	// For `applied` to a question or plan, its completed request ID. Mutually exclusive with
 	// `messageId`.
 	RequestID *string `json:"requestId,omitempty"`
+	// For `applied`, the suggestion's `text`, so the edits are measured even once the runtime
+	// no longer has the suggestion.
+	SuggestedText *string `json:"suggestedText,omitempty"`
 	// The suggestion's `id`.
 	SuggestionID string `json:"suggestionId"`
 }
@@ -25191,6 +25324,20 @@ type NextActionPredictionReportInteractionRequest struct {
 type NextActionPredictionReportSessionsRequest struct {
 	// Every such session active in the last 7 days, replacing the last list.
 	Sessions []NextActionReportedSession `json:"sessions"`
+}
+
+// What came of a `suggest` request: a suggestion's `id`, or why there is none. The
+// suggestion is also in `next_action_prediction.changed`.
+// Experimental: NextActionPredictionSuggestResult is part of an experimental API and may
+// change or be removed.
+type NextActionPredictionSuggestResult struct {
+	// Why there is no suggestion, set exactly when `suggestionId` is absent: `disabled`
+	// (suggestions are off), `ineligible` (none can be made now), `declined` (the prediction
+	// offered nothing that still fits), `failed` or `cancelled` (newer context replaced it).
+	Reason *string `json:"reason,omitempty"`
+	// The suggestion's `id`: the open suggestion that already fits, or the one a prediction
+	// made. Absent exactly when `reason` is set.
+	SuggestionID *string `json:"suggestionId,omitempty"`
 }
 
 // The state of one of the client's inputs, keyed by connection and `inputId`; debounce
@@ -51688,6 +51835,36 @@ const (
 	MCPPromptRoleUser MCPPromptRole = "user"
 )
 
+// How a resolved MCP registry policy filters servers.
+// Experimental: MCPRegistryPolicyFilterKind is part of an experimental API and may change
+// or be removed.
+// Internal: MCPRegistryPolicyFilterKind is an internal SDK API and is not part of the
+// public surface.
+type MCPRegistryPolicyFilterKind string
+
+const (
+	// The policy blocks every non-default server.
+	MCPRegistryPolicyFilterKindBlockAll MCPRegistryPolicyFilterKind = "block_all"
+	// The policy allows every server.
+	MCPRegistryPolicyFilterKindNoop MCPRegistryPolicyFilterKind = "noop"
+	// The policy allows only non-default servers that a configured registry lists.
+	MCPRegistryPolicyFilterKindRegistry MCPRegistryPolicyFilterKind = "registry"
+)
+
+// Severity of an MCP registry policy log message.
+// Experimental: MCPRegistryPolicyLogLevel is part of an experimental API and may change or
+// be removed.
+// Internal: MCPRegistryPolicyLogLevel is an internal SDK API and is not part of the public
+// surface.
+type MCPRegistryPolicyLogLevel string
+
+const (
+	// Diagnostic detail.
+	MCPRegistryPolicyLogLevelDebug MCPRegistryPolicyLogLevel = "debug"
+	// A condition the user should see.
+	MCPRegistryPolicyLogLevelWarning MCPRegistryPolicyLogLevel = "warning"
+)
+
 // Outcome of the sampling inference. 'success' produced a response; 'failure' encountered
 // an error (including agent-side rejection by content filter or criteria); 'cancelled' the
 // caller cancelled this execution via cancelSamplingExecution.
@@ -66231,6 +66408,61 @@ func (a *InternalServerMCPRegistryAPI) Cancel(ctx context.Context, params *MCPRe
 	return &result, nil
 }
 
+// FilterConfig removes the non-default MCP servers that a resolved registry policy blocks
+// from a configuration. A registry policy asks each configured registry about each
+// non-default server. Default servers always pass. The call keeps no state, so a host may
+// filter several configurations with one policy.
+//
+// RPC method: mcp.registry.filterConfig.
+//
+// Parameters: An MCP server configuration to filter through a resolved registry policy.
+//
+// Returns: The configuration with blocked servers removed, and the policy decision for each
+// non-default server.
+// Internal: FilterConfig is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalServerMCPRegistryAPI) FilterConfig(ctx context.Context, params *MCPRegistryFilterConfigRequest) (*MCPRegistryFilterConfigResult, error) {
+	raw, err := a.client.Request(ctx, "mcp.registry.filterConfig", params)
+	if err != nil {
+		return nil, err
+	}
+	var result MCPRegistryFilterConfigResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// ResolvePolicy resolves the enterprise MCP registry policy for a host that starts MCP
+// servers outside a runtime session. The runtime resolves the account's credential, fetches
+// the policy for the repository at `cwd`, and keeps each credential it resolves redacted
+// from runtime output until the calling connection closes. The credential never crosses the
+// boundary. A policy fetch failure resolves a policy that blocks every non-default server.
+//
+// RPC method: mcp.registry.resolvePolicy.
+//
+// Parameters: The account and workspace whose MCP registry policy a host applies to servers
+// it starts itself.
+//
+// Returns: The resolved MCP registry policy, its telemetry metadata, and its log messages.
+// Pass nil for params to use the default request options.
+// Internal: ResolvePolicy is part of the SDK's internal handshake/plumbing; external
+// callers should not use it.
+func (a *InternalServerMCPRegistryAPI) ResolvePolicy(ctx context.Context, params *MCPRegistryResolvePolicyRequest) (*MCPRegistryResolvePolicyResult, error) {
+	if params == nil {
+		params = &MCPRegistryResolvePolicyRequest{}
+	}
+	raw, err := a.client.Request(ctx, "mcp.registry.resolvePolicy", params)
+	if err != nil {
+		return nil, err
+	}
+	var result MCPRegistryResolvePolicyResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Searches the MCP registry the supplied credential may read, resolving the registry
 // endpoint from policy first. Hosts usually send credential-free `AuthIdentity`; a `token`
 // identity can be resolved only when it embeds a token, while `env` and `gh-cli` identities
@@ -74321,6 +74553,9 @@ func (a *NextActionPredictionAPI) ReportInteraction(ctx context.Context, params 
 		if params.RequestID != nil {
 			req["requestId"] = *params.RequestID
 		}
+		if params.SuggestedText != nil {
+			req["suggestedText"] = *params.SuggestedText
+		}
 		req["suggestionId"] = params.SuggestionID
 	}
 	raw, err := a.client.Request(ctx, "session.nextActionPrediction.reportInteraction", req)
@@ -74356,6 +74591,28 @@ func (a *NextActionPredictionAPI) ReportSessions(ctx context.Context, params *Ne
 		return nil, err
 	}
 	var result SessionNextActionPredictionReportSessionsResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Suggest asks for a Next Action Prediction suggestion now: a reply while the agent waits,
+// a steer while it works, or the rest of what the user is typing. Report the input with
+// `updateInput` first. Waits for the prediction, whose suggestion is also published in
+// `next_action_prediction.changed`.
+//
+// RPC method: session.nextActionPrediction.suggest.
+//
+// Returns: What came of a `suggest` request: a suggestion's `id`, or why there is none. The
+// suggestion is also in `next_action_prediction.changed`.
+func (a *NextActionPredictionAPI) Suggest(ctx context.Context) (*NextActionPredictionSuggestResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	raw, err := a.client.Request(ctx, "session.nextActionPrediction.suggest", req)
+	if err != nil {
+		return nil, err
+	}
+	var result NextActionPredictionSuggestResult
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, err
 	}

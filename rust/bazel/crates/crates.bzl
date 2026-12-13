@@ -312,15 +312,16 @@ _NORMAL_DEPENDENCIES = {
             "futures-util": Label("@sdk_vendor//futures-util-0.3.34"),
             "getrandom": Label("@sdk_vendor//getrandom-0.4.4"),
             "http": Label("@sdk_vendor//http-1.6.0"),
-            "indexmap": Label("@sdk_vendor//indexmap-2.14.2"),
+            "indexmap": Label("@sdk_vendor//indexmap-2.15.0"),
             "libloading": Label("@sdk_vendor//libloading-0.9.1"),
+            "memchr": Label("@sdk_vendor//memchr-2.8.4"),
             "parking_lot": Label("@sdk_vendor//parking_lot-0.12.5"),
             "regex": Label("@sdk_vendor//regex-1.13.2"),
             "reqwest": Label("@sdk_vendor//reqwest-0.13.5"),
             "serde": Label("@sdk_vendor//serde-1.0.230"),
             "serde_json": Label("@sdk_vendor//serde_json-1.0.157"),
             "tar": Label("@sdk_vendor//tar-0.4.46"),
-            "tokio": Label("@sdk_vendor//tokio-1.54.1"),
+            "tokio": Label("@sdk_vendor//tokio-1.54.2"),
             "tokio-stream": Label("@sdk_vendor//tokio-stream-0.1.19"),
             "tokio-tungstenite": Label("@sdk_vendor//tokio-tungstenite-0.30.0"),
             "tokio-util": Label("@sdk_vendor//tokio-util-0.7.20"),
@@ -403,7 +404,7 @@ _NORMAL_DEV_DEPENDENCIES = {
             "openssl": Label("@sdk_vendor//openssl-0.10.82"),
         },
         "cfg(target_os = \"macos\")": {
-            "rustls": Label("@sdk_vendor//rustls-0.23.48"),
+            "rustls": Label("@sdk_vendor//rustls-0.23.49"),
             "ureq": Label("@sdk_vendor//ureq-3.6.0"),
         },
     },
@@ -679,17 +680,17 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__aws-lc-rs-1.19.0",
-        sha256 = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53",
+        name = "sdk_vendor__aws-lc-rs-1.20.0",
+        sha256 = "2dbbdc8722ddc7f6da71858a981715a41419aec33c97fee383567cece1b67ba8",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/aws-lc-rs/1.19.0/download"],
-        strip_prefix = "aws-lc-rs-1.19.0",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.aws-lc-rs-1.19.0.bazel"),
+        urls = ["https://static.crates.io/crates/aws-lc-rs/1.20.0/download"],
+        strip_prefix = "aws-lc-rs-1.20.0",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.aws-lc-rs-1.20.0.bazel"),
     )
 
     maybe(
         http_archive,
-        name = "sdk_vendor__aws-lc-sys-0.47.0",
+        name = "sdk_vendor__aws-lc-sys-0.48.0",
         patch_args = [
             "-p1",
         ],
@@ -697,11 +698,11 @@ def crate_repositories():
             "@copilot_agent_runtime//bazel/patches:aws-lc-sys_windows_short_jitterentropy_include.patch",
             "@copilot_agent_runtime//bazel/patches:aws-lc-sys_windows_source_roots.patch",
         ],
-        sha256 = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52",
+        sha256 = "82ec955e13eec806cd038e664fd67b891ed5df90d973b525ce6b61464f0e2563",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/aws-lc-sys/0.47.0/download"],
-        strip_prefix = "aws-lc-sys-0.47.0",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.aws-lc-sys-0.47.0.bazel"),
+        urls = ["https://static.crates.io/crates/aws-lc-sys/0.48.0/download"],
+        strip_prefix = "aws-lc-sys-0.48.0",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.aws-lc-sys-0.48.0.bazel"),
     )
 
     maybe(
@@ -1206,16 +1207,6 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__fs_extra-1.3.0",
-        sha256 = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c",
-        type = "tar.gz",
-        urls = ["https://static.crates.io/crates/fs_extra/1.3.0/download"],
-        strip_prefix = "fs_extra-1.3.0",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.fs_extra-1.3.0.bazel"),
-    )
-
-    maybe(
-        http_archive,
         name = "sdk_vendor__futures-channel-0.3.34",
         sha256 = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4",
         type = "tar.gz",
@@ -1586,12 +1577,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__indexmap-2.14.2",
-        sha256 = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855",
+        name = "sdk_vendor__indexmap-2.15.0",
+        sha256 = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/indexmap/2.14.2/download"],
-        strip_prefix = "indexmap-2.14.2",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.indexmap-2.14.2.bazel"),
+        urls = ["https://static.crates.io/crates/indexmap/2.15.0/download"],
+        strip_prefix = "indexmap-2.15.0",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.indexmap-2.15.0.bazel"),
     )
 
     maybe(
@@ -1806,12 +1797,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__mio-1.2.5",
-        sha256 = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a",
+        name = "sdk_vendor__mio-1.2.6",
+        sha256 = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/mio/1.2.5/download"],
-        strip_prefix = "mio-1.2.5",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.mio-1.2.5.bazel"),
+        urls = ["https://static.crates.io/crates/mio/1.2.6/download"],
+        strip_prefix = "mio-1.2.6",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.mio-1.2.6.bazel"),
     )
 
     maybe(
@@ -2216,12 +2207,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__rustls-0.23.48",
-        sha256 = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8",
+        name = "sdk_vendor__rustls-0.23.49",
+        sha256 = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/rustls/0.23.48/download"],
-        strip_prefix = "rustls-0.23.48",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.rustls-0.23.48.bazel"),
+        urls = ["https://static.crates.io/crates/rustls/0.23.49/download"],
+        strip_prefix = "rustls-0.23.49",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.rustls-0.23.49.bazel"),
     )
 
     maybe(
@@ -2546,12 +2537,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__socket2-0.6.5",
-        sha256 = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4",
+        name = "sdk_vendor__socket2-0.6.7",
+        sha256 = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/socket2/0.6.5/download"],
-        strip_prefix = "socket2-0.6.5",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.socket2-0.6.5.bazel"),
+        urls = ["https://static.crates.io/crates/socket2/0.6.7/download"],
+        strip_prefix = "socket2-0.6.7",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.socket2-0.6.7.bazel"),
     )
 
     maybe(
@@ -2676,12 +2667,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__tokio-1.54.1",
-        sha256 = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3",
+        name = "sdk_vendor__tokio-1.54.2",
+        sha256 = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/tokio/1.54.1/download"],
-        strip_prefix = "tokio-1.54.1",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tokio-1.54.1.bazel"),
+        urls = ["https://static.crates.io/crates/tokio/1.54.2/download"],
+        strip_prefix = "tokio-1.54.2",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tokio-1.54.2.bazel"),
     )
 
     maybe(
@@ -2806,22 +2797,22 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__tracing-attributes-0.1.31",
-        sha256 = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da",
+        name = "sdk_vendor__tracing-attributes-0.1.32",
+        sha256 = "a1bf18edb3c3149ac77584ae2b04ad490ff938f9acf35a61296cf105509fef64",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/tracing-attributes/0.1.31/download"],
-        strip_prefix = "tracing-attributes-0.1.31",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-attributes-0.1.31.bazel"),
+        urls = ["https://static.crates.io/crates/tracing-attributes/0.1.32/download"],
+        strip_prefix = "tracing-attributes-0.1.32",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-attributes-0.1.32.bazel"),
     )
 
     maybe(
         http_archive,
-        name = "sdk_vendor__tracing-core-0.1.36",
-        sha256 = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a",
+        name = "sdk_vendor__tracing-core-0.1.37",
+        sha256 = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/tracing-core/0.1.36/download"],
-        strip_prefix = "tracing-core-0.1.36",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-core-0.1.36.bazel"),
+        urls = ["https://static.crates.io/crates/tracing-core/0.1.37/download"],
+        strip_prefix = "tracing-core-0.1.37",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-core-0.1.37.bazel"),
     )
 
     maybe(
@@ -3433,9 +3424,10 @@ def crate_repositories():
         struct(repo = "sdk_vendor__futures-util-0.3.34", is_dev_dep = False),
         struct(repo = "sdk_vendor__getrandom-0.4.4", is_dev_dep = False),
         struct(repo = "sdk_vendor__http-1.6.0", is_dev_dep = False),
-        struct(repo = "sdk_vendor__indexmap-2.14.2", is_dev_dep = False),
+        struct(repo = "sdk_vendor__indexmap-2.15.0", is_dev_dep = False),
         struct(repo = "sdk_vendor__libc-0.2.191", is_dev_dep = False),
         struct(repo = "sdk_vendor__libloading-0.9.1", is_dev_dep = False),
+        struct(repo = "sdk_vendor__memchr-2.8.4", is_dev_dep = False),
         struct(repo = "sdk_vendor__native-tls-0.2.18", is_dev_dep = False),
         struct(repo = "sdk_vendor__openssl-sys-0.9.118", is_dev_dep = False),
         struct(repo = "sdk_vendor__parking_lot-0.12.5", is_dev_dep = False),
@@ -3445,7 +3437,7 @@ def crate_repositories():
         struct(repo = "sdk_vendor__serde-1.0.230", is_dev_dep = False),
         struct(repo = "sdk_vendor__serde_json-1.0.157", is_dev_dep = False),
         struct(repo = "sdk_vendor__tar-0.4.46", is_dev_dep = False),
-        struct(repo = "sdk_vendor__tokio-1.54.1", is_dev_dep = False),
+        struct(repo = "sdk_vendor__tokio-1.54.2", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-rustls-0.26.6", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-stream-0.1.19", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-tungstenite-0.30.0", is_dev_dep = False),
@@ -3461,7 +3453,7 @@ def crate_repositories():
         struct(repo = "sdk_vendor__openssl-0.10.82", is_dev_dep = True),
         struct(repo = "sdk_vendor__rand_chacha-0.10.0", is_dev_dep = True),
         struct(repo = "sdk_vendor__rusqlite-0.44.0", is_dev_dep = True),
-        struct(repo = "sdk_vendor__rustls-0.23.48", is_dev_dep = True),
+        struct(repo = "sdk_vendor__rustls-0.23.49", is_dev_dep = True),
         struct(repo = "sdk_vendor__schemars-1.2.3", is_dev_dep = True),
         struct(repo = "sdk_vendor__serial_test-4.0.1", is_dev_dep = True),
         struct(repo = "sdk_vendor__sha2-0.11.3", is_dev_dep = True),

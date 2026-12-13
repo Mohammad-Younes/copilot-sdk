@@ -7347,6 +7347,34 @@ export type McpPromptRole =
   /** A message from the assistant. */
   | "assistant";
 /**
+ * How a resolved MCP registry policy filters servers.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryPolicyFilterKind".
+ */
+/** @experimental */
+/** @internal */
+export type McpRegistryPolicyFilterKind =
+  /** The policy allows every server. */
+  | "noop"
+  /** The policy blocks every non-default server. */
+  | "block_all"
+  /** The policy allows only non-default servers that a configured registry lists. */
+  | "registry";
+/**
+ * Severity of an MCP registry policy log message.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryPolicyLogLevel".
+ */
+/** @experimental */
+/** @internal */
+export type McpRegistryPolicyLogLevel =
+  /** Diagnostic detail. */
+  | "debug"
+  /** A condition the user should see. */
+  | "warning";
+/**
  * Outcome of the sampling inference. 'success' produced a response; 'failure' encountered an error (including agent-side rejection by content filter or criteria); 'cancelled' the caller cancelled this execution via cancelSamplingExecution.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -37827,6 +37855,90 @@ export interface McpRegistryCancelResult {
   canceled: boolean;
 }
 /**
+ * An MCP server configuration to filter through a resolved registry policy.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryFilterConfigRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryFilterConfigRequest {
+  /**
+   * The policy from `mcp.registry.resolvePolicy`.
+   */
+  policy: McpRegistryPolicy;
+  /**
+   * The configuration to filter, with `mcpServers` keyed by server name. An in-process server carries `serverInstance` as a boolean marker.
+   */
+  config: JsonValue;
+}
+/**
+ * A resolved MCP registry policy. Send it back unchanged to `mcp.registry.filterConfig`.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryPolicy".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryPolicy {
+  /**
+   * How the policy filters servers.
+   */
+  filterKind: McpRegistryPolicyFilterKind;
+  /**
+   * The policy outcome for telemetry, such as `registry`, `no_org_plan`, or `policy_fetch_error`.
+   */
+  outcome: string;
+  /**
+   * Registries that decide which non-default servers are allowed.
+   */
+  registryUrls: string[];
+}
+/**
+ * The configuration with blocked servers removed, and the policy decision for each non-default server.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryFilterConfigResult".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryFilterConfigResult {
+  /**
+   * The request configuration without the blocked servers. Other servers and fields are unchanged.
+   */
+  config: JsonValue;
+  /**
+   * Servers that the policy blocked.
+   */
+  filteredServers: McpFilteredServer[];
+  /**
+   * Non-default servers that the policy allowed.
+   */
+  allowedServers: McpAllowedServer[];
+  /**
+   * Log messages from the filter, in order.
+   */
+  logs: McpRegistryPolicyLog[];
+}
+/**
+ * A log message the host writes to its own log.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryPolicyLog".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryPolicyLog {
+  /**
+   * Message severity.
+   */
+  level: McpRegistryPolicyLogLevel;
+  /**
+   * Message text.
+   */
+  message: string;
+}
+/**
  * Request id naming a cancellable registry search.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -37839,6 +37951,82 @@ export interface McpRegistryRequestIdResult {
    * Request ID for `mcp.registry.search` and `mcp.registry.cancel`. It serves one search. Allocation can reclaim unused IDs at the 1,024-ID reservation limit.
    */
   requestId: number;
+}
+/**
+ * The account and workspace whose MCP registry policy a host applies to servers it starts itself.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryResolvePolicyRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryResolvePolicyRequest {
+  /**
+   * The account whose policy applies, carried opaquely as the host's `AuthInfo`. The runtime resolves its credential and never returns it. Omitted resolves the policy without a credential.
+   */
+  authInfo?: JsonValue;
+  /**
+   * A runtime session whose current credential is preferred when it matches `authInfo`. Omitted, unknown, or mismatched sessions resolve the credential from `authInfo` alone.
+   */
+  sessionId?: string;
+  /**
+   * The session's third-party MCP policy, as `session.mcp.getThirdPartyPolicy` reports it.
+   */
+  mcp3pEnabled?: boolean;
+  /**
+   * Working directory whose repository selects the organization policy. A missing or relative path uses the runtime process directory.
+   */
+  cwd?: string;
+  /**
+   * User agent for the policy request. Omitted uses the runtime default.
+   */
+  userAgent?: string;
+}
+/**
+ * The resolved MCP registry policy, its telemetry metadata, and its log messages.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpRegistryResolvePolicyResult".
+ */
+/** @experimental */
+/** @internal */
+export interface McpRegistryResolvePolicyResult {
+  /**
+   * The policy to pass to `mcp.registry.filterConfig`.
+   */
+  policy: McpRegistryPolicy;
+  /**
+   * True when `authInfo` resolved a non-empty GitHub credential. The credential stays in the runtime.
+   */
+  hasGitHubToken: boolean;
+  /**
+   * Number of configured registries, when the policy was fetched.
+   */
+  registryCount?: number;
+  /**
+   * Number of organizations in the policy, when the policy was fetched.
+   */
+  orgCount?: number;
+  /**
+   * Milliseconds the policy resolution took.
+   */
+  durationMs: number;
+  /**
+   * Error category when the policy fetch failed.
+   */
+  errorType?: string;
+  /**
+   * HTTP status of a failed policy fetch.
+   */
+  statusCode?: number;
+  /**
+   * Error text when the policy fetch failed.
+   */
+  errorMessage?: string;
+  /**
+   * Log messages from the policy resolution, in order.
+   */
+  logs: McpRegistryPolicyLog[];
 }
 /**
  * Registry search terms, the credential to search under, and the request id that makes the search cancellable.
@@ -42480,7 +42668,7 @@ export interface NetworkSetProviderRequest {
   authenticateBasic?: NetworkAuthenticateBasicOptions;
 }
 /**
- * Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch.
+ * Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch. The `suggest*` switches turn off only automatic suggestions, never a `suggest` request.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
  * via the `definition` "NextActionPredictionOptions".
@@ -42503,6 +42691,26 @@ export interface NextActionPredictionOptions {
    * In autopilot mode, apply suggested steers to the running turn; defaults to false.
    */
   applySteers?: boolean;
+  /**
+   * Suggest a reply when the agent hands back; defaults to true.
+   */
+  suggestReplies?: boolean;
+  /**
+   * Suggest steers while the agent works; defaults to true.
+   */
+  suggestSteers?: boolean;
+  /**
+   * Redraft the suggested reply when the user pauses typing; defaults to true.
+   */
+  suggestRedrafts?: boolean;
+  /**
+   * Suggest answers to the agent's `ask_user` questions; defaults to true.
+   */
+  suggestAnswers?: boolean;
+  /**
+   * Suggest a response to the agent's plan review; defaults to true.
+   */
+  suggestPlanReviews?: boolean;
 }
 /**
  * What the user did with a Next Action Prediction suggestion.
@@ -42532,6 +42740,10 @@ export interface NextActionPredictionReportInteractionRequest {
    * Optional explanation for a dismissal, retained only in private learning.
    */
   reason?: string;
+  /**
+   * For `applied`, the suggestion's `text`, so the edits are measured even once the runtime no longer has the suggestion.
+   */
+  suggestedText?: string;
 }
 /**
  * The user's sessions the client lists that the runtime doesn't run. This session keeps them in memory only.
@@ -42599,6 +42811,23 @@ export interface NextActionReportedTurn {
    * The agent's final reply, once it gave one.
    */
   assistantResponse?: string;
+}
+/**
+ * What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "NextActionPredictionSuggestResult".
+ */
+/** @experimental */
+export interface NextActionPredictionSuggestResult {
+  /**
+   * The suggestion's `id`: the open suggestion that already fits, or the one a prediction made. Absent exactly when `reason` is set.
+   */
+  suggestionId?: string;
+  /**
+   * Why there is no suggestion, set exactly when `suggestionId` is absent: `disabled` (suggestions are off), `ineligible` (none can be made now), `declined` (the prediction offered nothing that still fits), `failed` or `cancelled` (newer context replaced it).
+   */
+  reason?: string;
 }
 /**
  * The state of one of the client's inputs, keyed by connection and `inputId`; debounce updates to about 0.4 s.
@@ -76163,6 +76392,24 @@ export function createInternalServerRpc(connection: MessageConnection) {
                  */
                 cancel: async (params: McpRegistryCancelRequest): Promise<McpRegistryCancelResult> =>
                     connection.sendRequest("mcp.registry.cancel", params),
+                /**
+                 * Resolves the enterprise MCP registry policy for a host that starts MCP servers outside a runtime session. The runtime resolves the account's credential, fetches the policy for the repository at `cwd`, and keeps each credential it resolves redacted from runtime output until the calling connection closes. The credential never crosses the boundary. A policy fetch failure resolves a policy that blocks every non-default server.
+                 *
+                 * @param params The account and workspace whose MCP registry policy a host applies to servers it starts itself.
+                 *
+                 * @returns The resolved MCP registry policy, its telemetry metadata, and its log messages.
+                 */
+                resolvePolicy: async (params: McpRegistryResolvePolicyRequest): Promise<McpRegistryResolvePolicyResult> =>
+                    connection.sendRequest("mcp.registry.resolvePolicy", params),
+                /**
+                 * Removes the non-default MCP servers that a resolved registry policy blocks from a configuration. A registry policy asks each configured registry about each non-default server. Default servers always pass. The call keeps no state, so a host may filter several configurations with one policy.
+                 *
+                 * @param params An MCP server configuration to filter through a resolved registry policy.
+                 *
+                 * @returns The configuration with blocked servers removed, and the policy decision for each non-default server.
+                 */
+                filterConfig: async (params: McpRegistryFilterConfigRequest): Promise<McpRegistryFilterConfigResult> =>
+                    connection.sendRequest("mcp.registry.filterConfig", params),
             },
             /**
              * Lists the MCP servers the runtime supplies itself, so a host that disables the built-ins wholesale suppresses exactly the set the runtime would otherwise add. The names are fixed for a build and depend on no configuration, session or account.
@@ -79885,6 +80132,13 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
              */
             updateInput: async (params: NextActionPredictionUpdateInputRequest): Promise<void> =>
                 connection.sendRequest("session.nextActionPrediction.updateInput", { ...params, sessionId }),
+            /**
+             * Asks for a Next Action Prediction suggestion now: a reply while the agent waits, a steer while it works, or the rest of what the user is typing. Report the input with `updateInput` first. Waits for the prediction, whose suggestion is also published in `next_action_prediction.changed`.
+             *
+             * @returns What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.
+             */
+            suggest: async (): Promise<NextActionPredictionSuggestResult> =>
+                connection.sendRequest("session.nextActionPrediction.suggest", { sessionId }),
             /**
              * Replaces the host client's typed external-session context for this session's Next Action Prediction. The data stays in memory until replaced or the session ends.
              *

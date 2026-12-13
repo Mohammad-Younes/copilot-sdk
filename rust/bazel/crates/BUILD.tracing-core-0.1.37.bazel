@@ -17,7 +17,7 @@ cargo_toml_env_vars(
 )
 
 rust_library(
-    name = "mio",
+    name = "tracing_core",
     srcs = glob(
         include = ["**/*.rs"],
         allow_empty = True,
@@ -35,12 +35,10 @@ rust_library(
         ],
     ),
     crate_features = [
-        "net",
-        "os-ext",
-        "os-poll",
+        "std",
     ],
     crate_root = "src/lib.rs",
-    edition = "2021",
+    edition = "2018",
     rustc_env_files = [
         ":cargo_toml_env_vars",
     ],
@@ -49,7 +47,7 @@ rust_library(
     ],
     tags = [
         "cargo-bazel",
-        "crate-name=mio",
+        "crate-name=tracing-core",
         "manual",
         "noclippy",
         "norustfmt",
@@ -63,26 +61,5 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "1.2.5",
-    deps = select({
-        "@rules_rust//rust/platform:aarch64-apple-darwin": [
-            "@sdk_vendor__libc-0.2.191//:libc",  # cfg(any(unix, target_os = "hermit", target_os = "wasi"))
-        ],
-        "@rules_rust//rust/platform:aarch64-pc-windows-msvc": [
-            "@sdk_vendor__windows-sys-0.61.2//:windows_sys",  # cfg(windows)
-        ],
-        "@rules_rust//rust/platform:aarch64-unknown-linux-gnu": [
-            "@sdk_vendor__libc-0.2.191//:libc",  # cfg(any(unix, target_os = "hermit", target_os = "wasi"))
-        ],
-        "@rules_rust//rust/platform:x86_64-apple-darwin": [
-            "@sdk_vendor__libc-0.2.191//:libc",  # cfg(any(unix, target_os = "hermit", target_os = "wasi"))
-        ],
-        "@rules_rust//rust/platform:x86_64-pc-windows-msvc": [
-            "@sdk_vendor__windows-sys-0.61.2//:windows_sys",  # cfg(windows)
-        ],
-        "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [
-            "@sdk_vendor__libc-0.2.191//:libc",  # cfg(any(unix, target_os = "hermit", target_os = "wasi"))
-        ],
-        "//conditions:default": [],
-    }),
+    version = "0.1.37",
 )

@@ -66,10 +66,10 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "1.19.0",
+    version = "1.20.0",
     deps = [
         ":build_script_build",
-        "@sdk_vendor__aws-lc-sys-0.47.0//:aws_lc_sys",
+        "@sdk_vendor__aws-lc-sys-0.48.0//:aws_lc_sys",
         "@sdk_vendor__zeroize-1.9.2//:zeroize",
     ],
 )
@@ -117,9 +117,9 @@ cargo_build_script(
     edition = "2021",
     emit_warnings = False,
     link_deps = [
-        "@sdk_vendor__aws-lc-sys-0.47.0//:aws_lc_sys",
+        "@sdk_vendor__aws-lc-sys-0.48.0//:aws_lc_sys",
     ],
-    links = "aws_lc_rs_1_19_0_sys",
+    links = "aws_lc_rs_1_20_0_sys",
     pkg_name = "aws-lc-rs",
     rustc_env_files = [
         ":cargo_toml_env_vars",
@@ -134,7 +134,7 @@ cargo_build_script(
         "noclippy",
         "norustfmt",
     ],
-    version = "1.19.0",
+    version = "1.20.0",
     visibility = ["//visibility:private"],
 )
 

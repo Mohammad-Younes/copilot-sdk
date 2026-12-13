@@ -116,7 +116,8 @@ async fn absent_group_is_success_without_signalling_the_host() {
     let (mut child, tree) = spawn(&mut command).unwrap();
     let pid = i32::try_from(child.id().unwrap()).unwrap();
     assert_ne!(pid, host_group);
-    assert_eq!(unsafe { libc::getpgid(pid) }, host_group);
+    assert_eq!(unsafe { libc::kill(-pid, 0) }, -1);
+    assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
     tree.unwrap()
         .terminate()
         .expect("ESRCH means the group already exited");

@@ -21865,6 +21865,40 @@ crate::record_serde::wire_record!(SessionQuotaTakeWarningsParams {
 ///
 /// </div>
 #[derive(Debug, Clone, Default)]
+pub struct SessionNextActionPredictionSuggestParams {
+    /// Target session identifier
+    pub session_id: SessionId,
+}
+crate::record_serde::wire_record!(SessionNextActionPredictionSuggestParams {
+    session_id: "sessionId"
+});
+
+/// What came of a `suggest` request: a suggestion's `id`, or why there is none. The suggestion is also in `next_action_prediction.changed`.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionNextActionPredictionSuggestResult {
+    /// Why there is no suggestion, set exactly when `suggestionId` is absent: `disabled` (suggestions are off), `ineligible` (none can be made now), `declined` (the prediction offered nothing that still fits), `failed` or `cancelled` (newer context replaced it).
+    pub reason: Option<String>,
+    /// The suggestion's `id`: the open suggestion that already fits, or the one a prediction made. Absent exactly when `reason` is set.
+    pub suggestion_id: Option<String>,
+}
+crate::record_serde::wire_record!(SessionNextActionPredictionSuggestResult { reason: "reason" if is_none, suggestion_id: "suggestionId" if is_none });
+
+/// Identifies the target session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
 pub struct SessionVisibilityGetParams {
     /// Target session identifier
     pub session_id: SessionId,

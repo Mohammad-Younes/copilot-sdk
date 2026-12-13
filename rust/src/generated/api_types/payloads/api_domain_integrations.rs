@@ -4697,6 +4697,99 @@ crate::record_serde::wire_record!(McpRegistryCancelResult {
     canceled: "canceled"
 });
 
+/// A resolved MCP registry policy. Send it back unchanged to `mcp.registry.filterConfig`.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryPolicy {
+    /// How the policy filters servers.
+    #[doc(hidden)]
+    pub(crate) filter_kind: McpRegistryPolicyFilterKind,
+    /// The policy outcome for telemetry, such as `registry`, `no_org_plan`, or `policy_fetch_error`.
+    pub outcome: String,
+    /// Registries that decide which non-default servers are allowed.
+    pub registry_urls: Vec<String>,
+}
+crate::record_serde::wire_record!(McpRegistryPolicy {
+    filter_kind: "filterKind",
+    outcome: "outcome",
+    registry_urls: "registryUrls"
+});
+
+/// An MCP server configuration to filter through a resolved registry policy.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryFilterConfigRequest {
+    /// The configuration to filter, with `mcpServers` keyed by server name. An in-process server carries `serverInstance` as a boolean marker.
+    pub config: serde_json::Value,
+    /// The policy from `mcp.registry.resolvePolicy`.
+    #[doc(hidden)]
+    pub(crate) policy: McpRegistryPolicy,
+}
+crate::record_serde::wire_record!(McpRegistryFilterConfigRequest {
+    config: "config",
+    policy: "policy"
+});
+
+/// A log message the host writes to its own log.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryPolicyLog {
+    /// Message severity.
+    #[doc(hidden)]
+    pub(crate) level: McpRegistryPolicyLogLevel,
+    /// Message text.
+    pub message: String,
+}
+crate::record_serde::wire_record!(McpRegistryPolicyLog {
+    level: "level",
+    message: "message"
+});
+
+/// The configuration with blocked servers removed, and the policy decision for each non-default server.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryFilterConfigResult {
+    /// Non-default servers that the policy allowed.
+    pub allowed_servers: Vec<McpAllowedServer>,
+    /// The request configuration without the blocked servers. Other servers and fields are unchanged.
+    pub config: serde_json::Value,
+    /// Servers that the policy blocked.
+    pub filtered_servers: Vec<McpFilteredServer>,
+    /// Log messages from the filter, in order.
+    #[doc(hidden)]
+    pub(crate) logs: Vec<McpRegistryPolicyLog>,
+}
+crate::record_serde::wire_record!(McpRegistryFilterConfigResult {
+    allowed_servers: "allowedServers",
+    config: "config",
+    filtered_servers: "filteredServers",
+    logs: "logs"
+});
+
 /// Request id naming a cancellable registry search.
 ///
 /// <div class="warning">
@@ -4713,6 +4806,62 @@ pub(crate) struct McpRegistryRequestIdResult {
 crate::record_serde::wire_record!(McpRegistryRequestIdResult {
     request_id: "requestId"
 });
+
+/// The account and workspace whose MCP registry policy a host applies to servers it starts itself.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryResolvePolicyRequest {
+    /// The account whose policy applies, carried opaquely as the host's `AuthInfo`. The runtime resolves its credential and never returns it. Omitted resolves the policy without a credential.
+    pub auth_info: Option<serde_json::Value>,
+    /// Working directory whose repository selects the organization policy. A missing or relative path uses the runtime process directory.
+    pub cwd: Option<String>,
+    /// The session's third-party MCP policy, as `session.mcp.getThirdPartyPolicy` reports it.
+    pub mcp3p_enabled: Option<bool>,
+    /// A runtime session whose current credential is preferred when it matches `authInfo`. Omitted, unknown, or mismatched sessions resolve the credential from `authInfo` alone.
+    pub session_id: Option<SessionId>,
+    /// User agent for the policy request. Omitted uses the runtime default.
+    pub user_agent: Option<String>,
+}
+crate::record_serde::wire_record!(McpRegistryResolvePolicyRequest { auth_info: "authInfo" if is_none, cwd: "cwd" if is_none, mcp3p_enabled: "mcp3pEnabled" if is_none, session_id: "sessionId" if is_none, user_agent: "userAgent" if is_none });
+
+/// The resolved MCP registry policy, its telemetry metadata, and its log messages.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct McpRegistryResolvePolicyResult {
+    /// Milliseconds the policy resolution took.
+    pub duration_ms: i64,
+    /// Error text when the policy fetch failed.
+    pub error_message: Option<String>,
+    /// Error category when the policy fetch failed.
+    pub error_type: Option<String>,
+    /// True when `authInfo` resolved a non-empty GitHub credential. The credential stays in the runtime.
+    pub has_git_hub_token: bool,
+    /// Log messages from the policy resolution, in order.
+    #[doc(hidden)]
+    pub(crate) logs: Vec<McpRegistryPolicyLog>,
+    /// Number of organizations in the policy, when the policy was fetched.
+    pub org_count: Option<i64>,
+    /// The policy to pass to `mcp.registry.filterConfig`.
+    #[doc(hidden)]
+    pub(crate) policy: McpRegistryPolicy,
+    /// Number of configured registries, when the policy was fetched.
+    pub registry_count: Option<i64>,
+    /// HTTP status of a failed policy fetch.
+    pub status_code: Option<i64>,
+}
+crate::record_serde::wire_record!(McpRegistryResolvePolicyResult { duration_ms: "durationMs", error_message: "errorMessage" if is_none, error_type: "errorType" if is_none, has_git_hub_token: "hasGitHubToken", logs: "logs", org_count: "orgCount" if is_none, policy: "policy", registry_count: "registryCount" if is_none, status_code: "statusCode" if is_none });
 
 /// Registry search terms, the credential to search under, and the request id that makes the search cancellable.
 ///
@@ -11439,6 +11588,84 @@ pub enum McpPlanInstallResult {
     UnavailableTransport(CatalogUnavailableTransportError),
     NotInstallable(CatalogNotInstallableError),
     Unavailable(CatalogUnavailableError),
+}
+
+/// How a resolved MCP registry policy filters servers.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) enum McpRegistryPolicyFilterKind {
+    /// The policy allows every server.
+    #[serde(rename = "noop")]
+    Noop,
+    /// The policy blocks every non-default server.
+    #[serde(rename = "block_all")]
+    BlockAll,
+    /// The policy allows only non-default servers that a configured registry lists.
+    #[serde(rename = "registry")]
+    Registry,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for McpRegistryPolicyFilterKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "McpRegistryPolicyFilterKind",
+            &["noop", "block_all", "registry", "Unknown"],
+            Some(3),
+        )?;
+        Ok(match index {
+            0 => Self::Noop,
+            1 => Self::BlockAll,
+            2 => Self::Registry,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Severity of an MCP registry policy log message.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) enum McpRegistryPolicyLogLevel {
+    /// Diagnostic detail.
+    #[serde(rename = "debug")]
+    Debug,
+    /// A condition the user should see.
+    #[serde(rename = "warning")]
+    Warning,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for McpRegistryPolicyLogLevel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "McpRegistryPolicyLogLevel",
+            &["debug", "warning", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Debug,
+            1 => Self::Warning,
+            _ => Self::Unknown,
+        })
+    }
 }
 
 /// Remote transport type. Defaults to "http" when omitted.

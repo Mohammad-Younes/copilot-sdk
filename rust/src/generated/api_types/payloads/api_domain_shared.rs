@@ -5498,7 +5498,7 @@ pub struct ModelSwitchConfirmation {
 }
 crate::record_serde::wire_record!(ModelSwitchConfirmation { current_tokens: "currentTokens", history_conversion_model_display_name: "historyConversionModelDisplayName" if is_none, long_context_limit: "longContextLimit" if is_none, target_limit: "targetLimit", target_model_display_name: "targetModelDisplayName" });
 
-/// Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch.
+/// Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch. The `suggest*` switches turn off only automatic suggestions, never a `suggest` request.
 ///
 /// <div class="warning">
 ///
@@ -5514,10 +5514,20 @@ pub struct NextActionPredictionOptions {
     pub apply_steers: Option<bool>,
     /// Turns suggestions on where policy and the rollout allow them; defaults to false.
     pub enabled: Option<bool>,
+    /// Suggest answers to the agent's `ask_user` questions; defaults to true.
+    pub suggest_answers: Option<bool>,
+    /// Suggest a response to the agent's plan review; defaults to true.
+    pub suggest_plan_reviews: Option<bool>,
+    /// Redraft the suggested reply when the user pauses typing; defaults to true.
+    pub suggest_redrafts: Option<bool>,
+    /// Suggest a reply when the agent hands back; defaults to true.
+    pub suggest_replies: Option<bool>,
+    /// Suggest steers while the agent works; defaults to true.
+    pub suggest_steers: Option<bool>,
     /// The user's consent to read their Work IQ mail, chats and meetings; defaults to false.
     pub work_iq: Option<bool>,
 }
-crate::record_serde::wire_record!(NextActionPredictionOptions { answer_questions: "answerQuestions" if is_none, apply_steers: "applySteers" if is_none, enabled: "enabled" if is_none, work_iq: "workIq" if is_none });
+crate::record_serde::wire_record!(NextActionPredictionOptions { answer_questions: "answerQuestions" if is_none, apply_steers: "applySteers" if is_none, enabled: "enabled" if is_none, suggest_answers: "suggestAnswers" if is_none, suggest_plan_reviews: "suggestPlanReviews" if is_none, suggest_redrafts: "suggestRedrafts" if is_none, suggest_replies: "suggestReplies" if is_none, suggest_steers: "suggestSteers" if is_none, work_iq: "workIq" if is_none });
 
 /// External tool call of the session or one of its sub-agents that is still waiting for session.tools.handlePendingToolCall.
 ///

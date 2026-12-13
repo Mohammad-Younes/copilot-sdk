@@ -120,11 +120,11 @@ rust_library(
     deps = [
         "@sdk_vendor__futures-util-0.3.34//:futures_util",
         "@sdk_vendor__log-0.4.35//:log",
-        "@sdk_vendor__tokio-1.54.1//:tokio",
+        "@sdk_vendor__tokio-1.54.2//:tokio",
         "@sdk_vendor__tungstenite-0.30.0//:tungstenite",
     ] + select({
         "@rules_rust//rust/platform:aarch64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # aarch64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # aarch64-apple-darwin
             "@sdk_vendor__rustls-native-certs-0.8.5//:rustls_native_certs",  # aarch64-apple-darwin
             "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types",  # aarch64-apple-darwin
             "@sdk_vendor__tokio-rustls-0.26.6//:tokio_rustls",  # aarch64-apple-darwin
@@ -138,7 +138,7 @@ rust_library(
             "@sdk_vendor__tokio-native-tls-0.3.1//:tokio_native_tls",  # aarch64-unknown-linux-gnu
         ],
         "@rules_rust//rust/platform:x86_64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # x86_64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # x86_64-apple-darwin
             "@sdk_vendor__rustls-native-certs-0.8.5//:rustls_native_certs",  # x86_64-apple-darwin
             "@sdk_vendor__rustls-pki-types-1.16.0//:rustls_pki_types",  # x86_64-apple-darwin
             "@sdk_vendor__tokio-rustls-0.26.6//:tokio_rustls",  # x86_64-apple-darwin

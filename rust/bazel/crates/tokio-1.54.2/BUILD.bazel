@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "tokio-1.54.1",
-    actual = "@sdk_vendor__tokio-1.54.1//:tokio",
+    name = "tokio-1.54.2",
+    actual = "@sdk_vendor__tokio-1.54.2//:tokio",
     tags = ["manual"],
 )

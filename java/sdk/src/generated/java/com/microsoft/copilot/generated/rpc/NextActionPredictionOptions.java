@@ -14,7 +14,7 @@ import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
- * Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch.
+ * Next Action Prediction session policy. Omitted or null fields keep their values on update; use false to disable a switch. The `suggest*` switches turn off only automatic suggestions, never a `suggest` request.
  *
  * @apiNote This type is experimental and may change in a future version.
  *
@@ -32,7 +32,17 @@ public record NextActionPredictionOptions(
     /** In autopilot mode, answer the agent's `ask_user` questions with the suggested reply; defaults to false. */
     @JsonProperty("answerQuestions") Boolean answerQuestions,
     /** In autopilot mode, apply suggested steers to the running turn; defaults to false. */
-    @JsonProperty("applySteers") Boolean applySteers
+    @JsonProperty("applySteers") Boolean applySteers,
+    /** Suggest a reply when the agent hands back; defaults to true. */
+    @JsonProperty("suggestReplies") Boolean suggestReplies,
+    /** Suggest steers while the agent works; defaults to true. */
+    @JsonProperty("suggestSteers") Boolean suggestSteers,
+    /** Redraft the suggested reply when the user pauses typing; defaults to true. */
+    @JsonProperty("suggestRedrafts") Boolean suggestRedrafts,
+    /** Suggest answers to the agent's `ask_user` questions; defaults to true. */
+    @JsonProperty("suggestAnswers") Boolean suggestAnswers,
+    /** Suggest a response to the agent's plan review; defaults to true. */
+    @JsonProperty("suggestPlanReviews") Boolean suggestPlanReviews
 ) {
 
     /**
@@ -60,6 +70,11 @@ public record NextActionPredictionOptions(
         private Boolean workIq;
         private Boolean answerQuestions;
         private Boolean applySteers;
+        private Boolean suggestReplies;
+        private Boolean suggestSteers;
+        private Boolean suggestRedrafts;
+        private Boolean suggestAnswers;
+        private Boolean suggestPlanReviews;
 
         /**
          * Sets the {@code enabled} property.
@@ -110,13 +125,73 @@ public record NextActionPredictionOptions(
         }
 
         /**
+         * Sets the {@code suggestReplies} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestReplies(Boolean value) {
+            this.suggestReplies = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code suggestSteers} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestSteers(Boolean value) {
+            this.suggestSteers = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code suggestRedrafts} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestRedrafts(Boolean value) {
+            this.suggestRedrafts = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code suggestAnswers} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestAnswers(Boolean value) {
+            this.suggestAnswers = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code suggestPlanReviews} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder suggestPlanReviews(Boolean value) {
+            this.suggestPlanReviews = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public NextActionPredictionOptions build() {
-            return new NextActionPredictionOptions(enabled, workIq, answerQuestions, applySteers);
+            return new NextActionPredictionOptions(enabled, workIq, answerQuestions, applySteers, suggestReplies, suggestSteers, suggestRedrafts, suggestAnswers, suggestPlanReviews);
         }
     }
 }

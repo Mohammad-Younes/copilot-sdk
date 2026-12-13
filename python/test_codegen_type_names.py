@@ -85,6 +85,17 @@ async def test_model_selection_policy_accepts_internal_snapshot_request():
     )
 
 
+def test_next_action_prediction_options_keep_work_iq_positional():
+    options = generated_rpc.NextActionPredictionOptions(None, None, None, False)
+    assert options.to_dict() == {"workIq": False}
+
+
+def test_next_action_prediction_suggest_result_leaves_rpc_positional_constructor():
+    parameter = inspect.signature(rpc.RPC).parameters["next_action_prediction_suggest_result"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is None
+
+
 def test_model_policy_additions_preserve_rpc_positional_constructor():
     additions = (
         "model_get_selection_policy_request",

@@ -164,14 +164,14 @@ alias(
 )
 
 alias(
-    name = "indexmap-2.14.2",
-    actual = "@sdk_vendor__indexmap-2.14.2//:indexmap",
+    name = "indexmap-2.15.0",
+    actual = "@sdk_vendor__indexmap-2.15.0//:indexmap",
     tags = ["manual"],
 )
 
 alias(
     name = "indexmap",
-    actual = "@sdk_vendor__indexmap-2.14.2//:indexmap",
+    actual = "@sdk_vendor__indexmap-2.15.0//:indexmap",
     tags = ["manual"],
 )
 
@@ -196,6 +196,18 @@ alias(
 alias(
     name = "libloading",
     actual = "@sdk_vendor__libloading-0.9.1//:libloading",
+    tags = ["manual"],
+)
+
+alias(
+    name = "memchr-2.8.4",
+    actual = "@sdk_vendor__memchr-2.8.4//:memchr",
+    tags = ["manual"],
+)
+
+alias(
+    name = "memchr",
+    actual = "@sdk_vendor__memchr-2.8.4//:memchr",
     tags = ["manual"],
 )
 
@@ -296,14 +308,14 @@ alias(
 )
 
 alias(
-    name = "rustls-0.23.48",
-    actual = "@sdk_vendor__rustls-0.23.48//:rustls",
+    name = "rustls-0.23.49",
+    actual = "@sdk_vendor__rustls-0.23.49//:rustls",
     tags = ["manual"],
 )
 
 alias(
     name = "rustls",
-    actual = "@sdk_vendor__rustls-0.23.48//:rustls",
+    actual = "@sdk_vendor__rustls-0.23.49//:rustls",
     tags = ["manual"],
 )
 
@@ -404,14 +416,14 @@ alias(
 )
 
 alias(
-    name = "tokio-1.54.1",
-    actual = "@sdk_vendor__tokio-1.54.1//:tokio",
+    name = "tokio-1.54.2",
+    actual = "@sdk_vendor__tokio-1.54.2//:tokio",
     tags = ["manual"],
 )
 
 alias(
     name = "tokio",
-    actual = "@sdk_vendor__tokio-1.54.1//:tokio",
+    actual = "@sdk_vendor__tokio-1.54.2//:tokio",
     tags = ["manual"],
 )
 

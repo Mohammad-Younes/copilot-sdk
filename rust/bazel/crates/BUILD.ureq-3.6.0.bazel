@@ -103,7 +103,7 @@ rust_library(
         "@sdk_vendor__utf8-zero-0.8.1//:utf8_zero",
     ] + select({
         "@rules_rust//rust/platform:aarch64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # aarch64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # aarch64-apple-darwin
             "@sdk_vendor__rustls-platform-verifier-0.7.1//:rustls_platform_verifier",  # aarch64-apple-darwin
         ],
         "@rules_rust//rust/platform:aarch64-pc-windows-msvc": [
@@ -117,7 +117,7 @@ rust_library(
             "@sdk_vendor__webpki-root-certs-1.0.12//:webpki_root_certs",  # aarch64-unknown-linux-gnu
         ],
         "@rules_rust//rust/platform:x86_64-apple-darwin": [
-            "@sdk_vendor__rustls-0.23.48//:rustls",  # x86_64-apple-darwin
+            "@sdk_vendor__rustls-0.23.49//:rustls",  # x86_64-apple-darwin
             "@sdk_vendor__rustls-platform-verifier-0.7.1//:rustls_platform_verifier",  # x86_64-apple-darwin
         ],
         "@rules_rust//rust/platform:x86_64-pc-windows-msvc": [
