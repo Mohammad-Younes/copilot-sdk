@@ -2836,10 +2836,12 @@ crate::record_serde::wire_record!(PermissionsNotifyPromptShownResult { success: 
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct PermissionsPathsAddResult {
+    /// Request-local resolved directory accepted by the permission mutation, before catalog refresh.
+    pub directory_granted: Option<String>,
     /// Whether the operation succeeded
     pub success: bool,
 }
-crate::record_serde::wire_record!(PermissionsPathsAddResult { success: "success" });
+crate::record_serde::wire_record!(PermissionsPathsAddResult { directory_granted: "directoryGranted" if is_none, success: "success" });
 
 /// No parameters; returns the session's recursive directory grants and exact session-approved paths.
 ///
@@ -19906,10 +19908,12 @@ crate::record_serde::wire_record!(SessionPermissionsPathsListResult { directorie
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct SessionPermissionsPathsAddResult {
+    /// Request-local resolved directory accepted by the permission mutation, before catalog refresh.
+    pub directory_granted: Option<String>,
     /// Whether the operation succeeded
     pub success: bool,
 }
-crate::record_serde::wire_record!(SessionPermissionsPathsAddResult { success: "success" });
+crate::record_serde::wire_record!(SessionPermissionsPathsAddResult { directory_granted: "directoryGranted" if is_none, success: "success" });
 
 /// Indicates whether the operation succeeded.
 ///

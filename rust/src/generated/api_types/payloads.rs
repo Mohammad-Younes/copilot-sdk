@@ -58,6 +58,8 @@ pub mod rpc_methods {
     /// `host.callbacks.registerApplication`
     pub(crate) const HOST_CALLBACKS_REGISTERAPPLICATION: &str =
         "host.callbacks.registerApplication";
+    /// `host.events.flush`
+    pub(crate) const HOST_EVENTS_FLUSH: &str = "host.events.flush";
     /// `host.prepareMcpGithubAuth`
     pub(crate) const HOST_PREPAREMCPGITHUBAUTH: &str = "host.prepareMcpGithubAuth";
     /// `host.configureTelemetry`

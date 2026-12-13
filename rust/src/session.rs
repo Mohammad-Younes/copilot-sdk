@@ -2990,7 +2990,7 @@ impl Client {
         if config.hooks.handlers.is_some() && config.hooks.has_handlers.is_none() {
             config.hooks.has_handlers = Some(true);
         }
-        if let Some(transforms) = config.system_message_transform.clone() {
+        if let Some(transforms) = &config.system_message_transform {
             inject_transform_sections(&mut config.system_message, transforms.as_ref());
         }
         let mode = self.inner.mode;
@@ -3421,7 +3421,7 @@ impl Client {
         if config.hooks.handlers.is_some() && config.hooks.has_handlers.is_none() {
             config.hooks.has_handlers = Some(true);
         }
-        if let Some(transforms) = config.system_message_transform.clone() {
+        if let Some(transforms) = &config.system_message_transform {
             inject_transform_sections(&mut config.system_message, transforms.as_ref());
         }
         apply_session_mode(

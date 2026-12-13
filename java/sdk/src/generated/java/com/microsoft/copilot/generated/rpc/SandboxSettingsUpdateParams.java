@@ -31,7 +31,9 @@ record SandboxSettingsUpdateParams(
     @JsonInclude(JsonInclude.Include.ALWAYS)
     @JsonProperty("patch") Object patch,
     /** Optional sparse entry-level deltas for authored filesystem path lists. */
-    @JsonProperty("filesystemEdits") List<SandboxPathListEdit> filesystemEdits
+    @JsonProperty("filesystemEdits") List<SandboxPathListEdit> filesystemEdits,
+    /** Optional local session ID used to validate newly introduced Windows Enumerate overlaps against the session's effective policy before saving. */
+    @JsonProperty("validationSessionId") String validationSessionId
 ) {
 
     /**
@@ -57,6 +59,7 @@ record SandboxSettingsUpdateParams(
         private Object patch;
         private boolean $presence1;
         private List<SandboxPathListEdit> filesystemEdits;
+        private String validationSessionId;
 
         /**
          * Sets the {@code context} property.
@@ -93,6 +96,17 @@ record SandboxSettingsUpdateParams(
         }
 
         /**
+         * Sets the {@code validationSessionId} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder validationSessionId(String value) {
+            this.validationSessionId = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -101,7 +115,7 @@ record SandboxSettingsUpdateParams(
         public SandboxSettingsUpdateParams build() {
             if (context == null) throw new IllegalStateException("Missing required property: context");
             if (!$presence1) throw new IllegalStateException("Missing required property: patch");
-            return new SandboxSettingsUpdateParams(context, patch, filesystemEdits);
+            return new SandboxSettingsUpdateParams(context, patch, filesystemEdits, validationSessionId);
         }
     }
 }

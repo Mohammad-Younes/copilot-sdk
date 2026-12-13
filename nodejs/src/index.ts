@@ -700,6 +700,7 @@ export type {
     SessionPluginOptions,
     SessionStateOptions,
     CreateSessionFilesystemOptions,
+    ResumeSessionFilesystemOptions,
     CreateSessionInstructionOptions,
     ResumeSessionCanvasOptions,
 } from "./types.js";

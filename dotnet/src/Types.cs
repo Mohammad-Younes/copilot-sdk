@@ -3036,6 +3036,15 @@ public enum WorkingDirectoryTrust
     User
 }
 
+/// <summary>Trust scopes available when resuming a session.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ResumeWorkingDirectoryTrust>))]
+public enum ResumeWorkingDirectoryTrust
+{
+    /// <summary>Trust the directory for this live session only.</summary>
+    [JsonStringEnumMemberName("session")]
+    Session
+}
+
 /// <summary>
 /// Identifies the origin of a message sent to a session.
 /// </summary>
@@ -5107,6 +5116,26 @@ public sealed class ResumeSessionOptions : SessionOptionsBase
     /// and the clone will share those nested objects, and changes to them may affect both.
     /// </remarks>
     public ResumeSessionOptions Clone() => new(this);
+    /// <summary>Options for filesystem.</summary>
+    [JsonPropertyName("filesystem")]
+    public new ResumeSessionFilesystemOptions Filesystem
+    {
+        get
+        {
+            if (base.Filesystem is not ResumeSessionFilesystemOptions options)
+            {
+                options = new()
+                {
+                    AdditionalDirectories = base.Filesystem.AdditionalDirectories,
+                    TrackFileChanges = base.Filesystem.TrackFileChanges,
+                };
+                base.Filesystem = options;
+            }
+            return options;
+        }
+        set => base.Filesystem = value;
+    }
+
     /// <summary>Options for canvases.</summary>
     [JsonPropertyName("canvases")]
     public new ResumeSessionCanvasOptions Canvases
@@ -6840,7 +6869,18 @@ public class CreateSessionFilesystemOptions : SessionFilesystemOptions
     /// </summary>
     [JsonPropertyName("trustWorkingDirectory")]
     public WorkingDirectoryTrust? TrustWorkingDirectory { get; set; }
+}
 
+/// <summary>Filesystem options for resuming a session.</summary>
+public class ResumeSessionFilesystemOptions : SessionFilesystemOptions
+{
+    /// <summary>
+    /// Declares host trust before resumed configuration and extensions load.
+    /// Requires an explicit local working directory. Re-supply after runtime restart.
+    /// Omission leaves existing trust unchanged.
+    /// </summary>
+    [JsonPropertyName("trustWorkingDirectory")]
+    public ResumeWorkingDirectoryTrust? TrustWorkingDirectory { get; set; }
 }
 
 /// <summary>Options for instructions.</summary>

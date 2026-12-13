@@ -1971,6 +1971,12 @@ const (
 	WorkingDirectoryTrustUser WorkingDirectoryTrust = "user"
 )
 
+// ResumeWorkingDirectoryTrust selects the trust scope available on resume.
+type ResumeWorkingDirectoryTrust string
+
+// ResumeWorkingDirectoryTrustSession trusts the directory for this live session only.
+const ResumeWorkingDirectoryTrustSession ResumeWorkingDirectoryTrust = "session"
+
 // SkillProvider supplies session-scoped skills from the SDK host.
 //
 // Experimental: this API may change or be removed in future SDK or CLI
@@ -3010,6 +3016,7 @@ type SessionUI struct {
 
 // ResumeSessionOptions configures options when resuming a session
 type resumeOptions struct {
+	TrustWorkingDirectory ResumeWorkingDirectoryTrust
 	// OnPermissionRequestWithEnvelope overrides the other permission decision
 	// handlers when non-nil, preserving the complete permission envelope.
 	OnPermissionRequestWithEnvelope PermissionHandlerWithEnvelopeFunc
@@ -4095,6 +4102,7 @@ type createSessionResponse struct {
 
 // resumeSessionRequest is the request for session.resume
 type resumeSessionRequest struct {
+	TrustWorkingDirectory              string                         `json:"trustWorkingDirectory,omitempty"`
 	AllowMultipleToolCalls             *bool                          `json:"allowMultipleToolCalls,omitempty"`
 	SessionID                          string                         `json:"sessionId"`
 	ClientName                         string                         `json:"clientName,omitempty"`

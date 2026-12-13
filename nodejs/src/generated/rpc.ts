@@ -44689,6 +44689,10 @@ export interface PermissionsPathsAddResult {
    * Whether the operation succeeded
    */
   success: boolean;
+  /**
+   * Request-local resolved directory accepted by the permission mutation, before catalog refresh.
+   */
+  directoryGranted?: string;
 }
 /**
  * No parameters; returns the session's recursive directory grants and exact session-approved paths.
@@ -50766,6 +50770,10 @@ export interface SandboxSettingsUpdateRequest {
    * Optional sparse entry-level deltas for authored filesystem path lists.
    */
   filesystemEdits?: SandboxPathListEdit[];
+  /**
+   * Optional local session ID used to validate newly introduced Windows Enumerate overlaps against the session's effective policy before saving.
+   */
+  validationSessionId?: string;
 }
 /**
  * The managed sandbox policy in force, which selects which remedy the notice offers.
@@ -59012,6 +59020,10 @@ export interface SlashCommandTextResult {
    * Present when the invocation changed the sandbox for this session only. Nothing was persisted, so consumers must mirror the change onto the live session rather than reloading settings, and must not treat it as a settings change.
    */
   sandboxSessionChange?: SandboxSessionChange;
+  /**
+   * Resolved directory granted by this invocation. Does not include grants made by other callers or confer repository-hook trust.
+   */
+  directoryGranted?: string;
 }
 /**
  * Slash-command invocation result asking the client to present subcommand options for a parent command.
@@ -74025,6 +74037,14 @@ export function createInternalServerRpc(connection: MessageConnection) {
                  */
                 registerApplication: async (params: HostCallbacksRegisterApplicationRequest): Promise<void> =>
                     connection.sendRequest("host.callbacks.registerApplication", params),
+            },
+            /** @experimental */
+            events: {
+                /**
+                 * Resolves after the runtime sends this connection every host.event notification emitted before the request, so a client that reads notifications in order has received them first. Session-scoped events held behind a pending create or resume response stay held. Marked internal because it exists to carry the CLI host-event barrier off the napi boundary.
+                 */
+                flush: async (): Promise<void> =>
+                    connection.sendRequest("host.events.flush", {}),
             },
             /**
              * Validates explicit GitHub-account MCP server approvals and retains the native grants on this canonical host. Only the original runtime controller may call this method, before sessions use the policy. Returns the remaining explicit MCP configuration without exporting approval handles.

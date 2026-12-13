@@ -1060,7 +1060,11 @@ internal sealed class LlmInferenceExchange
     }
 
     internal Task WriteResponseAsync(ReadOnlyMemory<byte> data) =>
+#if NET
+        WriteChunkAsync(Convert.ToBase64String(data.Span), binary: true);
+#else
         WriteChunkAsync(Convert.ToBase64String(data.ToArray()), binary: true);
+#endif
 
     internal Task WriteResponseAsync(string text)
     {

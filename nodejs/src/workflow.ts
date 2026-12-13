@@ -196,6 +196,13 @@ export interface WorkflowMeta {
  */
 export interface WorkflowAgentOptions {
     /**
+     * Return the result with the effective model and direct-agent input/output
+     * and prompt-cache usage. Requires AUTOIMPROVE and host-attested developer
+     * admission. Does not change memoization identity.
+     * @internal
+     */
+    includeUsage?: boolean;
+    /**
      * Cancel only this invocation, including while queued. Its await rejects
      * with AbortError after runtime cancellation; parallel/pipeline return a
      * null item without aborting the run. Requires AUTOIMPROVE and host-attested

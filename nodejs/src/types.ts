@@ -3229,6 +3229,7 @@ export interface CreateSessionOptions extends SessionOptionsBase {
  * {@link CopilotClient.resumeSession}.
  */
 export interface ResumeSessionOptions extends SessionOptionsBase {
+    filesystem?: ResumeSessionFilesystemOptions;
     /**
      * Allow the runtime to recover a damaged transcript during resume.
      * Defaults to true in all modes. Set false to reject recovery.
@@ -4891,14 +4892,24 @@ export interface SessionStateOptions {
     createSessionFsProvider?: (session: CopilotSession) => SessionFsProvider;
 }
 
-/** Create-only directory trust alongside shared filesystem options. */
+/** Filesystem options for session creation. */
 export interface CreateSessionFilesystemOptions extends SessionFilesystemOptions {
     /**
-     * Grants trust to the canonical working directory during session creation.
-     * "session" applies only to this session; "user" persists the grant for later
-     * sessions. Omit to leave directory trust unchanged. Not available on resume.
+     * Declares host-obtained trust for the explicit, absolute local working directory
+     * before configuration loads. "session" lasts in this runtime; "user" persists
+     * after initialization. Omit to leave trust unchanged. Does not grant tool or secret access.
      */
     trustWorkingDirectory?: WorkingDirectoryTrust;
+}
+
+/** Filesystem options for resuming a session. */
+export interface ResumeSessionFilesystemOptions extends SessionFilesystemOptions {
+    /**
+     * Declares host-obtained trust before resumed configuration and extensions load.
+     * Requires an explicit, absolute local working directory. Re-supply after runtime
+     * restart. Omit to leave trust unchanged. Does not grant tool or secret access.
+     */
+    trustWorkingDirectory?: "session";
 }
 
 /** Create-only instruction-cache refresh. */

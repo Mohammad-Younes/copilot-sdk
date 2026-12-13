@@ -689,7 +689,9 @@ class CopilotRequestExchange {
         const isString = typeof data === "string";
         await this.#rpc().llmInference.httpResponseChunk({
             requestId: this.requestId,
-            data: isString ? data : Buffer.from(data).toString("base64"),
+            data: isString
+                ? data
+                : Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("base64"),
             binary: !isString,
             end: false,
         });

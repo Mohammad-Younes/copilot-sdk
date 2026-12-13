@@ -16516,6 +16516,11 @@ internal sealed class SandboxSettingsUpdateRequest
     /// <summary>Sandbox settings changes. Filesystem, network, and seatbelt fields merge into userPolicy; other supported fields merge at the sandbox root.</summary>
     [JsonPropertyName("patch")]
     public JsonElement Patch { get; set; } = JsonElement.Parse("null");
+
+    /// <summary>Optional local session ID used to validate newly introduced Windows Enumerate overlaps against the session's effective policy before saving.</summary>
+    [JsonPropertyName("validationSessionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ValidationSessionId { get; set; }
 }
 
 /// <summary>A literal sandbox path grant to save in the user's settings.</summary>
@@ -49830,6 +49835,11 @@ public partial class SlashCommandInvocationResultText : SlashCommandInvocationRe
     [JsonIgnore]
     public override string Kind => "text";
 
+    /// <summary>Resolved directory granted by this invocation. Does not include grants made by other callers or confer repository-hook trust.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("directoryGranted")]
+    public string? DirectoryGranted { get; set; }
+
     /// <summary>Whether text contains Markdown.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("markdown")]
@@ -53076,6 +53086,11 @@ internal sealed class PermissionsPathsListRequest
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class PermissionsPathsAddResult
 {
+    /// <summary>Request-local resolved directory accepted by the permission mutation, before catalog refresh.</summary>
+    [JsonPropertyName("directoryGranted")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DirectoryGranted { get; set; }
+
     /// <summary>Whether the operation succeeded.</summary>
     [JsonPropertyName("success")]
     public bool Success { get; set; }
@@ -84700,6 +84715,12 @@ public sealed class ServerHostApi
         field ??
         Interlocked.CompareExchange(ref field, new(_rpc), null) ??
         field;
+
+    /// <summary>Events APIs.</summary>
+    internal ServerHostEventsApi Events =>
+        field ??
+        Interlocked.CompareExchange(ref field, new(_rpc), null) ??
+        field;
 }
 
 /// <summary>Provides server-scoped HostTransports APIs.</summary>
@@ -84800,6 +84821,25 @@ public sealed class ServerHostCallbacksApi
     {
         var request = new HostCallbacksRegisterApplicationRequest { McpOauth = mcpOauth, SessionDisposal = sessionDisposal, MemorySnapshots = memorySnapshots, Shutdown = shutdown, ExtensionHostStateChanged = extensionHostStateChanged, CliDocumentationHelp = cliDocumentationHelp };
         await CopilotClient.InvokeRpcAsync(_rpc, "host.callbacks.registerApplication", [request], cancellationToken);
+    }
+}
+
+/// <summary>Provides server-scoped HostEvents APIs.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class ServerHostEventsApi
+{
+    private readonly JsonRpc _rpc;
+
+    internal ServerHostEventsApi(JsonRpc rpc)
+    {
+        _rpc = rpc;
+    }
+
+    /// <summary>Resolves after the runtime sends this connection every host.event notification emitted before the request, so a client that reads notifications in order has received them first. Session-scoped events held behind a pending create or resume response stay held. Marked internal because it exists to carry the CLI host-event barrier off the napi boundary.</summary>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    internal async Task FlushAsync(CancellationToken cancellationToken = default)
+    {
+        await CopilotClient.InvokeRpcAsync(_rpc, "host.events.flush", [], cancellationToken);
     }
 }
 
@@ -88642,12 +88682,13 @@ public sealed class ServerSandboxSettingsApi
     /// <param name="context">The configuration directory, home directory, and environment used to resolve settings.json.</param>
     /// <param name="patch">Sandbox settings changes. Filesystem, network, and seatbelt fields merge into userPolicy; other supported fields merge at the sandbox root.</param>
     /// <param name="filesystemEdits">Optional sparse entry-level deltas for authored filesystem path lists.</param>
+    /// <param name="validationSessionId">Optional local session ID used to validate newly introduced Windows Enumerate overlaps against the session's effective policy before saving.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
-    internal async Task UpdateAsync(UserSettingsHostContext context, object? patch, IList<SandboxPathListEdit>? filesystemEdits = null, CancellationToken cancellationToken = default)
+    internal async Task UpdateAsync(UserSettingsHostContext context, object? patch, IList<SandboxPathListEdit>? filesystemEdits = null, string? validationSessionId = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var request = new SandboxSettingsUpdateRequest { Context = context, Patch = CopilotClient.ToJsonElementForWire(patch) ?? JsonElement.Parse("null"), FilesystemEdits = filesystemEdits };
+        var request = new SandboxSettingsUpdateRequest { Context = context, Patch = CopilotClient.ToJsonElementForWire(patch) ?? JsonElement.Parse("null"), FilesystemEdits = filesystemEdits, ValidationSessionId = validationSessionId };
         await CopilotClient.InvokeRpcAsync(_rpc, "sandbox.settings.update", [request], cancellationToken);
     }
 

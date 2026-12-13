@@ -935,6 +935,18 @@ def test_shared_permission_union_rejects_an_unrelated_dataclass():
         request.to_dict()
 
 
+def test_slash_command_text_result_preserves_positional_rendering_flags():
+    result = SlashCommandTextResult("hello", True, False, directory_granted="/accepted")
+
+    assert result.to_dict() == {
+        "kind": "text",
+        "text": "hello",
+        "markdown": True,
+        "preserveAnsi": False,
+        "directoryGranted": "/accepted",
+    }
+
+
 @pytest.mark.asyncio
 async def test_raw_setting_write_keeps_required_null():
     client = Mock()

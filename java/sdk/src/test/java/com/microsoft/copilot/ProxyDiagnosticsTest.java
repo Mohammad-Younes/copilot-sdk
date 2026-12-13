@@ -32,6 +32,49 @@ import org.mockito.MockedConstruction;
 import org.opentest4j.TestAbortedException;
 
 class ProxyDiagnosticsTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void stdoutEofReportsLauncherStateBeforeCleanup(boolean exited) throws Exception {
+        var alive = new java.util.concurrent.atomic.AtomicBoolean(!exited);
+        var launcher = mock(Process.class);
+        var handle = mock(ProcessHandle.class);
+        when(launcher.toHandle()).thenReturn(handle);
+        when(launcher.isAlive()).thenAnswer(ignored -> alive.get());
+        when(launcher.exitValue()).thenAnswer(ignored -> {
+            if (alive.get()) {
+                throw new IllegalThreadStateException("Launcher is still alive");
+            }
+            return exited ? -23 : 137;
+        });
+        when(launcher.descendants()).thenAnswer(ignored -> java.util.stream.Stream.empty());
+        when(launcher.getInputStream()).thenReturn(java.io.InputStream.nullInputStream());
+        when(launcher.getErrorStream()).thenReturn(java.io.InputStream.nullInputStream());
+        when(handle.destroyForcibly()).thenAnswer(ignored -> {
+            assertTrue(alive.get(), "Only a live launcher needs forced cleanup");
+            alive.set(false);
+            return true;
+        });
+        when(launcher.waitFor()).thenAnswer(ignored -> {
+            assertFalse(alive.get(), "Launcher must exit before reaping");
+            return exited ? -23 : 137;
+        });
+        try (var builders = mockConstruction(ProcessBuilder.class, (builder, context) -> {
+            when(builder.start()).thenReturn(launcher);
+            when(builder.environment()).thenReturn(new HashMap<>());
+        }); var proxy = new CapiProxy()) {
+            var failure = assertThrows(java.io.IOException.class, proxy::start);
+            assertEquals(
+                    "Failed to read proxy URL - server may have crashed ("
+                            + (exited ? "launcher exited with code -23" : "launcher still alive") + ")",
+                    failure.getMessage());
+            assertFalse(proxy.isAlive());
+            assertFalse(alive.get());
+        }
+        verify(handle, times(exited ? 0 : 1)).destroyForcibly();
+        verify(launcher).waitFor();
+        verify(launcher, never()).destroyForcibly();
+    }
+
     @Test
     void interruptedStopDrainsUnreadStderr(@TempDir Path directory) throws Exception {
         var diagnostic = "owned proxy diagnostic\n".getBytes(StandardCharsets.UTF_8);

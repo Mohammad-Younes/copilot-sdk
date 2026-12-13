@@ -178,6 +178,9 @@ func (options *SessionInferenceOptions) UnmarshalJSON(data []byte) error {
 
 // SessionFilesystemOptions configures session filesystem.
 type SessionFilesystemOptions struct {
+	// TrustWorkingDirectory declares current host trust before resume loads workspace
+	// configuration. Resume accepts only "session"; re-supply it after runtime restart.
+	TrustWorkingDirectory ResumeWorkingDirectoryTrust
 	// AdditionalDirectories are directories the agent may access beyond WorkingDirectory.
 	// Relative paths are resolved against WorkingDirectory. Re-supply them when resuming.
 	AdditionalDirectories []string
@@ -1102,6 +1105,7 @@ func (options *ResumeSessionOptions) normalize() *resumeOptions {
 		return &resumeOptions{}
 	}
 	result := &resumeOptions{
+		TrustWorkingDirectory:              options.Filesystem.TrustWorkingDirectory,
 		OnPermissionRequestWithEnvelope:    options.Permissions.OnRequestWithEnvelope,
 		OnMCPAuthWithConfiguredScope:       options.MCP.OnAuthWithConfiguredScope,
 		OnMCPAuthRuntimeRefresh:            options.MCP.OnAuthRuntimeRefresh,

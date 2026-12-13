@@ -5321,6 +5321,36 @@ func TestCreateSessionRequest_TrustAndCustomAgentModelPolicy(t *testing.T) {
 	}
 }
 
+func TestClient_ForwardsResumeSessionTrust(t *testing.T) {
+	for _, trust := range []ResumeWorkingDirectoryTrust{"", ResumeWorkingDirectoryTrustSession} {
+		t.Run(string(trust), func(t *testing.T) {
+			client, server, _ := newClientWithSessionCreateCapture(t)
+			resumeParams := make(chan json.RawMessage, 1)
+			server.SetRequestHandler("session.resume", func(params json.RawMessage) (json.RawMessage, *jsonrpc2.Error) {
+				resumeParams <- append(json.RawMessage(nil), params...)
+				return []byte(`{"sessionId":"resume-trust","workspacePath":"/workspace"}`), nil
+			})
+			if _, err := client.ResumeSession(t.Context(), "resume-trust", &ResumeSessionOptions{
+				Filesystem: SessionFilesystemOptions{TrustWorkingDirectory: trust},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]json.RawMessage
+			if err := json.Unmarshal(<-resumeParams, &wire); err != nil {
+				t.Fatal(err)
+			}
+			value, present := sessionWireGroup(wire, "filesystem")["trustWorkingDirectory"]
+			if trust == "" {
+				if present {
+					t.Fatalf("unset resume trust must be omitted: %s", value)
+				}
+			} else if string(value) != `"session"` {
+				t.Fatalf("resume trust = %s, want session", value)
+			}
+		})
+	}
+}
+
 func TestSessionRequests_PluginDirectoriesAndLargeOutput(t *testing.T) {
 	pluginDirs := []string{"/tmp/plugins/a", "/tmp/plugins/b"}
 	enabled := true

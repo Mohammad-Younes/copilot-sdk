@@ -25,7 +25,9 @@ import javax.annotation.processing.Generated;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SessionPermissionsPathsAddResult(
     /** Whether the operation succeeded */
-    @JsonProperty("success") Boolean success
+    @JsonProperty("success") Boolean success,
+    /** Request-local resolved directory accepted by the permission mutation, before catalog refresh. */
+    @JsonProperty("directoryGranted") String directoryGranted
 ) {
 
     /**
@@ -48,6 +50,7 @@ public record SessionPermissionsPathsAddResult(
     public static final class Builder {
         private Builder() {}
         private Boolean success;
+        private String directoryGranted;
 
         /**
          * Sets the {@code success} property.
@@ -61,6 +64,17 @@ public record SessionPermissionsPathsAddResult(
         }
 
         /**
+         * Sets the {@code directoryGranted} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder directoryGranted(String value) {
+            this.directoryGranted = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -68,7 +82,7 @@ public record SessionPermissionsPathsAddResult(
          */
         public SessionPermissionsPathsAddResult build() {
             if (success == null) throw new IllegalStateException("Missing required property: success");
-            return new SessionPermissionsPathsAddResult(success);
+            return new SessionPermissionsPathsAddResult(success, directoryGranted);
         }
     }
 }

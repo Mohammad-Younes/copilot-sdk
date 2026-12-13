@@ -141,6 +141,16 @@ type PrivateWorkflowAgentTransportOptions = WireWorkflowAgentOptions & {
     sandbox?: WorkflowAgentOptions["sandbox"];
 };
 
+type PrivateWorkflowAgentResult = WireWorkflowAgentResult & {
+    model?: string | null;
+    usage?: {
+        inputTokens: number;
+        outputTokens: number;
+        cacheReadTokens?: number;
+        cacheWriteTokens?: number;
+    } | null;
+};
+
 function isWorkflowResumeErrorCode(value: unknown): value is WorkflowResumeErrorCode {
     return (
         value === "not_found" ||
@@ -157,7 +167,7 @@ function isWorkflowResumeErrorCode(value: unknown): value is WorkflowResumeError
 }
 
 function copyDefinedWorkflowAgentOption<
-    TKey extends Exclude<keyof WorkflowAgentOptions, "agent" | "signal">,
+    TKey extends Exclude<keyof WorkflowAgentOptions, "agent" | "signal" | "includeUsage">,
 >(source: WorkflowAgentOptions, target: PrivateWorkflowAgentTransportOptions, key: TKey): void {
     const value = source[key];
     if (value !== undefined) {
@@ -2531,6 +2541,7 @@ export class CopilotSession {
                             progress.enqueue("log", message);
                         },
                         agent: async (prompt, options = {}) => {
+                            const includeUsage = options.includeUsage === true;
                             await progress.flush();
                             throwIfWorkflowAborted(controller.signal);
                             if (options.signal?.aborted) {
@@ -2556,7 +2567,7 @@ export class CopilotSession {
                             try {
                                 const response = await awaitWorkflowOperation(
                                     () =>
-                                        sendCancellableRequest<WireWorkflowAgentResult>(
+                                        sendCancellableRequest<PrivateWorkflowAgentResult>(
                                             self.connection,
                                             "session.workflow.agent",
                                             {
@@ -2565,12 +2576,19 @@ export class CopilotSession {
                                                 executionToken: params.executionToken,
                                                 prompt,
                                                 opts,
+                                                ...(includeUsage && { includeUsage: true }),
                                             },
                                             options.signal
                                         ),
                                     controller.signal
                                 );
-                                return response.result ?? null;
+                                return includeUsage
+                                    ? {
+                                          result: response.result ?? null,
+                                          model: response.model ?? null,
+                                          usage: response.usage ?? null,
+                                      }
+                                    : (response.result ?? null);
                             } catch (error) {
                                 if (
                                     !controller.signal.aborted &&

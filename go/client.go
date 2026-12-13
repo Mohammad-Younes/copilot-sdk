@@ -247,7 +247,6 @@ type Client struct {
 	processErrorPtr           *error
 	osProcess                 atomic.Pointer[os.Process]
 	shutdownPeer              atomic.Pointer[processTCPPeer]
-	negotiatedProtocolVersion int
 	// effectiveConnectionToken is the token sent in `connect`; auto-generated when
 	// the SDK spawns its own CLI in TCP mode.
 	effectiveConnectionToken string
@@ -2051,6 +2050,7 @@ func (c *Client) resumeSession(ctx context.Context, sessionID string, config *re
 	req.IncludedBuiltInAgents = config.IncludedBuiltInAgents
 	req.EnableCitations = config.EnableCitations
 	req.EnableFileChangeTracking = config.EnableFileChangeTracking
+	req.TrustWorkingDirectory = string(config.TrustWorkingDirectory)
 	req.SessionLimits = config.SessionLimits
 	req.MaxToolTurns = config.maxToolTurns
 	req.Autopilot = config.Autopilot
@@ -3263,7 +3263,6 @@ func (c *Client) verifyProtocolVersion(ctx context.Context) error {
 		return fmt.Errorf("SDK protocol version mismatch: SDK supports versions %d-%d, but server reports version %d. Please update your SDK or server to ensure compatibility", minProtocolVersion, maxVersion, *serverVersion)
 	}
 
-	c.negotiatedProtocolVersion = *serverVersion
 	return nil
 }
 

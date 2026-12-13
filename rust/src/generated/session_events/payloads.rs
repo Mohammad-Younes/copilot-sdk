@@ -3727,7 +3727,8 @@ crate::record_serde::wire_record!(FusionScores {
 /// and may change or be removed in future SDK or CLI releases.
 ///
 /// </div>
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionFusionResolvedData {
     /// Version of the validated HydraFusion event contract.
     pub contract_version: i64,
@@ -3739,10 +3740,12 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub critics: Option<Vec<FusionCritic>>,
     /// Concrete model used when the planned primary model cannot execute.
     pub fallback_model: String,
     /// Router recommendation controlling reuse or rerouting on later turns.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub follow_up: Option<FusionFollowUpRecommendation>,
     /// Concrete model recommended for eligible follow-up turns.
     pub follow_up_model: String,
@@ -3756,6 +3759,7 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     /// Concrete model selected for Cascade escalation-gate calls, when required.
     ///
@@ -3765,8 +3769,10 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub judge_model: Option<String>,
     /// Version of the executable model universe used for selection.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub model_universe_version: Option<String>,
     /// Validated orchestration pattern selected for the turn.
     pub pattern: FusionPattern,
@@ -3778,12 +3784,15 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub phase_plan: Option<Vec<FusionPhasePlanStep>>,
     /// Version of the validated execution-plan format.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub plan_version: Option<String>,
     /// HydraFusion routing policy used to resolve the plan.
     pub policy: String,
     /// Version of the local routing policy.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub policy_version: Option<String>,
     /// Concrete model selected for the primary solver phase.
     pub primary_model: String,
@@ -3795,6 +3804,7 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub primary_reasoning_effort: Option<String>,
     /// Concrete model selected for Cascade repair, when required.
     ///
@@ -3804,18 +3814,35 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub repair_model: Option<String>,
+    /// Router A/B/C arm CAPI reported routing the plan with: control (CAPI prod routing), decisions (the Decisions router) or rl (the RL router). Absent when CAPI did not report a known arm, for a route not planned by CAPI, and in older events.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub router_arm: Option<String>,
     /// Router implementation that supplied the plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub route_source: Option<String>,
     /// Elapsed time in milliseconds required to resolve and validate the route.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub routing_latency_ms: Option<f64>,
     /// Identifier of the local policy rule that matched.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule_id: Option<String>,
     /// Zero-based index of the local policy rule that matched.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule_index: Option<i64>,
     /// Human-readable name of the local policy rule that matched.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule_name: Option<String>,
     /// Validated capability scores used to select the route.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scores: Option<FusionScores>,
     /// Concrete model selected for Critique review, or the legacy Cascade judge/repair model when role-specific fields are absent.
     pub secondary_model: Option<String>,
@@ -3827,13 +3854,13 @@ pub struct SessionFusionResolvedData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub selected_rule_id: Option<String>,
     /// Synthetic HydraFusion model selected for the session.
     pub synthetic_model: String,
     /// Identifier of the session turn associated with the route.
     pub turn_id: String,
 }
-crate::record_serde::wire_record!(SessionFusionResolvedData { contract_version: "contractVersion", critics: "critics" if is_none, fallback_model: "fallbackModel", follow_up: "followUp" if is_none, follow_up_model: "followUpModel", fusion_id: "fusionId", hint: "hint" if is_none, judge_model: "judgeModel" if is_none, model_universe_version: "modelUniverseVersion" if is_none, pattern: "pattern", phase_plan: "phasePlan" if is_none, plan_version: "planVersion" if is_none, policy: "policy", policy_version: "policyVersion" if is_none, primary_model: "primaryModel", primary_reasoning_effort: "primaryReasoningEffort" if is_none, repair_model: "repairModel" if is_none, route_source: "routeSource" if is_none, routing_latency_ms: "routingLatencyMs" if is_none, rule_id: "ruleId" if is_none, rule_index: "ruleIndex" if is_none, rule_name: "ruleName" if is_none, scores: "scores" if is_none, secondary_model: "secondaryModel", selected_rule_id: "selectedRuleId" if is_none, synthetic_model: "syntheticModel", turn_id: "turnId" });
 
 /// Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
 ///

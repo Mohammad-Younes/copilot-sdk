@@ -7388,6 +7388,12 @@ export interface FusionResolvedData {
    */
   repairModel?: string;
   /**
+   * Router A/B/C arm CAPI reported routing the plan with: control (CAPI prod routing), decisions (the Decisions router) or rl (the RL router). Absent when CAPI did not report a known arm, for a route not planned by CAPI, and in older events.
+   *
+   * @experimental
+   */
+  routerArm?: string;
+  /**
    * Router implementation that supplied the plan.
    */
   routeSource?: string;

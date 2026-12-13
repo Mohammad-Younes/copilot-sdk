@@ -2709,6 +2709,14 @@ pub enum WorkingDirectoryTrust {
     User,
 }
 
+/// Scope of a working-directory trust grant available on resume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ResumeWorkingDirectoryTrust {
+    /// Trust the directory for this live session only.
+    Session,
+}
+
 /// Model tuning and provider catalog. The selected model stays on the session options.
 #[derive(Clone, Default)]
 #[non_exhaustive]
@@ -4399,6 +4407,9 @@ impl SessionInstructionOptions {
 #[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct SessionFilesystemOptions {
+    /// Declare current host trust for the explicit local working directory before
+    /// resume loads workspace configuration. Re-supply session trust after restart.
+    pub trust_working_directory: Option<ResumeWorkingDirectoryTrust>,
     /// Opts in to capturing file changes for session rewind and cumulative
     /// session diff when the resumed session has a valid baseline. Earlier
     /// untracked changes cannot be reconstructed.
@@ -4417,6 +4428,12 @@ impl SessionFilesystemOptions {
     /// Construct an empty option group.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Trust the working directory for this live session.
+    pub fn with_trust_working_directory(mut self, trust: ResumeWorkingDirectoryTrust) -> Self {
+        self.trust_working_directory = Some(trust);
+        self
     }
 
     /// Opt in to capturing file changes for session rewind and cumulative
@@ -5312,6 +5329,7 @@ impl ResumeSessionOptions {
                 directories: self.plugins.directories,
             },
             filesystem: crate::wire::SessionResumeFilesystemWire {
+                trust_working_directory: self.filesystem.trust_working_directory,
                 track_file_changes: self.filesystem.track_file_changes,
                 additional_directories: self.filesystem.additional_directories,
             },

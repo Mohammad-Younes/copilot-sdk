@@ -1600,6 +1600,9 @@ type SessionFusionResolvedData struct {
 	// Concrete model selected for Cascade repair, when required.
 	// Experimental: RepairModel is part of an experimental API and may change or be removed.
 	RepairModel *string `json:"repairModel,omitempty"`
+	// Router A/B/C arm CAPI reported routing the plan with: control (CAPI prod routing), decisions (the Decisions router) or rl (the RL router). Absent when CAPI did not report a known arm, for a route not planned by CAPI, and in older events.
+	// Experimental: RouterArm is part of an experimental API and may change or be removed.
+	RouterArm *string `json:"routerArm,omitempty"`
 	// Router implementation that supplied the plan.
 	RouteSource *string `json:"routeSource,omitempty"`
 	// Elapsed time in milliseconds required to resolve and validate the route.

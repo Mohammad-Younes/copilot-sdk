@@ -1683,6 +1683,27 @@ public sealed partial class ClientSessionLifetimeTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(ResumeWorkingDirectoryTrust.Session)]
+    public async Task ResumeSessionAsync_Forwards_Session_Trust(ResumeWorkingDirectoryTrust? trust)
+    {
+        await using var server = await FakeCopilotServer.StartAsync();
+        await using var client = new CopilotClient(new CopilotClientOptions { Mode = CopilotClientMode.CodingAgent, Runtime = RuntimeConnection.ForTcp(server.Host, server.Port) });
+        var config = new ResumeSessionOptions
+        {
+            Filesystem = new ResumeSessionFilesystemOptions { TrustWorkingDirectory = trust },
+            Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll }
+        };
+        await using var session = await client.ResumeSessionAsync("resume-trust", config.Clone());
+        var request = Assert.Single(server.Requests, request => request.Method == "session.resume");
+        var filesystem = request.Params.GetProperty("filesystem");
+        if (trust is null)
+            Assert.False(filesystem.TryGetProperty("trustWorkingDirectory", out _));
+        else
+            Assert.Equal("session", filesystem.GetProperty("trustWorkingDirectory").GetString());
+    }
+
     public static TheoryData<AutoTier, string, bool?> CapiAutoTiers => new()
     {
         { AutoTier.Efficiency, "efficiency", null },
@@ -1936,7 +1957,7 @@ public sealed partial class ClientSessionLifetimeTests
         server.ClearRequests();
 
         await using var resumed = await client.ResumeSessionAsync("resume-with-additional-directories", new ResumeSessionOptions
-        { Filesystem = new SessionFilesystemOptions { AdditionalDirectories = ["/repo/resumed"] }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
+        { Filesystem = new ResumeSessionFilesystemOptions { AdditionalDirectories = ["/repo/resumed"] }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
 
         var resumeRequest = Assert.Single(server.Requests, request => request.Method == "session.resume");
         Assert.Collection(

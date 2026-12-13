@@ -423,6 +423,10 @@ final class SessionRequestBuilder {
         config.getGitHub().getTelemetryEnabled().ifPresent(request.getGitHub()::setTelemetryEnabled);
         config.getInference().getEnableCitations().ifPresent(request.getInference()::setEnableCitations);
         config.getFilesystem().getTrackFileChanges().ifPresent(request.getFilesystem()::setTrackFileChanges);
+        if (config.getFilesystem().getTrustWorkingDirectory() != null) {
+            request.getFilesystem()
+                    .setTrustWorkingDirectory(config.getFilesystem().getTrustWorkingDirectory().getValue());
+        }
         request.setExecution(request.getExecution().setLimits(config.getExecution().getLimits()));
         request.getExecution().setMaxToolTurns(config.getExecution().getMaxToolTurns());
         request.setExecution(request.getExecution().setAutopilot(config.getExecution().getAutopilot()));

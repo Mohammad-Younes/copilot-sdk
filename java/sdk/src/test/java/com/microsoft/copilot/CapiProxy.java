@@ -168,7 +168,10 @@ public class CapiProxy implements AutoCloseable {
 
             String line = stdoutReader.readLine();
             if (line == null) {
-                throw new IOException("Failed to read proxy URL - server may have crashed");
+                var state = process.isAlive()
+                        ? "launcher still alive"
+                        : "launcher exited with code " + process.exitValue();
+                throw new IOException("Failed to read proxy URL - server may have crashed (" + state + ")");
             }
 
             Matcher matcher = LISTENING_PATTERN.matcher(line);

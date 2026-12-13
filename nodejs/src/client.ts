@@ -1132,7 +1132,6 @@ export class CopilotClient {
     private processExitPromise: Promise<never> | null = null; // Rejects when CLI process exits
     private processClosePromise: Promise<Error> | null = null;
     private processTransportError: Error | null = null;
-    private negotiatedProtocolVersion: number | null = null;
     /** Connection-level session filesystem config, set via constructor option. */
     private sessionFsConfig: SessionFsConfig | null = null;
     private readonly resolveSessionFsProvider?: CopilotClientOptions["resolveSessionFsProvider"];
@@ -3455,6 +3454,7 @@ export class CopilotClient {
                 filesystem: {
                     trackFileChanges: config.filesystem?.trackFileChanges,
                     additionalDirectories: config.filesystem?.additionalDirectories,
+                    trustWorkingDirectory: config.filesystem?.trustWorkingDirectory,
                 },
                 execution: {
                     limits: config.execution?.limits,
@@ -4010,12 +4010,23 @@ export class CopilotClient {
         const materialized = Promise.resolve()
             .then(() => {
                 if (params.resume) {
-                    const { sessionId, ...resumeConfig } = config;
+                    const { sessionId, filesystem, ...resumeConfig } = config;
                     if (!sessionId) throw new Error("AHP resume requires sessionId");
+                    if (filesystem?.trustWorkingDirectory === "user") {
+                        throw new Error("trustWorkingDirectory only supports 'session' on resume.");
+                    }
                     return options!.resumeSession!({
                         authentication,
                         sessionId,
-                        config: resumeConfig,
+                        config: {
+                            ...resumeConfig,
+                            ...(filesystem && {
+                                filesystem: {
+                                    ...filesystem,
+                                    trustWorkingDirectory: filesystem.trustWorkingDirectory,
+                                },
+                            }),
+                        },
                         signal: entry.controller.signal,
                     });
                 }
@@ -4355,8 +4366,6 @@ export class CopilotClient {
                     `Please update your SDK or server to ensure compatibility.`
             );
         }
-
-        this.negotiatedProtocolVersion = serverVersion;
     }
 
     /**

@@ -10,7 +10,31 @@ import java.util.Optional;
 public class SessionFilesystemOptions {
 
     private Boolean trackFileChanges;
+    private ResumeWorkingDirectoryTrust trustWorkingDirectory;
     private List<String> additionalDirectories;
+
+    /**
+     * Gets the host-declared working-directory trust scope.
+     *
+     * @return {@link ResumeWorkingDirectoryTrust#SESSION}, or {@code null} to leave
+     *         trust unchanged
+     */
+    public ResumeWorkingDirectoryTrust getTrustWorkingDirectory() {
+        return trustWorkingDirectory;
+    }
+
+    /**
+     * Declares current host trust before resume loads workspace configuration.
+     * Resume accepts only {@code "session"}; supply it again after runtime restart.
+     *
+     * @param trustWorkingDirectory
+     *            {@link ResumeWorkingDirectoryTrust#SESSION}, or {@code null}
+     * @return this config for method chaining
+     */
+    public SessionFilesystemOptions setTrustWorkingDirectory(ResumeWorkingDirectoryTrust trustWorkingDirectory) {
+        this.trustWorkingDirectory = trustWorkingDirectory;
+        return this;
+    }
 
     /**
      * Gets whether file change tracking is enabled for rewind and cumulative
@@ -67,6 +91,7 @@ public class SessionFilesystemOptions {
     public SessionFilesystemOptions clone() {
         SessionFilesystemOptions copy = new SessionFilesystemOptions();
         copy.trackFileChanges = this.trackFileChanges;
+        copy.trustWorkingDirectory = this.trustWorkingDirectory;
         copy.additionalDirectories = this.additionalDirectories != null
                 ? new ArrayList<>(this.additionalDirectories)
                 : null;

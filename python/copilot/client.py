@@ -2128,14 +2128,19 @@ class SessionHookOptions(TypedDict, total=False):
 
 
 class SessionFilesystemOptions(TypedDict, total=False):
-    """Options for session filesystem."""
+    """Session filesystem options. Resume accepts only "session" trust, not "user"."""
 
+    trust_working_directory: Literal["session"] | None
     additional_directories: list[str] | None
     track_file_changes: bool | None
 
 
-class CreateSessionFilesystemOptions(SessionFilesystemOptions, total=False):
+class CreateSessionFilesystemOptions(TypedDict, total=False):
+    """Filesystem options for session creation."""
+
     trust_working_directory: Literal["session", "user"] | None
+    additional_directories: list[str] | None
+    track_file_changes: bool | None
 
 
 class SessionGitHubOptions(TypedDict, total=False):
@@ -2809,7 +2814,6 @@ class CopilotClient:
         ] = {}
         self._lifecycle_handlers_lock = threading.Lock()
         self._rpc: ServerRpc | None = None
-        self._negotiated_protocol_version: int | None = None
         if options.session_fs is not None:
             _validate_session_fs_config(options.session_fs)
         self._session_fs_config = options.session_fs
@@ -5386,6 +5390,9 @@ class CopilotClient:
             payload["additionalDirectories"] = additional_directories
         if config_directory:
             payload["configDir"] = config_directory
+        trust_working_directory = (filesystem or {}).get("trust_working_directory")
+        if trust_working_directory is not None:
+            payload["trustWorkingDirectory"] = trust_working_directory
         if enable_config_discovery is not None:
             payload["enableConfigDiscovery"] = enable_config_discovery
         if session_lifecycle_mode is not None:
@@ -6431,7 +6438,6 @@ class CopilotClient:
                 "Please update your SDK or server to ensure compatibility."
             )
 
-        self._negotiated_protocol_version = server_version
         log_timing(
             logger,
             logging.DEBUG,

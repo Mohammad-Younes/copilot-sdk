@@ -27,6 +27,7 @@ import com.microsoft.copilot.rpc.ResumeSessionOptions;
 import com.microsoft.copilot.rpc.CreateSessionOptions;
 import com.microsoft.copilot.rpc.WorkingDirectoryTrust;
 import com.microsoft.copilot.rpc.CreateSessionFilesystemOptions;
+import com.microsoft.copilot.rpc.ResumeWorkingDirectoryTrust;
 
 /**
  * Tests for CAPI provider-scoped session options.
@@ -61,6 +62,21 @@ class CapiSessionOptionsTest {
         assertTrue(serialized.path("filesystem").path("workingDirectoryTrust").isMissingNode());
         assertEquals("user",
                 mapper.treeToValue(serialized, CreateSessionOptions.class).getFilesystem().getTrustWorkingDirectory());
+    }
+
+    @Test
+    void resumeTrustUsesASessionOnlyTypeAndForwardsItsWireValue() throws Exception {
+        var config = new ResumeSessionOptions();
+        var mapper = JsonRpcClient.getObjectMapper();
+        assertNull(SessionRequestBuilder.buildResumeRequest("resume-trust", config).getFilesystem()
+                .getTrustWorkingDirectory());
+        config.getFilesystem().setTrustWorkingDirectory(ResumeWorkingDirectoryTrust.SESSION);
+        assertEquals("session", SessionRequestBuilder.buildResumeRequest("resume-trust", config.clone()).getFilesystem()
+                .getTrustWorkingDirectory());
+        JsonNode serialized = mapper.valueToTree(config);
+        assertEquals("session", serialized.path("filesystem").path("trustWorkingDirectory").asText());
+        assertThrows(com.fasterxml.jackson.core.JsonProcessingException.class, () -> mapper
+                .readValue("{\"filesystem\":{\"trustWorkingDirectory\":\"user\"}}", ResumeSessionOptions.class));
     }
 
     @Test

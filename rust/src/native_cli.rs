@@ -36,6 +36,11 @@ impl NotificationSubscription {
     pub async fn next(&mut self) -> Option<Notification> {
         self.receiver.recv().await
     }
+
+    /// The number of frames already queued, which `next` returns without waiting.
+    pub fn queued_len(&self) -> usize {
+        self.receiver.len()
+    }
 }
 
 impl Drop for NotificationSubscription {

@@ -3011,6 +3011,8 @@ class SessionFusionResolvedData:
     scores: FusionScores | None = None
     # Experimental: this field is part of an experimental API and may change or be removed.
     selected_rule_id: str | None = None
+    # Experimental: this field is part of an experimental API and may change or be removed.
+    router_arm: str | None = None
 
     @staticmethod
     def from_dict(obj: Any) -> "SessionFusionResolvedData":
@@ -3042,6 +3044,7 @@ class SessionFusionResolvedData:
         rule_name = from_union([from_none, from_str], obj.get("ruleName"))
         scores = from_union([from_none, FusionScores.from_dict], obj.get("scores"))
         selected_rule_id = from_union([from_none, from_str], obj.get("selectedRuleId"))
+        router_arm = from_union([from_none, from_str], obj.get("routerArm"))
         return SessionFusionResolvedData(
             contract_version=contract_version,
             fallback_model=fallback_model,
@@ -3070,6 +3073,7 @@ class SessionFusionResolvedData:
             rule_name=rule_name,
             scores=scores,
             selected_rule_id=selected_rule_id,
+            router_arm=router_arm,
         )
 
     def to_dict(self) -> dict:
@@ -3118,6 +3122,8 @@ class SessionFusionResolvedData:
             result["scores"] = from_union([from_none, lambda x: to_class(FusionScores, x)], self.scores)
         if self.selected_rule_id is not None:
             result["selectedRuleId"] = from_union([from_none, from_str], self.selected_rule_id)
+        if self.router_arm is not None:
+            result["routerArm"] = from_union([from_none, from_str], self.router_arm)
         return result
 
 

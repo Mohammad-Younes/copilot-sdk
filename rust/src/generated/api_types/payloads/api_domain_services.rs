@@ -17301,6 +17301,8 @@ crate::record_serde::wire_record!(SlashCommandCompletedResult { kind: "kind", me
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct SlashCommandTextResult {
+    /// Resolved directory granted by this invocation. Does not include grants made by other callers or confer repository-hook trust.
+    pub directory_granted: Option<String>,
     /// Text result discriminator
     pub kind: SlashCommandTextResultKind,
     /// Whether text contains Markdown
@@ -17314,7 +17316,7 @@ pub struct SlashCommandTextResult {
     /// Text output for the client to render
     pub text: String,
 }
-crate::record_serde::wire_record!(SlashCommandTextResult { kind: "kind", markdown: "markdown" if is_none, preserve_ansi: "preserveAnsi" if is_none, runtime_settings_changed: "runtimeSettingsChanged" if is_none, sandbox_session_change: "sandboxSessionChange" if is_none, text: "text" });
+crate::record_serde::wire_record!(SlashCommandTextResult { directory_granted: "directoryGranted" if is_none, kind: "kind", markdown: "markdown" if is_none, preserve_ansi: "preserveAnsi" if is_none, runtime_settings_changed: "runtimeSettingsChanged" if is_none, sandbox_session_change: "sandboxSessionChange" if is_none, text: "text" });
 
 /// Selectable slash-command subcommand option with name, description, and optional group label.
 ///

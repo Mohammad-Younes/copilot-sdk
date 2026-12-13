@@ -776,12 +776,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__cc-1.13.0",
-        sha256 = "53b4e5299ae8fd0d9e848f3efafd5b4feed729b8c731df9d62375cb1efdc3f4e",
+        name = "sdk_vendor__cc-1.14.0",
+        sha256 = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/cc/1.13.0/download"],
-        strip_prefix = "cc-1.13.0",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.cc-1.13.0.bazel"),
+        urls = ["https://static.crates.io/crates/cc/1.14.0/download"],
+        strip_prefix = "cc-1.14.0",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.cc-1.14.0.bazel"),
     )
 
     maybe(
@@ -1136,12 +1136,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__find-msvc-tools-0.1.17",
-        sha256 = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277",
+        name = "sdk_vendor__find-msvc-tools-0.1.18",
+        sha256 = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/find-msvc-tools/0.1.17/download"],
-        strip_prefix = "find-msvc-tools-0.1.17",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.find-msvc-tools-0.1.17.bazel"),
+        urls = ["https://static.crates.io/crates/find-msvc-tools/0.1.18/download"],
+        strip_prefix = "find-msvc-tools-0.1.18",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.find-msvc-tools-0.1.18.bazel"),
     )
 
     maybe(

@@ -103,7 +103,6 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
     }
 
     private RuntimePortRegistration? _actualPort;
-    private int? _negotiatedProtocolVersion;
     private volatile ModelsCache _modelsCache = new();
     private ServerRpc? _serverRpc;
 
@@ -1770,7 +1769,13 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                 Filesystem = new SessionFilesystemRequest
                 {
                     TrackFileChanges = config.Filesystem.TrackFileChanges,
-                    AdditionalDirectories = config.Filesystem.AdditionalDirectories
+                    AdditionalDirectories = config.Filesystem.AdditionalDirectories,
+                    TrustWorkingDirectory = config.Filesystem.TrustWorkingDirectory switch
+                    {
+                        null => null,
+                        ResumeWorkingDirectoryTrust.Session => "session",
+                        _ => throw new ArgumentOutOfRangeException(nameof(config), config.Filesystem.TrustWorkingDirectory, "Unsupported working-directory trust scope.")
+                    }
                 },
                 Interaction = new SessionInteractionRequest
                 {
@@ -2988,7 +2993,6 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                 $"Please update your SDK or server to ensure compatibility.");
         }
 
-        _negotiatedProtocolVersion = serverVersion.Value;
         LoggingHelpers.LogTiming(_logger, LogLevel.Debug, null,
             "CopilotClient.VerifyProtocolVersionAsync protocol handshake complete. Elapsed={Elapsed}, ProtocolVersion={ProtocolVersion}, UsedFallbackPing={UsedFallbackPing}",
             handshakeTimestamp,

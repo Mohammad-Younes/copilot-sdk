@@ -4055,14 +4055,6 @@ impl Client {
         }
     }
 
-    /// Take the receiver for incoming JSON-RPC requests from the CLI.
-    ///
-    /// Can only be called once — subsequent calls return `None`.
-    #[expect(dead_code, reason = "reserved for future pub(crate) use")]
-    pub(crate) fn take_request_rx(&self) -> Option<mpsc::UnboundedReceiver<JsonRpcRequest>> {
-        self.inner.request_rx.lock().take()
-    }
-
     /// Register a session to receive filtered events and requests.
     ///
     /// Returns the per-session channels plus a

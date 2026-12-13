@@ -25,12 +25,15 @@ public final class ServerHostApi {
     public final ServerHostTransportsApi transports;
     /** API methods for the {@code host.callbacks} sub-namespace. */
     public final ServerHostCallbacksApi callbacks;
+    /** API methods for the {@code host.events} sub-namespace. */
+    final ServerHostEventsApi events;
 
     /** @param caller the RPC transport function */
     ServerHostApi(RpcCaller caller) {
         this.caller = caller;
         this.transports = new ServerHostTransportsApi(caller);
         this.callbacks = new ServerHostCallbacksApi(caller);
+        this.events = new ServerHostEventsApi(caller);
     }
 
     /**

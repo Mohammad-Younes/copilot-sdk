@@ -1202,8 +1202,10 @@ pub struct SandboxSettingsUpdateRequest {
     pub filesystem_edits: Option<Vec<SandboxPathListEdit>>,
     /// Sandbox settings changes. Filesystem, network, and seatbelt fields merge into userPolicy; other supported fields merge at the sandbox root.
     pub patch: serde_json::Value,
+    /// Optional local session ID used to validate newly introduced Windows Enumerate overlaps against the session's effective policy before saving.
+    pub validation_session_id: Option<String>,
 }
-crate::record_serde::wire_record!(SandboxSettingsUpdateRequest { context: "context", filesystem_edits: "filesystemEdits" if is_none, patch: "patch" });
+crate::record_serde::wire_record!(SandboxSettingsUpdateRequest { context: "context", filesystem_edits: "filesystemEdits" if is_none, patch: "patch", validation_session_id: "validationSessionId" if is_none });
 
 /// The managed sandbox policy in force, which selects which remedy the notice offers.
 ///

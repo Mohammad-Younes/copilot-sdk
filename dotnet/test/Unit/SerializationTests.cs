@@ -20,6 +20,34 @@ namespace Microsoft.Copilot.Test.Unit;
 public class SerializationTests
 {
     [Theory]
+    [InlineData(null)]
+    [InlineData("/granted/directory")]
+    public void PermissionsPathsAddResult_PreservesOptionalDirectoryGrant(string? directory)
+    {
+        var options = new JsonSerializerOptions(GetSerializerOptions())
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never,
+        };
+        var json = directory is null
+            ? """{"success":true}"""
+            : $$"""{"success":true,"directoryGranted":"{{directory}}"}""";
+        var result = JsonSerializer.Deserialize<PermissionsPathsAddResult>(json, options)!;
+
+        Assert.True(result.Success);
+        Assert.Equal(directory, result.DirectoryGranted);
+        using var encoded = JsonDocument.Parse(JsonSerializer.Serialize(result, options));
+        Assert.True(encoded.RootElement.GetProperty("success").GetBoolean());
+        if (directory is null)
+        {
+            Assert.False(encoded.RootElement.TryGetProperty("directoryGranted", out _));
+        }
+        else
+        {
+            Assert.Equal(directory, encoded.RootElement.GetProperty("directoryGranted").GetString());
+        }
+    }
+
+    [Theory]
     [InlineData(typeof(PluginUpdateResult))]
     [InlineData(typeof(PluginUpdateAllEntry))]
     public void PluginUpdateWarnings_OmitNullAndPreserveRejection(Type resultType)

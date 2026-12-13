@@ -7554,6 +7554,13 @@ impl<'a> ClientRpcHost<'a> {
         }
     }
 
+    /// `host.events.*` sub-namespace.
+    pub(crate) fn events(&self) -> ClientRpcHostEvents<'a> {
+        ClientRpcHostEvents {
+            client: self.client,
+        }
+    }
+
     /// `host.transports.*` sub-namespace.
     pub fn transports(&self) -> ClientRpcHostTransports<'a> {
         ClientRpcHostTransports {
@@ -8272,6 +8279,34 @@ impl<'a> ClientRpcHostCallbacks<'a> {
                 rpc_methods::HOST_CALLBACKS_REGISTERAPPLICATION,
                 Some(wire_params),
             )
+            .await?;
+        Ok(())
+    }
+}
+
+/// `host.events.*` RPCs.
+#[derive(Clone, Copy)]
+pub(crate) struct ClientRpcHostEvents<'a> {
+    pub(crate) client: &'a Client,
+}
+
+impl<'a> ClientRpcHostEvents<'a> {
+    /// Resolves after the runtime sends this connection every host.event notification emitted before the request, so a client that reads notifications in order has received them first. Session-scoped events held behind a pending create or resume response stay held. Marked internal because it exists to carry the CLI host-event barrier off the napi boundary.
+    ///
+    /// Wire method: `host.events.flush`.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn flush(&self) -> Result<(), Error> {
+        let wire_params = serde_json::json!({});
+        let _: serde::de::IgnoredAny = self
+            .client
+            .call_typed(rpc_methods::HOST_EVENTS_FLUSH, Some(wire_params))
             .await?;
         Ok(())
     }

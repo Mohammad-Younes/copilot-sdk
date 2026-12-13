@@ -13719,6 +13719,13 @@ type HostEnvironmentCredentials struct {
 	Token string `json:"token"`
 }
 
+// Experimental: HostEventsFlushResult is part of an experimental API and may change or be
+// removed.
+// Internal: HostEventsFlushResult is an internal SDK API and is not part of the public
+// surface.
+type HostEventsFlushResult struct {
+}
+
 // Reports a supervised listener's hosting-task termination and cleanup outcome.
 // Experimental: HostExitedNotification is part of an experimental API and may change or be
 // removed.
@@ -27078,6 +27085,9 @@ type PermissionsNotifyPromptShownResult struct {
 // Experimental: PermissionsPathsAddResult is part of an experimental API and may change or
 // be removed.
 type PermissionsPathsAddResult struct {
+	// Request-local resolved directory accepted by the permission mutation, before catalog
+	// refresh.
+	DirectoryGranted *string `json:"directoryGranted,omitempty"`
 	// Whether the operation succeeded
 	Success bool `json:"success"`
 }
@@ -33059,6 +33069,9 @@ type SandboxSettingsUpdateRequest struct {
 	// Sandbox settings changes. Filesystem, network, and seatbelt fields merge into userPolicy;
 	// other supported fields merge at the sandbox root.
 	Patch any `json:"patch"`
+	// Optional local session ID used to validate newly introduced Windows Enumerate overlaps
+	// against the session's effective policy before saving.
+	ValidationSessionID *string `json:"validationSessionId,omitempty"`
 }
 
 // Experimental: SandboxSettingsUpdateResult is part of an experimental API and may change
@@ -42494,6 +42507,9 @@ func (SlashCommandShowDialogResult) Kind() SlashCommandInvocationResultKind {
 // Experimental: SlashCommandTextResult is part of an experimental API and may change or be
 // removed.
 type SlashCommandTextResult struct {
+	// Resolved directory granted by this invocation. Does not include grants made by other
+	// callers or confer repository-hook trust.
+	DirectoryGranted *string `json:"directoryGranted,omitempty"`
 	// Whether text contains Markdown
 	Markdown *bool `json:"markdown,omitempty"`
 	// Whether ANSI sequences should be preserved
@@ -65242,6 +65258,36 @@ func (a *InternalServerHostCallbacksAPI) RegisterApplication(ctx context.Context
 // Experimental: Callbacks returns experimental APIs that may change or be removed.
 func (s *InternalServerHostAPI) Callbacks() *InternalServerHostCallbacksAPI {
 	return (*InternalServerHostCallbacksAPI)(s)
+}
+
+// Experimental: InternalServerHostEventsAPI contains experimental APIs that may change or
+// be removed.
+type InternalServerHostEventsAPI internalServerAPI
+
+// Flush resolves after the runtime sends this connection every host.event notification
+// emitted before the request, so a client that reads notifications in order has received
+// them first. Session-scoped events held behind a pending create or resume response stay
+// held. Marked internal because it exists to carry the CLI host-event barrier off the napi
+// boundary.
+//
+// RPC method: host.events.flush.
+// Internal: Flush is part of the SDK's internal handshake/plumbing; external callers should
+// not use it.
+func (a *InternalServerHostEventsAPI) Flush(ctx context.Context) (*HostEventsFlushResult, error) {
+	raw, err := a.client.Request(ctx, "host.events.flush", nil)
+	if err != nil {
+		return nil, err
+	}
+	var result HostEventsFlushResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Experimental: Events returns experimental APIs that may change or be removed.
+func (s *InternalServerHostAPI) Events() *InternalServerHostEventsAPI {
+	return (*InternalServerHostEventsAPI)(s)
 }
 
 // Experimental: InternalServerInstructionsAPI contains experimental APIs that may change or

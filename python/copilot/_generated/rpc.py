@@ -24137,15 +24137,23 @@ class PermissionsPathsAddResult:
     success: bool
     """Whether the operation succeeded"""
 
+    directory_granted: str | None = None
+    """Request-local resolved directory accepted by the permission mutation, before catalog
+    refresh.
+    """
+
     @staticmethod
     def from_dict(obj: Any) -> 'PermissionsPathsAddResult':
         assert isinstance(obj, dict)
         success = from_bool(obj.get("success"))
-        return PermissionsPathsAddResult(success)
+        directory_granted = from_union([from_str, from_none], obj.get("directoryGranted"))
+        return PermissionsPathsAddResult(success, directory_granted)
 
     def to_dict(self) -> dict:
         result: dict = {}
         result["success"] = from_bool(self.success)
+        if self.directory_granted is not None:
+            result["directoryGranted"] = from_union([from_str, from_none], self.directory_granted)
         return result
 
 # Experimental: this type is part of an experimental API and may change or be removed.
@@ -58870,21 +58878,28 @@ class SlashCommandTextResult:
     persisted, so consumers must mirror the change onto the live session rather than
     reloading settings, and must not treat it as a settings change.
     """
+    directory_granted: str | None = None
+    """Resolved directory granted by this invocation. Does not include grants made by other
+    callers or confer repository-hook trust.
+    """
 
     @staticmethod
     def from_dict(obj: Any) -> 'SlashCommandTextResult':
         assert isinstance(obj, dict)
         text = from_str(obj.get("text"))
+        directory_granted = from_union([from_str, from_none], obj.get("directoryGranted"))
         markdown = from_union([from_bool, from_none], obj.get("markdown"))
         preserve_ansi = from_union([from_bool, from_none], obj.get("preserveAnsi"))
         runtime_settings_changed = from_union([from_bool, from_none], obj.get("runtimeSettingsChanged"))
         sandbox_session_change = from_union([SandboxSessionChange, from_none], obj.get("sandboxSessionChange"))
-        return SlashCommandTextResult(text, markdown, preserve_ansi, runtime_settings_changed, sandbox_session_change)
+        return SlashCommandTextResult(text, markdown, preserve_ansi, runtime_settings_changed, sandbox_session_change, directory_granted)
 
     def to_dict(self) -> dict:
         result: dict = {}
         result["kind"] = self.kind
         result["text"] = from_str(self.text)
+        if self.directory_granted is not None:
+            result["directoryGranted"] = from_union([from_str, from_none], self.directory_granted)
         if self.markdown is not None:
             result["markdown"] = from_union([from_bool, from_none], self.markdown)
         if self.preserve_ansi is not None:
@@ -73644,13 +73659,19 @@ class SandboxSettingsUpdateRequest:
     filesystem_edits: list[SandboxPathListEdit] | None = None
     """Optional sparse entry-level deltas for authored filesystem path lists."""
 
+    validation_session_id: str | None = None
+    """Optional local session ID used to validate newly introduced Windows Enumerate overlaps
+    against the session's effective policy before saving.
+    """
+
     @staticmethod
     def from_dict(obj: Any) -> 'SandboxSettingsUpdateRequest':
         assert isinstance(obj, dict)
         context = UserSettingsHostContext.from_dict(obj.get("context"))
         patch = obj.get("patch")
         filesystem_edits = from_union([lambda x: from_list(SandboxPathListEdit.from_dict, x), from_none], obj.get("filesystemEdits"))
-        return SandboxSettingsUpdateRequest(context, patch, filesystem_edits)
+        validation_session_id = from_union([from_str, from_none], obj.get("validationSessionId"))
+        return SandboxSettingsUpdateRequest(context, patch, filesystem_edits, validation_session_id)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -73658,6 +73679,8 @@ class SandboxSettingsUpdateRequest:
         result["patch"] = self.patch
         if self.filesystem_edits is not None:
             result["filesystemEdits"] = from_union([lambda x: from_list(lambda x: to_class(SandboxPathListEdit, x), x), from_none], self.filesystem_edits)
+        if self.validation_session_id is not None:
+            result["validationSessionId"] = from_union([from_str, from_none], self.validation_session_id)
         return result
 
 # Experimental: this type is part of an experimental API and may change or be removed.
@@ -107775,10 +107798,21 @@ class _InternalServerHostCallbacksApi:
 
 
 # Experimental: this API group is experimental and may change or be removed.
+class _InternalServerHostEventsApi:
+    def __init__(self, client: "JsonRpcClient"):
+        self._client = client
+
+    async def _flush(self, *, timeout: float | None = None) -> None:
+        "Resolves after the runtime sends this connection every host.event notification emitted before the request, so a client that reads notifications in order has received them first. Session-scoped events held behind a pending create or resume response stay held. Marked internal because it exists to carry the CLI host-event barrier off the napi boundary.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        await self._client.request("host.events.flush", {}, **_timeout_kwargs(timeout))
+
+
+# Experimental: this API group is experimental and may change or be removed.
 class _InternalServerHostApi:
     def __init__(self, client: "JsonRpcClient"):
         self._client = client
         self.callbacks = _InternalServerHostCallbacksApi(client)
+        self.events = _InternalServerHostEventsApi(client)
 
     async def _get_or_create_compute_id(self, params: UserSettingsDocumentRequest, *, timeout: float | None = None) -> HostComputeIdentityResult:
         "Reads or atomically creates the stable compute UUID used by hosted environments in the selected canonical settings document. Preserves concurrent edits and refuses malformed files or identities.\n\nArgs:\n    params: Select the canonical settings document without normalizing its contents.\n\nReturns:\n    Stable compute identity stored atomically in the canonical settings document.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
