@@ -833,6 +833,12 @@ exhaustive patterns must add it or `..`.
 (`None` leaves the current setting unchanged) or use `..Default::default()`, and exhaustive
 patterns must add it or `..`.
 
+**Breaking change:** `PermissionsConfigureParams`, passed to
+`session.rpc().permissions().configure(...)`, adds `approve_read_only_shell_permission_requests`
+(`Option<bool>`). Exhaustive struct literals must set the field to `None` to leave the
+setting unchanged, set it explicitly to opt in or out, or use `..Default::default()`.
+Exhaustive destructuring patterns must name the field or use `..`.
+
 #### Typed MCP installation and removal payloads (breaking change)
 
 Three payloads in the experimental MCP installation and removal workflow are now typed

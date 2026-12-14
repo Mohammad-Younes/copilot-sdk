@@ -92,6 +92,12 @@ export interface AhpHostOptions {
      * Must be nonempty and cannot be combined with workspace.
      */
     workspaces?: string[];
+    /**
+     * Existing absolute directories strictly inside the runtime data directory (for example its
+     * repository clones and worktrees) that AHP may serve even though that data directory is
+     * otherwise excluded. Must not overlap the host catalog, policy configuration or runtime state.
+     */
+    homeWorkingRoots?: string[];
     /** Enable a local WebSocket listener; an empty object selects loopback defaults. */
     localServer?: HostLocalServerOptions;
     /** Register a Mission Control environment and enable remote WPS connections; requires github authentication. */

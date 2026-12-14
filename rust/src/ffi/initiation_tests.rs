@@ -60,7 +60,6 @@ async fn abandoned_native_preparation_releases_the_original_hosts_reservation() 
                 "--disable-builtin-mcps".into(),
             ],
             FfiHostTarget {
-                auth_owner: None,
                 configuration: None,
                 server_id: Some(server.id),
                 library_path: Some(&image),
@@ -355,7 +354,6 @@ impl Peer {
         let shared = Arc::new(FfiShared {
             #[cfg(copilot_cli_host)]
             library: super::tests::library_without_private_admission(),
-            auth_owner: Mutex::new(None),
             host_shutdown: shutdown,
             owns_host,
             connection_write: write,

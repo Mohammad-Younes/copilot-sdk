@@ -750,22 +750,19 @@ struct StartupOptions {
     #[doc(hidden)]
     #[cfg_attr(not(feature = "in-process"), expect(dead_code))]
     pub(crate) in_process_cli_entrypoint: Option<PathBuf>,
-    /// Original live process auth owner for SDK-owned in-process startup.
-    ///
-    /// The owner binds a one-use startup reservation through its existing
-    /// native binder. The SDK retains it until its host closes. This cannot
-    /// be combined with an attached server, a borrowed session, or [`Self::github_token`].
-    pub in_process_auth_owner: Option<Arc<dyn InProcessAuthOwner>>,
+    /// The caller set the deprecated [`InProcessRuntimeOptions::auth_owner`],
+    /// which startup rejects.
+    pub in_process_auth_owner: bool,
     /// The Copilot CLI hosts this runtime for its own terminal session.
     ///
-    /// Without [`Self::in_process_auth_owner`], the runtime's own server
-    /// account then takes the CLI's startup auth configuration.
+    /// The runtime's own server account then takes the CLI's startup auth
+    /// configuration.
     #[doc(hidden)]
     pub in_process_cli_host: bool,
     /// Name of the environment variable that holds the startup GitHub token.
     ///
     /// Only used with SDK-owned in-process startup. This cannot be combined
-    /// with [`Self::in_process_auth_owner`] or [`Self::github_token`].
+    /// with [`Self::github_token`].
     #[doc(hidden)]
     pub in_process_auth_token_env_var: Option<String>,
     /// The host already read [`Self::in_process_auth_token_env_var`] and found
@@ -1086,15 +1083,19 @@ pub trait UiThreadHandler: Send + Sync + 'static {
 
 /// Admission of an existing native auth owner into an SDK-owned host.
 ///
-/// The reservation is valid only during this call. Implementations invoke the
-/// original owner's native process-auth binder, without copying credentials or
-/// passing a runtime object across the ABI. The SDK calls this on its startup
-/// blocking thread before constructing the runtime host or issuing requests.
+/// The runtime no longer accepts an external auth owner. A client that sets
+/// [`InProcessRuntimeOptions::auth_owner`] fails at startup with
+/// [`ErrorKind::InvalidConfig`]. Use [`ClientGitHubOptions::token`], or let the
+/// runtime use its own signed-in account.
+#[deprecated(
+    note = "The runtime no longer accepts an external auth owner; use ClientGitHubOptions::token or the runtime's signed-in account"
+)]
 pub trait InProcessAuthOwner: Send + Sync + 'static {
     /// Bind this startup reservation through the original native auth owner.
     fn bind_startup(&self, server: u32, connection: u32) -> Result<()>;
 }
 
+#[allow(deprecated)]
 impl<F> InProcessAuthOwner for F
 where
     F: Fn(u32, u32) -> Result<()> + Send + Sync + 'static,
@@ -1350,7 +1351,7 @@ impl Default for StartupOptions {
             in_process_session_binding: None,
             in_process_runtime_library_path: None,
             in_process_cli_entrypoint: None,
-            in_process_auth_owner: None,
+            in_process_auth_owner: false,
             in_process_cli_host: false,
             in_process_auth_token_env_var: None,
             in_process_auth_token_env_unset: false,
@@ -1468,7 +1469,6 @@ fn inprocess_environment(options: &StartupOptions) -> Result<Vec<(String, String
         environment.push(("COPILOT_SDK_AUTH_TOKEN".to_owned(), github_token.clone()));
     } else if options.in_process_ignore_inherited_sdk_token
         && options.in_process_auth_token_env_var.is_none()
-        && options.in_process_auth_owner.is_none()
     {
         // A value the host process inherited is not this client's credential.
         environment.push(("COPILOT_SDK_AUTH_TOKEN".to_owned(), String::new()));
@@ -2125,8 +2125,7 @@ impl Client {
     ///
     /// Select [`RuntimeConnection::InProcess`] in `options`. External, spawned, and
     /// attached connections cannot change host startup configuration and return
-    /// [`ErrorKind::InvalidConfig`]. Authentication retains the options' live auth owner
-    /// or ordinary SDK credentials.
+    /// [`ErrorKind::InvalidConfig`]. Authentication uses ordinary SDK credentials.
     #[cfg(feature = "runtime")]
     pub async fn start_with_host_configuration(
         options: ClientOptions,
@@ -2149,20 +2148,10 @@ impl Client {
         let mut timings = StartupTimings::default();
         let mut options = options;
         let requires_host_configuration = options.in_process_host_configuration.is_some();
-        if options.in_process_auth_owner.is_some()
-            && (!matches!(options.transport, Transport::InProcess)
-                || options.in_process_server_id.is_some()
-                || options.in_process_session_binding.is_some())
-        {
+        if options.in_process_auth_owner {
             return Err(Error::with_message(
                 ErrorKind::InvalidConfig,
-                "a live auth owner requires SDK-owned in-process startup",
-            ));
-        }
-        if options.in_process_auth_owner.is_some() && options.github_token.is_some() {
-            return Err(Error::with_message(
-                ErrorKind::InvalidConfig,
-                "a live auth owner cannot be combined with github_token",
+                "InProcessRuntimeOptions::auth_owner is no longer supported; use ClientGitHubOptions::token or the runtime's signed-in account",
             ));
         }
         if (options.in_process_cli_host
@@ -2177,9 +2166,7 @@ impl Client {
                 "CLI startup auth requires SDK-owned in-process startup",
             ));
         }
-        if options.in_process_auth_token_env_var.is_some()
-            && (options.in_process_auth_owner.is_some() || options.github_token.is_some())
-        {
+        if options.in_process_auth_token_env_var.is_some() && options.github_token.is_some() {
             return Err(Error::with_message(
                 ErrorKind::InvalidConfig,
                 "a startup token environment variable cannot be combined with another credential",
@@ -2589,7 +2576,6 @@ impl Client {
                             server_id: options.in_process_server_id,
                             library_path: options.in_process_runtime_library_path.as_deref(),
                             session_binding: options.in_process_session_binding,
-                            auth_owner: options.in_process_auth_owner,
                             configuration: options.in_process_host_configuration,
                             file_logging_path: options.in_process_file_logging_path.as_deref(),
                         },
@@ -5068,6 +5054,3 @@ mod tests;
 /// Test-only transport access and fixtures.
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
-
-#[cfg(all(test, feature = "local-runtime"))]
-mod auth_owner_transport_tests;

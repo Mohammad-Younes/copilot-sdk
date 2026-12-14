@@ -1001,10 +1001,6 @@ fn an_ignored_inherited_sdk_token_yields_only_to_another_token_source() {
     options.in_process_auth_token_env_var = Some("COPILOT_SDK_AUTH_TOKEN".to_owned());
     assert!(inprocess_environment(&options).unwrap().is_empty());
     options.in_process_auth_token_env_var = None;
-    // An auth owner's host process keeps its inherited variables.
-    options.in_process_auth_owner = Some(Arc::new(|_: u32, _: u32| Ok(())));
-    assert!(inprocess_environment(&options).unwrap().is_empty());
-    options.in_process_auth_owner = None;
     options.github_token = Some("explicit".to_owned());
     assert_eq!(
         inprocess_environment(&options).unwrap(),
@@ -1270,45 +1266,27 @@ fn build_command_sets_otel_env_when_telemetry_enabled() {
         ..StartupOptions::default()
     };
     let cmd = build_command(Path::new("/bin/echo"), &opts, Path::new("/tmp"));
-    assert_eq!(
-        env_value(&cmd, "COPILOT_OTEL_ENABLED"),
-        Some(std::ffi::OsStr::new("true")),
-    );
-    assert_eq!(
-        env_value(&cmd, "OTEL_EXPORTER_OTLP_ENDPOINT"),
-        Some(std::ffi::OsStr::new("http://collector:4318")),
-    );
-    assert_eq!(
-        env_value(&cmd, "OTEL_EXPORTER_OTLP_PROTOCOL"),
-        Some(std::ffi::OsStr::new("http/protobuf")),
-    );
-    assert_eq!(
-        env_value(&cmd, "COPILOT_OTEL_FILE_EXPORTER_PATH"),
-        Some(std::ffi::OsStr::new("/var/log/copilot.jsonl")),
-    );
-    assert_eq!(
-        env_value(&cmd, "COPILOT_OTEL_EXPORTER_TYPE"),
-        Some(std::ffi::OsStr::new("otlp-http")),
-    );
-    assert_eq!(
-        env_value(&cmd, "COPILOT_OTEL_SOURCE_NAME"),
-        Some(std::ffi::OsStr::new("my-app")),
-    );
-    assert_eq!(
-        env_value(&cmd, "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT"),
-        Some(std::ffi::OsStr::new("true")),
-    );
     validate_runtime_startup_options(&opts).unwrap();
     let environment = inprocess_environment(&opts).unwrap();
-    for (key, value) in cmd.as_std().get_envs().filter(|(key, _)| {
-        key.to_string_lossy().starts_with("OTEL_")
-            || key.to_string_lossy().starts_with("COPILOT_OTEL_")
-    }) {
+    for (key, value) in [
+        ("COPILOT_OTEL_ENABLED", "true"),
+        ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4318"),
+        ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"),
+        ("COPILOT_OTEL_FILE_EXPORTER_PATH", "/var/log/copilot.jsonl"),
+        ("COPILOT_OTEL_EXPORTER_TYPE", "otlp-http"),
+        ("COPILOT_OTEL_SOURCE_NAME", "my-app"),
+        ("OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT", "SPAN_ONLY"),
+        ("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "true"),
+    ] {
+        assert_eq!(
+            env_value(&cmd, key),
+            Some(std::ffi::OsStr::new(value)),
+            "{key}"
+        );
         assert!(
-            environment.contains(&(
-                key.to_str().unwrap().to_owned(),
-                value.unwrap().to_str().unwrap().to_owned()
-            )),
+            environment
+                .iter()
+                .any(|(name, setting)| name == key && setting == value),
             "missing in-process telemetry setting {key:?}={value:?}"
         );
     }
@@ -1397,13 +1375,17 @@ fn attached_runtime_rejects_runtime_startup_configuration() {
             ));
             assert_eq!(error.kind(), &ErrorKind::InvalidConfig, "{name}: {error}");
             assert!(error.to_string().contains(name), "{name}: {error}");
+            assert!(
+                error.to_string().contains("requires an owned runtime"),
+                "{name}: {error}"
+            );
         }
     }
 }
 
 #[test]
-fn inprocess_telemetry_requires_an_owned_runtime() {
-    let mut opts = ClientOptions::new(crate::ClientMode::CodingAgent)
+fn owned_inprocess_runtime_enables_otel_without_exporter_settings() {
+    let opts = ClientOptions::new(crate::ClientMode::CodingAgent)
         .with_runtime(RuntimeConnection::for_in_process(
             InProcessRuntimeOptions::new(),
         ))
@@ -1414,15 +1396,6 @@ fn inprocess_telemetry_requires_an_owned_runtime() {
     assert_eq!(
         inprocess_environment(&opts).unwrap(),
         vec![("COPILOT_OTEL_ENABLED".to_owned(), "true".to_owned())]
-    );
-    opts.in_process_server_id = Some(42);
-    let error = validate_runtime_startup_options(&opts).unwrap_err();
-    assert_eq!(*error.kind(), ErrorKind::InvalidConfig);
-    assert!(
-        error
-            .message()
-            .unwrap()
-            .contains("requires an owned runtime")
     );
 }
 
@@ -1836,10 +1809,6 @@ async fn cli_startup_auth_rejects_another_credential_or_transport() {
         github_token: Some("ghs_fixture".to_owned()),
         ..token_env()
     };
-    let with_owner = StartupOptions {
-        in_process_auth_owner: Some(Arc::new(|_: u32, _: u32| Ok(()))),
-        ..token_env()
-    };
     let spawned_cli_host = StartupOptions {
         transport: Transport::SpawnedStdio(SpawnedProcessOptions::default()),
         in_process_cli_host: true,
@@ -1852,7 +1821,6 @@ async fn cli_startup_auth_rejects_another_credential_or_transport() {
     };
     for (options, message) in [
         (with_token, "cannot be combined with another credential"),
-        (with_owner, "cannot be combined with another credential"),
         (spawned_cli_host, "requires SDK-owned in-process startup"),
         (
             spawned_auth_directory,
@@ -1868,6 +1836,30 @@ async fn cli_startup_auth_rejects_another_credential_or_transport() {
         );
         assert!(error.to_string().contains(message), "{error:?}");
     }
+}
+
+#[cfg(feature = "runtime")]
+#[tokio::test]
+#[allow(deprecated)]
+async fn deprecated_auth_owner_fails_startup() {
+    let mut runtime = InProcessRuntimeOptions::new();
+    runtime.auth_owner = Some(Arc::new(|_: u32, _: u32| Ok(())));
+    let error = Client::start(
+        ClientOptions::new(crate::ClientMode::CodingAgent)
+            .with_runtime(RuntimeConnection::for_in_process(runtime)),
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        matches!(error.kind(), ErrorKind::InvalidConfig),
+        "{error:?}"
+    );
+    assert!(
+        error
+            .to_string()
+            .contains("InProcessRuntimeOptions::auth_owner is no longer supported"),
+        "{error:?}"
+    );
 }
 
 #[test]

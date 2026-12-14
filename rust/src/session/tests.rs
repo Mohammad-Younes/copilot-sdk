@@ -542,20 +542,16 @@ fn response_params_forward_decision_context_alongside_result() {
 
 #[test]
 fn response_params_suppressed_for_no_result() {
+    let result = PermissionResult::no_result().with_context(attribution_context());
+    assert!(matches!(&result, PermissionResult::NoResult));
     assert!(
         permission_response_params(
             &SessionId::from("session-1"),
             &RequestId::from("permission-1"),
-            &PermissionResult::NoResult,
+            &result,
         )
         .is_none()
     );
-}
-
-#[test]
-fn with_context_is_a_no_op_on_no_result() {
-    let result = PermissionResult::no_result().with_context(attribution_context());
-    assert!(matches!(result, PermissionResult::NoResult));
 }
 
 #[test]

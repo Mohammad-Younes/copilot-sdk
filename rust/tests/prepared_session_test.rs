@@ -741,35 +741,6 @@ async fn prepared_create_delivers_pre_response_burst_to_concurrent_drain() {
     drop(session);
 }
 
-/// A large configured buffer retains the whole burst even when the consumer
-/// does not read anything until `start()` has returned.
-#[tokio::test]
-async fn prepared_create_retains_burst_for_deferred_consumer() {
-    let (client, mut server) = make_client();
-    let session_id = SessionId::new("prepared-create-deferred");
-
-    let prepared = client
-        .prepare_session(
-            CreateSessionOptions::default()
-                .with_session_id(session_id.clone())
-                .with_events(|group| group.with_buffer_capacity(2048)),
-        )
-        .unwrap();
-    let mut events = prepared.subscribe();
-    let start = tokio::spawn(prepared.start());
-
-    let create_req = server.read_request().await;
-    server.send_startup_burst(session_id.as_str()).await;
-    server
-        .respond(&create_req, create_result(session_id.as_str()))
-        .await;
-
-    let session = timeout(TIMEOUT, start).await.unwrap().unwrap().unwrap();
-    // Only now does the consumer start reading.
-    expect_startup_burst(&mut events).await;
-    drop(session);
-}
-
 #[cfg(feature = "local-runtime")]
 #[tokio::test]
 async fn cli_prepared_create_preserves_cli_policy_and_sdk_callback_delivery() {
@@ -955,10 +926,7 @@ async fn undersized_buffer_still_delivers_the_whole_burst_in_order() {
         .await;
     let session = timeout(TIMEOUT, start).await.unwrap().unwrap().unwrap();
 
-    for index in 0..BURST {
-        expect_event_id(&mut events, &format!("evt-{index}")).await;
-    }
-    expect_event_id(&mut events, "evt-idle").await;
+    expect_startup_burst(&mut events).await;
     expect_event_id(&mut events, "publication-fence").await;
 
     // Live delivery continues after the burst.

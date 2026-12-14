@@ -364,11 +364,13 @@ class AhpHostTest {
     void forwardsExactWorkspacesInPrimaryOrder() throws Exception {
         try (var server = new FakeRuntime();
                 var client = server.client();
-                var host = await(client.startAhpHost(
-                        localOptions().setWorkspaces(List.of("/runtime/primary", "/runtime/additional"))))) {
+                var host = await(client
+                        .startAhpHost(localOptions().setWorkspaces(List.of("/runtime/primary", "/runtime/additional"))
+                                .setHomeWorkingRoots(List.of("/runtime/home/repos"))))) {
             var request = await(server.startRequest);
             assertEquals("/runtime/primary", request.path("workspaces").path(0).asText());
             assertEquals("/runtime/additional", request.path("workspaces").path(1).asText());
+            assertEquals("/runtime/home/repos", request.path("homeWorkingRoots").path(0).asText());
         }
     }
 

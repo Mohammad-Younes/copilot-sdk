@@ -95,7 +95,7 @@ fn home_lookup_accepts_nonempty_values_verbatim_and_ignores_xdg() {
 }
 
 #[test]
-fn empty_home_lookup_does_not_produce_relative_base_directories() {
+fn missing_or_empty_home_does_not_produce_relative_directories() {
     for apple in [false, true] {
         for kind in [
             Directory::Home,
@@ -103,43 +103,23 @@ fn empty_home_lookup_does_not_produce_relative_base_directories() {
             Directory::Config,
             Directory::LocalData,
         ] {
-            assert_eq!(
-                unix::directory(kind, apple, |_| None, || Some(PathBuf::new())),
-                None
-            );
-        }
-    }
-}
-
-#[test]
-fn unavailable_home_propagates_failure() {
-    for apple in [false, true] {
-        let calls = Cell::new(0);
-        assert_eq!(
-            unix::directory(
-                Directory::Home,
-                apple,
-                |_| panic!("home must not query XDG variables"),
-                || {
-                    calls.set(calls.get() + 1);
-                    None
-                },
-            ),
-            None
-        );
-        assert_eq!(calls.get(), 1);
-    }
-}
-
-#[test]
-fn base_directories_use_home_or_remain_unavailable() {
-    for apple in [false, true] {
-        for (kind, _, linux_suffix, apple_suffix) in BASE_DIRS {
-            assert_eq!(unix::directory(kind, apple, |_| None, || None), None);
-            assert_eq!(
-                unix::directory(kind, apple, |_| None, || Some("home".into())),
-                Some(PathBuf::from("home").join(if apple { apple_suffix } else { linux_suffix }))
-            );
+            for home in [None, Some(PathBuf::new())] {
+                let checked_home = Cell::new(false);
+                let actual = unix::directory(
+                    kind,
+                    apple,
+                    |_| {
+                        assert!(!matches!(kind, Directory::Home), "unexpected XDG lookup");
+                        None
+                    },
+                    || {
+                        checked_home.set(true);
+                        home
+                    },
+                );
+                assert_eq!(actual, None);
+                assert!(checked_home.get());
+            }
         }
     }
 }

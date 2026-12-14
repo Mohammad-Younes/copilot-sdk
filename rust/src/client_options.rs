@@ -260,7 +260,8 @@ impl ClientOptions {
                 inprocess.owned.apply(&mut startup);
                 startup.run_on_ui_thread = inprocess.run_on_ui_thread;
                 startup.in_process_runtime_library_path = inprocess.runtime_library_path;
-                startup.in_process_auth_owner = inprocess.auth_owner;
+                let auth_owner = inprocess.auth_owner.is_some();
+                startup.in_process_auth_owner = auth_owner;
                 startup.in_process_host_telemetry = inprocess.host_telemetry;
                 startup.in_process_eager_power_shell_resolution =
                     inprocess.eager_power_shell_resolution;
@@ -716,11 +717,13 @@ pub struct InProcessRuntimeOptions {
     /// Otherwise defaults to the SDK's ordinary runtime resolver.
     #[doc(hidden)]
     pub runtime_library_path: Option<PathBuf>,
-    /// Original live process auth owner for SDK-owned in-process startup.
+    /// Unsupported. The runtime no longer accepts an external auth owner.
     ///
-    /// The owner binds a one-use startup reservation through its existing
-    /// native binder. The SDK retains it until its host closes. This cannot
-    /// be combined with an attached server, a borrowed session, or [`ClientGitHubOptions::token`].
+    /// Leave this `None`. When it is `Some`, startup returns
+    /// [`crate::ErrorKind::InvalidConfig`]. Use
+    /// [`ClientGitHubOptions::token`], or let the runtime use its own
+    /// signed-in account.
+    #[allow(deprecated)]
     pub auth_owner: Option<Arc<dyn InProcessAuthOwner>>,
     /// Process facts and memory samples for this owned host.
     ///
@@ -813,6 +816,7 @@ pub struct TcpRuntimeOptions {
 ///     runtime_library_path: "runtime.node".into(),
 ///     session_binding: None,
 ///     run_on_ui_thread: None,
+///     file_logging_path: None,
 ///     auth_owner: None,
 /// };
 /// ```

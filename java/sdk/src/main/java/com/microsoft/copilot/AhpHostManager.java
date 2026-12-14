@@ -128,6 +128,7 @@ final class AhpHostManager {
         return rpc
                 .start(HostStartParams.builder().hostId(host.id).computeId(snapshot.getComputeId())
                         .workspace(snapshot.getWorkspace()).workspaces(snapshot.getWorkspaces())
+                        .homeWorkingRoots(snapshot.getHomeWorkingRoots())
                         .authentication("custom".equals(policy.mode())
                                 ? Map.of("mode", policy.mode(), "requireIdentity", policy.requireIdentity())
                                 : Map.of("mode", policy.mode()))

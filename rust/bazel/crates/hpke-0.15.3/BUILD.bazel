@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "hpke-0.15.2",
-    actual = "@sdk_vendor__hpke-0.15.2//:hpke",
+    name = "hpke-0.15.3",
+    actual = "@sdk_vendor__hpke-0.15.3//:hpke",
     tags = ["manual"],
 )

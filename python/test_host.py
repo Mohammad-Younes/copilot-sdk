@@ -13,7 +13,12 @@ from copilot import (
     RuntimeConnection,
 )
 from copilot._jsonrpc import JsonRpcClient
-from copilot.rpc import HostGitHubEnvironmentOptions, HostLocalServerOptions, ServerRpc
+from copilot.rpc import (
+    HostGitHubEnvironmentOptions,
+    HostLocalServerOptions,
+    HostStartRequest,
+    ServerRpc,
+)
 
 
 def client_fixture(mode="coding-agent"):
@@ -128,7 +133,14 @@ async def test_optional_host_identity_is_forwarded_without_sdk_defaults(compute_
     }
 
 
-async def test_host_workspaces_are_forwarded_in_primary_order():
+def test_host_start_preserves_positional_listener_options():
+    local_server = HostLocalServerOptions()
+    request = HostStartRequest("host", None, None, None, None, local_server)
+    assert request.to_dict()["localServer"] == {}
+    assert "homeWorkingRoots" not in request.to_dict()
+
+
+async def test_host_workspace_lists_are_snapshotted_before_connecting():
     client, rpc = client_fixture()
     connecting, finish_connect = asyncio.Event(), asyncio.Event()
 
@@ -139,18 +151,21 @@ async def test_host_workspaces_are_forwarded_in_primary_order():
 
     client._started_client = delayed_client
     workspaces = ["/runtime/primary", "/runtime/additional"]
+    home_working_roots = ["/runtime/home/repos"]
     pending = asyncio.create_task(
         client.start_ahp_host(
             AhpHostOptions(
                 authentication=AhpHostAuthentication("none"),
                 local_server=HostLocalServerOptions(),
                 workspaces=workspaces,
+                home_working_roots=home_working_roots,
             )
         )
     )
     await connecting.wait()
     try:
         workspaces[:] = ["/runtime/replacement"]
+        home_working_roots.clear()
     finally:
         finish_connect.set()
     host = await pending
@@ -159,6 +174,7 @@ async def test_host_workspaces_are_forwarded_in_primary_order():
         "authentication": {"mode": "none"},
         "localServer": {},
         "workspaces": ["/runtime/primary", "/runtime/additional"],
+        "homeWorkingRoots": ["/runtime/home/repos"],
     }
 
 

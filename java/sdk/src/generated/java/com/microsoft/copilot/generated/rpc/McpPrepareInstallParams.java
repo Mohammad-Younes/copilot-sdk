@@ -40,7 +40,7 @@ public record McpPrepareInstallParams(
 only when the caller requires `mcp-configured-remote-installation`. */
     @JsonProperty("secrets") List<McpInstallationSecret> secrets,
     /** The exact original source, used transiently only after confirmation. */
-    @JsonProperty("source") Object source,
+    @JsonProperty("source") McpServerCardReference source,
     /** The trusted host presents this choice alongside the exact secret placeholders. */
     @JsonProperty("secretStorage") McpInstallationSecretStorage secretStorage
 ) {
@@ -70,7 +70,7 @@ only when the caller requires `mcp-configured-remote-installation`. */
         private String policySessionId;
         private List<McpInstallationInput> inputs;
         private List<McpInstallationSecret> secrets;
-        private Object source;
+        private McpServerCardReference source;
         private McpInstallationSecretStorage secretStorage;
 
         /**
@@ -145,7 +145,7 @@ only when the caller requires `mcp-configured-remote-installation`. */
          * @return this builder
          * @since 2.0.0
          */
-        public Builder source(Object value) {
+        public Builder source(McpServerCardReference value) {
             this.source = value;
             return this;
         }

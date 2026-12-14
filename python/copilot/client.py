@@ -5818,6 +5818,9 @@ class CopilotClient:
         options = replace(
             options,
             workspaces=list(options.workspaces) if options.workspaces is not None else None,
+            home_working_roots=(
+                list(options.home_working_roots) if options.home_working_roots is not None else None
+            ),
         )
         client = await self._started_client()
         return await self._ahp_hosts.start(client, options)

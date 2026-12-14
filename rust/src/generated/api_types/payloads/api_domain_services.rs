@@ -4294,7 +4294,7 @@ crate::record_serde::wire_record!(CatalogMaterializationReference {
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct CatalogPlanInstallFromReferenceRequest {
-    /// Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply.
+    /// Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply. An MCP reference also needs mcp-confirmed-remote-installation and catalog-reference-mcp-installation.
     pub contract: CatalogClientContract,
     /// Existing local session attached to this connection.
     pub policy_session_id: String,
@@ -4355,6 +4355,18 @@ crate::record_serde::wire_record!(CatalogReferenceInstallationOutcomePluginInsta
     kind: "kind",
     plan: "plan"
 });
+
+/// The reference pins a remote MCP server. Present only to callers that require catalog-reference-mcp-installation. Continue with mcp.prepareInstall, passing the plan handle, one of its transport choices and the pinned source, then mcp.applyInstall.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogReferenceInstallationOutcomeMcpInstallPlanned {
+    /// Reference planning outcome discriminator naming the planned kind.
+    pub kind: CatalogReferenceInstallationOutcomeMcpInstallPlannedKind,
+    /// Prepared MCP install plan, in the same shape mcp.planInstall returns.
+    pub plan: McpInstallPlan,
+    /// Pinned server description the plan was reviewed from. Pass it unchanged as the source of mcp.prepareInstall.
+    pub source: McpServerCardReference,
+}
 
 /// Nothing was planned.
 #[derive(Debug, Clone, Default)]
@@ -11320,6 +11332,8 @@ pub struct HostStartOptions {
     #[serde(flatten)]
     legacy: HostStartRequest,
     #[serde(skip_serializing_if = "Option::is_none")]
+    home_working_roots: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     workspaces: Option<Vec<String>>,
 }
 
@@ -11338,6 +11352,7 @@ impl HostStartOptions {
                 resume_factory: None,
                 allow_creating_new_sessions: None,
             },
+            home_working_roots: None,
             workspaces: None,
         }
     }
@@ -11387,6 +11402,12 @@ impl HostStartOptions {
     /// Whether remote clients may create new sessions. Defaults to denied when omitted. Does not restrict owner work, publication, or existing sessions.
     pub fn allow_creating_new_sessions(mut self, value: bool) -> Self {
         self.legacy.allow_creating_new_sessions = Some(value);
+        self
+    }
+
+    /// Existing absolute directories strictly inside the runtime data directory (for example its repository clones and worktrees) that AHP may serve even though that data directory is otherwise excluded. Each must not equal, contain or sit inside the host catalog, policy configuration or runtime state such as session-state or config.json. Does not add workspace roots.
+    pub fn home_working_roots(mut self, value: Vec<String>) -> Self {
+        self.home_working_roots = Some(value);
         self
     }
 
@@ -22595,6 +22616,15 @@ pub enum CatalogReferenceInstallationFailureReason {
     /// The plugin manifest is not a valid plugin manifest, or the bundle has another manifest that would take precedence over the reviewed one.
     #[serde(rename = "invalid-plugin")]
     InvalidPlugin,
+    /// The MCP server entrypoint is not a valid MCP server description. Reported only to callers that require catalog-reference-mcp-installation.
+    #[serde(rename = "invalid-mcp-server")]
+    InvalidMcpServer,
+    /// The MCP server offers no remote choice this runtime can install, such as one that only advertises a local, package or stdio transport. Reported only to callers that require catalog-reference-mcp-installation.
+    #[serde(rename = "unsupported-choice")]
+    UnsupportedChoice,
+    /// MCP install choices could not be enumerated, so nothing was planned. Reported only to callers that require catalog-reference-mcp-installation.
+    #[serde(rename = "planning-unavailable")]
+    PlanningUnavailable,
     /// The entrypoint exceeds the bounded complete review size.
     #[serde(rename = "review-too-large")]
     ReviewTooLarge,
@@ -22635,12 +22665,15 @@ impl<'de> Deserialize<'de> for CatalogReferenceInstallationFailureReason {
                 "credential-rejected",
                 "invalid-skill",
                 "invalid-plugin",
+                "invalid-mcp-server",
+                "unsupported-choice",
+                "planning-unavailable",
                 "review-too-large",
                 "already-installed",
                 "write-failed",
                 "Unknown",
             ],
-            Some(23),
+            Some(26),
         )?;
         Ok(match index {
             0 => Self::FeatureDisabled,
@@ -22663,9 +22696,12 @@ impl<'de> Deserialize<'de> for CatalogReferenceInstallationFailureReason {
             17 => Self::CredentialRejected,
             18 => Self::InvalidSkill,
             19 => Self::InvalidPlugin,
-            20 => Self::ReviewTooLarge,
-            21 => Self::AlreadyInstalled,
-            22 => Self::WriteFailed,
+            20 => Self::InvalidMcpServer,
+            21 => Self::UnsupportedChoice,
+            22 => Self::PlanningUnavailable,
+            23 => Self::ReviewTooLarge,
+            24 => Self::AlreadyInstalled,
+            25 => Self::WriteFailed,
             _ => Self::Unknown,
         })
     }
@@ -22711,6 +22747,25 @@ impl<'de> Deserialize<'de> for CatalogReferenceInstallationOutcomePluginInstallP
 
 /// Reference planning outcome discriminator naming the planned kind.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum CatalogReferenceInstallationOutcomeMcpInstallPlannedKind {
+    #[serde(rename = "mcp-install-planned")]
+    #[default]
+    McpInstallPlanned,
+}
+impl<'de> Deserialize<'de> for CatalogReferenceInstallationOutcomeMcpInstallPlannedKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "CatalogReferenceInstallationOutcomeMcpInstallPlannedKind",
+            &["mcp-install-planned"],
+            None,
+        )?;
+        Ok(Self::McpInstallPlanned)
+    }
+}
+
+/// Reference planning outcome discriminator naming the planned kind.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub enum CatalogReferenceInstallationOutcomeRefusedKind {
     #[serde(rename = "refused")]
     #[default]
@@ -22741,6 +22796,7 @@ impl<'de> Deserialize<'de> for CatalogReferenceInstallationOutcomeRefusedKind {
 pub enum CatalogReferenceInstallationOutcome {
     SkillInstallPlanned(CatalogReferenceInstallationOutcomeSkillInstallPlanned),
     PluginInstallPlanned(CatalogReferenceInstallationOutcomePluginInstallPlanned),
+    McpInstallPlanned(CatalogReferenceInstallationOutcomeMcpInstallPlanned),
     Refused(CatalogReferenceInstallationOutcomeRefused),
 }
 

@@ -76,6 +76,8 @@ public sealed class AhpHostOptions
     public string? Workspace { get; init; }
     /// <summary>Exact absolute directories on the runtime host to serve through AHP, primary first. Must be nonempty and cannot be combined with Workspace.</summary>
     public IReadOnlyList<string>? Workspaces { get; init; }
+    /// <summary>Existing absolute working directories inside the runtime home to admit. Runtime state, the catalog, and policy remain excluded.</summary>
+    public IReadOnlyList<string>? HomeWorkingRoots { get; init; }
     /// <summary>Local WebSocket transport settings; absent disables the local listener.</summary>
     public HostLocalServerOptions? LocalServer { get; init; }
     /// <summary>GitHub Mission Control transport settings, with required Name and ComputeId; absent disables it.</summary>
@@ -198,6 +200,7 @@ public sealed partial class CopilotClient
         if (localServer is null && githubEnvironment is null)
             throw new ArgumentException("At least one AHP transport must be configured", nameof(options));
         var workspaces = options.Workspaces?.ToArray();
+        var homeWorkingRoots = options.HomeWorkingRoots?.ToArray();
         var connection = await EnsureConnectedAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var hostId = Guid.NewGuid().ToString();
@@ -210,6 +213,7 @@ public sealed partial class CopilotClient
             ComputeId = options.ComputeId,
             Workspace = options.Workspace,
             Workspaces = workspaces,
+            HomeWorkingRoots = homeWorkingRoots,
             AllowCreatingNewSessions = options.AllowCreatingNewSessions,
             LocalServer = localServer,
             GitHubEnvironment = githubEnvironment,

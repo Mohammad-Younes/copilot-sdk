@@ -35,7 +35,10 @@ Stays true while managed policy is still resolving. */
     /** Whether this local session accepts `boundTargets` in
 `session.permissions.configure` and honors tool `targetBinding`
 declarations. */
-    @JsonProperty("boundTargets") Boolean boundTargets
+    @JsonProperty("boundTargets") Boolean boundTargets,
+    /** Whether this local session accepts `delegatedUserMessages` in
+`session.permissions.configure`. */
+    @JsonProperty("delegatedUserMessages") Boolean delegatedUserMessages
 ) {
 
     /**
@@ -63,6 +66,7 @@ declarations. */
         private Boolean bypassPermissions;
         private Boolean hostPolicyPreCheck;
         private Boolean boundTargets;
+        private Boolean delegatedUserMessages;
 
         /**
          * Sets the {@code assistedApproval} property.
@@ -113,6 +117,18 @@ declarations. */
         }
 
         /**
+         * Sets the {@code delegatedUserMessages} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder delegatedUserMessages(Boolean value) {
+            this.delegatedUserMessages = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -121,7 +137,7 @@ declarations. */
         public SessionPermissionsGetCapabilitiesResult build() {
             if (assistedApproval == null) throw new IllegalStateException("Missing required property: assistedApproval");
             if (bypassPermissions == null) throw new IllegalStateException("Missing required property: bypassPermissions");
-            return new SessionPermissionsGetCapabilitiesResult(assistedApproval, bypassPermissions, hostPolicyPreCheck, boundTargets);
+            return new SessionPermissionsGetCapabilitiesResult(assistedApproval, bypassPermissions, hostPolicyPreCheck, boundTargets, delegatedUserMessages);
         }
     }
 }

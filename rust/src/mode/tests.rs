@@ -187,21 +187,16 @@ fn memory_defaults_follow_mode_and_preserve_explicit_values() {
 }
 
 #[test]
-fn experimental_mode_defaults_false_in_empty_mode() {
-    assert_eq!(
-        experimental_mode_for_mode(ClientMode::Empty, None),
-        Some(false)
-    );
-    assert_eq!(
-        experimental_mode_for_mode(ClientMode::Empty, Some(true)),
-        Some(true)
-    );
-}
-
-#[test]
-fn experimental_mode_remains_runtime_controlled_in_copilot_cli_mode() {
-    assert_eq!(
-        experimental_mode_for_mode(ClientMode::CodingAgent, None),
-        None
-    );
+fn experimental_mode_defaults_follow_mode_and_preserve_opt_in() {
+    for (mode, supplied, expected) in [
+        (ClientMode::Empty, None, Some(false)),
+        (ClientMode::Empty, Some(true), Some(true)),
+        (ClientMode::CodingAgent, None, None),
+    ] {
+        assert_eq!(
+            experimental_mode_for_mode(mode, supplied),
+            expected,
+            "{mode:?}, {supplied:?}"
+        );
+    }
 }

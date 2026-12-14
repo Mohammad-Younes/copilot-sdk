@@ -37,70 +37,6 @@ async fn read_framed(reader: &mut (impl AsyncRead + Unpin)) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn request_response_round_trip() {
-    // duplex: client_write → server_read, server_write → client_read
-    let (client_write, mut server_read) = duplex(4096);
-    let (mut server_write, client_read) = duplex(4096);
-
-    let (notification_tx, _) = mpsc::unbounded_channel();
-    let (_request_tx, _request_rx) = mpsc::unbounded_channel();
-    let request_tx = _request_tx;
-
-    let client = JsonRpcClient::new(client_write, client_read, notification_tx, request_tx);
-
-    // Spawn a task that reads the request from the server side and sends a response.
-    let server_handle = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        // Read the Content-Length header
-        let mut header = String::new();
-        loop {
-            let mut byte = [0u8; 1];
-            tokio::io::AsyncReadExt::read_exact(&mut server_read, &mut byte)
-                .await
-                .unwrap();
-            header.push(byte[0] as char);
-            if header.ends_with("\r\n\r\n") {
-                break;
-            }
-        }
-        let length: usize = header
-            .trim()
-            .strip_prefix("Content-Length: ")
-            .unwrap()
-            .parse()
-            .unwrap();
-        buf.resize(length, 0);
-        tokio::io::AsyncReadExt::read_exact(&mut server_read, &mut buf)
-            .await
-            .unwrap();
-
-        let request: JsonRpcRequest = serde_json::from_slice(&buf).unwrap();
-        assert_eq!(request.method, "test.echo");
-        assert_eq!(request.jsonrpc, "2.0");
-
-        // Send response
-        let response = serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": request.id,
-            "result": { "echoed": true }
-        });
-        write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-
-        request.id
-    });
-
-    let response = client
-        .send_request("test.echo", Some(serde_json::json!({"hello": "world"})))
-        .await
-        .unwrap();
-
-    let request_id = server_handle.await.unwrap();
-    assert_eq!(response.id, request_id);
-    assert!(!response.is_error());
-    assert_eq!(response.result.unwrap()["echoed"], serde_json::json!(true));
-}
-
-#[tokio::test]
 async fn unreadable_error_fails_request_and_keeps_reading() {
     for (error_json, extension_json) in [
         "null",
@@ -154,38 +90,6 @@ async fn unreadable_error_fails_request_and_keeps_reading() {
         .await
         .expect("requests did not settle while the peer remained connected");
     }
-}
-
-#[tokio::test]
-async fn notification_broadcasting() {
-    let (_client_write, _discard) = duplex(4096);
-    let (mut server_write, client_read) = duplex(4096);
-
-    let (notification_tx, mut notification_rx) = mpsc::unbounded_channel();
-    let (request_tx, _request_rx) = mpsc::unbounded_channel();
-
-    let _client = JsonRpcClient::new(_client_write, client_read, notification_tx, request_tx);
-
-    // Server sends a notification (no id field).
-    let notification = serde_json::json!({
-        "jsonrpc": "2.0",
-        "method": "session.event",
-        "params": { "session_id": "s1", "event": "started" }
-    });
-    write_framed(
-        &mut server_write,
-        &serde_json::to_vec(&notification).unwrap(),
-    )
-    .await;
-
-    let received: JsonRpcNotification =
-        tokio::time::timeout(std::time::Duration::from_secs(2), notification_rx.recv())
-            .await
-            .expect("timed out waiting for notification")
-            .unwrap();
-
-    assert_eq!(received.method, "session.event");
-    assert_eq!(received.params.as_ref().unwrap()["session_id"], "s1");
 }
 
 #[tokio::test]
@@ -889,7 +793,7 @@ async fn null_id_error_with_nothing_pending_keeps_the_connection() {
     // the error before it has been handled.
     write_framed(
         &mut server_write,
-        br#"{"jsonrpc":"2.0","method":"session.event","params":{}}"#,
+        br#"{"jsonrpc":"2.0","method":"session.event","params":{"session_id":"s1","event":"started"}}"#,
     )
     .await;
     let notification: JsonRpcNotification =
@@ -898,29 +802,38 @@ async fn null_id_error_with_nothing_pending_keeps_the_connection() {
             .expect("the notification after the error arrives")
             .unwrap();
     assert_eq!(notification.method, "session.event");
+    assert_eq!(
+        notification.params,
+        Some(serde_json::json!({"session_id": "s1", "event": "started"}))
+    );
 
     let server_task = tokio::spawn(async move {
         let request: JsonRpcRequest =
             serde_json::from_slice(&read_framed(&mut server_read).await).unwrap();
+        assert_eq!(request.method, "test.echo");
+        assert_eq!(request.jsonrpc, "2.0");
+        assert_eq!(request.params, Some(serde_json::json!({"hello": "world"})));
         let response = serde_json::json!({
             "jsonrpc": "2.0",
             "id": request.id,
             "result": {"name": "still connected"}
         });
         write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
+        request.id
     });
     let response = tokio::time::timeout(
         std::time::Duration::from_secs(5),
-        client.send_request("models.list", None),
+        client.send_request("test.echo", Some(serde_json::json!({"hello": "world"}))),
     )
     .await
     .expect("the request after the null-id error is answered")
     .unwrap();
+    assert_eq!(response.id, server_task.await.unwrap());
+    assert!(!response.is_error());
     assert_eq!(
         response.result.unwrap()["name"],
         serde_json::json!("still connected")
     );
-    server_task.await.unwrap();
 }
 
 #[tokio::test]

@@ -24,10 +24,14 @@ public final class SessionModelApi {
     private final RpcCaller caller;
     private final String sessionId;
 
+    /** API methods for the {@code model.listWatch} sub-namespace. */
+    final SessionModelListWatchApi listWatch;
+
     /** @param caller the RPC transport function */
     SessionModelApi(RpcCaller caller, String sessionId) {
         this.caller = caller;
         this.sessionId = sessionId;
+        this.listWatch = new SessionModelListWatchApi(caller, sessionId);
     }
 
     /**
@@ -403,6 +407,22 @@ public final class SessionModelApi {
         com.fasterxml.jackson.databind.node.ObjectNode _p = MAPPER.valueToTree(params);
         _p.put("sessionId", this.sessionId);
         return caller.invoke("session.model.describeClientCatalog", _p, ModelDescribeClientCatalogResult.class);
+    }
+
+    /**
+     * Enables the organization policy for a catalog model with the session's credentials. A failure returns type error and its message, not a rejected request.
+     * <p>
+     * Note: the {@code sessionId} field in the params record is overridden
+     * by the session-scoped wrapper; any value provided is ignored.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<ModelEnablePolicyResult> enablePolicy(SessionModelEnablePolicyParams params) {
+        com.fasterxml.jackson.databind.node.ObjectNode _p = MAPPER.valueToTree(params);
+        _p.put("sessionId", this.sessionId);
+        return caller.invoke("session.model.enablePolicy", _p, ModelEnablePolicyResult.class);
     }
 
     /**

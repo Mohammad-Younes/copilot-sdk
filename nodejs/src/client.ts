@@ -3800,6 +3800,9 @@ export class CopilotClient {
             throw new Error("At least one of localServer or githubEnvironment is required");
         }
         const workspaces = options.workspaces ? [...options.workspaces] : undefined;
+        const homeWorkingRoots = options.homeWorkingRoots
+            ? [...options.homeWorkingRoots]
+            : undefined;
         await this.getStartedConnection();
         const rpc = this.rpc;
         const hostId = randomUUID();
@@ -3844,6 +3847,7 @@ export class CopilotClient {
                 computeId,
                 workspace,
                 workspaces,
+                homeWorkingRoots,
                 localServer,
                 githubEnvironment,
                 sessionFactory: createSession ? true : undefined,

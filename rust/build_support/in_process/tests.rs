@@ -593,30 +593,6 @@ fn verified_shared_hosts_accept_unset_overrides_but_reject_incompatible_values()
 
 #[cfg(target_os = "linux")]
 #[test]
-fn linux_shared_host_build_modes_need_no_repository_openssl_overrides() {
-    let fixture = Fixture::bare(true, false);
-    for skip in [
-        None,
-        Some("CARGO_FEATURE_LOCAL_RUNTIME"),
-        Some("COPILOT_SKIP_CLI_DOWNLOAD"),
-        Some("DOCS_RS"),
-    ] {
-        let mut command = fixture.command(false, true);
-        command
-            .env_remove("OPENSSL_STATIC")
-            .env_remove("OPENSSL_NO_VENDOR");
-        if let Some(skip) = skip {
-            command.env(skip, "1");
-        } else {
-            command.env_remove("CARGO_FEATURE_RUNTIME");
-        }
-        let stdout = succeeded(command.output().unwrap());
-        assert!(!stdout.contains("cargo:rustc-cfg=has_"));
-    }
-}
-
-#[cfg(target_os = "linux")]
-#[test]
 fn native_linux_forwarding_uses_the_attested_shared_provider_without_overrides() {
     let fixture = Fixture::new(true, false);
     let output = fixture
@@ -917,28 +893,33 @@ fn builds_reject_inconsistent_snapshot_versions_and_locations_before_acquisition
 }
 
 #[test]
-fn external_stream_only_builds_need_no_runtime_artifacts() {
-    let fixture = Fixture::bare(true, false);
-    let mut command = fixture.command(false, false);
-    command.env_remove("CARGO_FEATURE_RUNTIME");
-    let stdout = succeeded(command.output().unwrap());
-    assert!(!stdout.contains("cargo:rustc-env=COPILOT_SDK_CLI_VERSION"));
-    assert!(!stdout.contains("cargo:rustc-cfg=has_"));
-    assert!(!fixture.path("extracted/copilot-runtime").exists());
-}
-
-#[test]
 fn skip_modes_need_no_snapshots_and_local_runtime_preserves_bundled_precedence() {
     let fixture = Fixture::bare(true, false);
     for skip in [
-        "DOCS_RS",
-        "COPILOT_SKIP_CLI_DOWNLOAD",
-        "CARGO_FEATURE_LOCAL_RUNTIME",
+        None,
+        Some("DOCS_RS"),
+        Some("COPILOT_SKIP_CLI_DOWNLOAD"),
+        Some("CARGO_FEATURE_LOCAL_RUNTIME"),
     ] {
-        let mut command = fixture.command(false, true);
-        command.env(skip, "1");
+        let mut command = fixture.command(false, skip.is_some());
+        #[cfg(target_os = "linux")]
+        command
+            .env_remove("OPENSSL_STATIC")
+            .env_remove("OPENSSL_NO_VENDOR");
+        if let Some(skip) = skip {
+            command.env(skip, "1");
+        } else {
+            command.env_remove("CARGO_FEATURE_RUNTIME");
+        }
         let stdout = succeeded(command.output().unwrap());
-        assert!(!stdout.contains("cargo:rustc-cfg=has_"));
+        assert!(
+            !stdout.contains("cargo:rustc-cfg=has_"),
+            "{skip:?}: {stdout}"
+        );
+        if skip.is_none() {
+            assert!(!stdout.contains("cargo:rustc-env=COPILOT_SDK_CLI_VERSION"));
+            assert!(!fixture.path("extracted/copilot-runtime").exists());
+        }
     }
     let fixture = Fixture::new(true, false);
     let mut command = fixture.command(true, true);

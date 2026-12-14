@@ -1978,6 +1978,8 @@ export type CatalogCapability =
   | "agent-plugin-confirmed-installation"
   /** Understands catalog.planInstallFromReference, which plans installing whatever resource an Agent Finder materialisation reference pins. It plans only kinds whose installation capability the caller also requires: skill-confirmed-installation for Skills, agent-plugin-confirmed-installation for Agent Plugins. Advertised only by runtimes with the Skill installation engine linked. */
   | "catalog-reference-installation"
+  /** Extends catalog-reference-installation so catalog.planInstallFromReference also plans a materialisation reference that pins an MCP server, returning an mcp-install-planned outcome that continues through mcp.prepareInstall and mcp.applyInstall. Requires catalog-reference-installation and mcp-confirmed-remote-installation, and is honoured only when the caller requires all three. Callers that omit it keep receiving unsupported-resource for an MCP reference. Advertised only when the MCP installation engine is linked. */
+  | "catalog-reference-mcp-installation"
   /** Understands catalog.getSavedFeed and catalog.getGeneratedFeed, which retrieve a saved or generated feed with entries projected exactly like catalog.search candidates. Requires catalog-search-credential-required; add catalog-search-session-bound to bind the retrieval to a selected session. */
   | "catalog-feeds"
   /** Understands the optional `categories` filter on catalog.search, which the runtime forwards to the catalog authority. Required to send the filter, so an older runtime refuses the request instead of silently returning unfiltered results. */
@@ -2284,6 +2286,12 @@ export type CatalogReferenceInstallationFailureReason =
   | "invalid-skill"
   /** The plugin manifest is not a valid plugin manifest, or the bundle has another manifest that would take precedence over the reviewed one. */
   | "invalid-plugin"
+  /** The MCP server entrypoint is not a valid MCP server description. Reported only to callers that require catalog-reference-mcp-installation. */
+  | "invalid-mcp-server"
+  /** The MCP server offers no remote choice this runtime can install, such as one that only advertises a local, package or stdio transport. Reported only to callers that require catalog-reference-mcp-installation. */
+  | "unsupported-choice"
+  /** MCP install choices could not be enumerated, so nothing was planned. Reported only to callers that require catalog-reference-mcp-installation. */
+  | "planning-unavailable"
   /** The entrypoint exceeds the bounded complete review size. */
   | "review-too-large"
   /** A resource with the same identity or install location already exists. */
@@ -2317,6 +2325,20 @@ export type CatalogReferenceInstallationOutcome =
        * Reference planning outcome discriminator naming the planned kind.
        */
       kind: "plugin-install-planned";
+    }
+  | {
+      /**
+       * Prepared MCP install plan, in the same shape mcp.planInstall returns.
+       */
+      plan: McpInstallPlan;
+      /**
+       * Pinned server description the plan was reviewed from. Pass it unchanged as the source of mcp.prepareInstall.
+       */
+      source: McpServerCardReference;
+      /**
+       * Reference planning outcome discriminator naming the planned kind.
+       */
+      kind: "mcp-install-planned";
     }
   | {
       /**
@@ -2521,6 +2543,186 @@ export type PluginInstallationMcpTransport =
   | "remote"
   /** A command the plugin runs on this machine. */
   | "local";
+/**
+ * One eligible way to run the server, represented as a tagged package or remote variant so package identity and endpoint states cannot contradict the install method.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanTransportChoice".
+ */
+/** @experimental */
+export type McpPlanTransportChoice = McpPlanTransportChoicePackage | McpPlanTransportChoiceRemote;
+/**
+ * Transport exposed by a locally launched package
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanPackageTransport".
+ */
+/** @experimental */
+export type McpPlanPackageTransport =
+  /** A locally launched process spoken to over standard input and output. */
+  "stdio";
+/**
+ * Discriminator for a package-backed transport choice
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanPackageInstallMethod".
+ */
+/** @experimental */
+export type McpPlanPackageInstallMethod = /** Install and run a local package. */ "package";
+/**
+ * One non-secret value a transport choice needs, represented as a scalar or enumerated variant so enum values cannot be missing or attached to another type.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRequiredValue".
+ */
+/** @experimental */
+export type McpPlanRequiredValue = McpPlanRequiredValueScalar | McpPlanRequiredValueEnum;
+/**
+ * Discriminator for a scalar required value
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRequiredValueScalarKind".
+ */
+/** @experimental */
+export type McpPlanRequiredValueScalarKind = /** The value uses one scalar type. */ "scalar";
+/**
+ * Where a required value is applied when the planned server is launched
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanValueCategory".
+ */
+/** @experimental */
+export type McpPlanValueCategory =
+  /** Set as an environment variable on the launched process. */
+  | "environment-variable"
+  /** Passed to the runtime that launches the package. */
+  | "runtime-argument"
+  /** Passed to the packaged server itself. */
+  | "package-argument"
+  /** Sent as a request header to a remote endpoint. */
+  | "header"
+  /** Substituted into the remote endpoint URL. */
+  | "url-variable";
+/**
+ * Scalar type a required value must conform to
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanScalarValueType".
+ */
+/** @experimental */
+export type McpPlanScalarValueType =
+  /** Free text. */
+  | "string"
+  /** A number. */
+  | "number"
+  /** A boolean. */
+  | "boolean"
+  /** A filesystem path. */
+  | "path";
+/**
+ * Discriminator for an enumerated required value
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRequiredValueEnumKind".
+ */
+/** @experimental */
+export type McpPlanRequiredValueEnumKind = /** The value uses a fixed non-empty enumeration. */ "enum";
+/**
+ * Discriminator for an enumerated required value
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanEnumValueType".
+ */
+/** @experimental */
+export type McpPlanEnumValueType = /** One of a fixed, non-empty set of permitted values. */ "enum";
+/**
+ * A runtime-assigned secret placeholder. The identifier is carried once, inside the placeholder, so it cannot contradict a separate secret-id field.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanSecretReference".
+ */
+/** @experimental */
+export type McpPlanSecretReference = string;
+/**
+ * Transport exposed by a remote endpoint
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRemoteTransport".
+ */
+/** @experimental */
+export type McpPlanRemoteTransport =
+  /** An HTTP endpoint. */
+  | "http"
+  /** A streamable HTTP endpoint. */
+  | "streamable-http"
+  /** A server-sent events endpoint. */
+  | "sse";
+/**
+ * Discriminator for a remote-endpoint transport choice
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRemoteInstallMethod".
+ */
+/** @experimental */
+export type McpPlanRemoteInstallMethod = /** Connect to a remote endpoint. */ "remote";
+/**
+ * Configuration scope an MCP install plan targets
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanScope".
+ */
+/** @experimental */
+export type McpPlanScope = /** The user's own MCP configuration. */ "user";
+/**
+ * What policy decided for a planned server
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanPolicyDecision".
+ */
+/** @experimental */
+export type McpPlanPolicyDecision =
+  /** Policy permits the server. */
+  | "allowed"
+  /** Policy forbids the server, so the plan cannot be applied. */
+  | "blocked"
+  /** Policy permits the server only after an explicit approval. */
+  | "requires-approval";
+/**
+ * Whether a planned configuration change would create or modify an entry
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanConfigurationOperation".
+ */
+/** @experimental */
+export type McpPlanConfigurationOperation =
+  /** Creates a configuration entry that does not exist yet. */
+  | "add"
+  /** Modifies a configuration entry that already exists. */
+  | "update";
+/**
+ * A card supplied directly by the caller. Exactly one of a URL or embedded data, encoded structurally so neither both nor neither can be expressed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpServerCardReference".
+ */
+/** @experimental */
+export type McpServerCardReference = McpServerCardUrl | McpServerCardEmbedded;
+/**
+ * Discriminator for a URL-backed MCP server card
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpServerCardUrlKind".
+ */
+/** @experimental */
+export type McpServerCardUrlKind = /** Retrieve the card from its URL. */ "url";
+/**
+ * Discriminator for an embedded MCP server card
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpServerCardEmbeddedKind".
+ */
+/** @experimental */
+export type McpServerCardEmbeddedKind = /** Use the embedded card document. */ "embedded";
 /**
  * Planning result for a materialisation reference with the honoured contract, or a typed refusal.
  *
@@ -5396,162 +5598,6 @@ export type McpInstallationReview =
       action: "uninstall";
     };
 /**
- * Configuration scope an MCP install plan targets
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanScope".
- */
-/** @experimental */
-export type McpPlanScope = /** The user's own MCP configuration. */ "user";
-/**
- * What policy decided for a planned server
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanPolicyDecision".
- */
-/** @experimental */
-export type McpPlanPolicyDecision =
-  /** Policy permits the server. */
-  | "allowed"
-  /** Policy forbids the server, so the plan cannot be applied. */
-  | "blocked"
-  /** Policy permits the server only after an explicit approval. */
-  | "requires-approval";
-/**
- * One eligible way to run the server, represented as a tagged package or remote variant so package identity and endpoint states cannot contradict the install method.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanTransportChoice".
- */
-/** @experimental */
-export type McpPlanTransportChoice = McpPlanTransportChoicePackage | McpPlanTransportChoiceRemote;
-/**
- * Transport exposed by a locally launched package
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanPackageTransport".
- */
-/** @experimental */
-export type McpPlanPackageTransport =
-  /** A locally launched process spoken to over standard input and output. */
-  "stdio";
-/**
- * Discriminator for a package-backed transport choice
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanPackageInstallMethod".
- */
-/** @experimental */
-export type McpPlanPackageInstallMethod = /** Install and run a local package. */ "package";
-/**
- * One non-secret value a transport choice needs, represented as a scalar or enumerated variant so enum values cannot be missing or attached to another type.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRequiredValue".
- */
-/** @experimental */
-export type McpPlanRequiredValue = McpPlanRequiredValueScalar | McpPlanRequiredValueEnum;
-/**
- * Discriminator for a scalar required value
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRequiredValueScalarKind".
- */
-/** @experimental */
-export type McpPlanRequiredValueScalarKind = /** The value uses one scalar type. */ "scalar";
-/**
- * Where a required value is applied when the planned server is launched
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanValueCategory".
- */
-/** @experimental */
-export type McpPlanValueCategory =
-  /** Set as an environment variable on the launched process. */
-  | "environment-variable"
-  /** Passed to the runtime that launches the package. */
-  | "runtime-argument"
-  /** Passed to the packaged server itself. */
-  | "package-argument"
-  /** Sent as a request header to a remote endpoint. */
-  | "header"
-  /** Substituted into the remote endpoint URL. */
-  | "url-variable";
-/**
- * Scalar type a required value must conform to
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanScalarValueType".
- */
-/** @experimental */
-export type McpPlanScalarValueType =
-  /** Free text. */
-  | "string"
-  /** A number. */
-  | "number"
-  /** A boolean. */
-  | "boolean"
-  /** A filesystem path. */
-  | "path";
-/**
- * Discriminator for an enumerated required value
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRequiredValueEnumKind".
- */
-/** @experimental */
-export type McpPlanRequiredValueEnumKind = /** The value uses a fixed non-empty enumeration. */ "enum";
-/**
- * Discriminator for an enumerated required value
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanEnumValueType".
- */
-/** @experimental */
-export type McpPlanEnumValueType = /** One of a fixed, non-empty set of permitted values. */ "enum";
-/**
- * A runtime-assigned secret placeholder. The identifier is carried once, inside the placeholder, so it cannot contradict a separate secret-id field.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanSecretReference".
- */
-/** @experimental */
-export type McpPlanSecretReference = string;
-/**
- * Transport exposed by a remote endpoint
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRemoteTransport".
- */
-/** @experimental */
-export type McpPlanRemoteTransport =
-  /** An HTTP endpoint. */
-  | "http"
-  /** A streamable HTTP endpoint. */
-  | "streamable-http"
-  /** A server-sent events endpoint. */
-  | "sse";
-/**
- * Discriminator for a remote-endpoint transport choice
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRemoteInstallMethod".
- */
-/** @experimental */
-export type McpPlanRemoteInstallMethod = /** Connect to a remote endpoint. */ "remote";
-/**
- * Whether a planned configuration change would create or modify an entry
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanConfigurationOperation".
- */
-/** @experimental */
-export type McpPlanConfigurationOperation =
-  /** Creates a configuration entry that does not exist yet. */
-  | "add"
-  /** Modifies a configuration entry that already exists. */
-  | "update";
-/**
  * Explicit backend selection is part of the final review; failures never switch backends.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -7290,30 +7336,6 @@ export type McpPlanInstallSourceCandidateKind = /** Plan from a candidate return
 /** @experimental */
 export type McpPlanInstallSourceCardKind = /** Plan directly from a caller-supplied card. */ "card";
 /**
- * A card supplied directly by the caller. Exactly one of a URL or embedded data, encoded structurally so neither both nor neither can be expressed.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpServerCardReference".
- */
-/** @experimental */
-export type McpServerCardReference = McpServerCardUrl | McpServerCardEmbedded;
-/**
- * Discriminator for a URL-backed MCP server card
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpServerCardUrlKind".
- */
-/** @experimental */
-export type McpServerCardUrlKind = /** Retrieve the card from its URL. */ "url";
-/**
- * Discriminator for an embedded MCP server card
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpServerCardEmbeddedKind".
- */
-/** @experimental */
-export type McpServerCardEmbeddedKind = /** Use the embedded card document. */ "embedded";
-/**
  * Outcome of an mcp.planInstall call: either a normalised plan, or one typed refusal. Nothing is written in either case.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -7793,6 +7815,19 @@ export type ModelPickerPriceCategory =
   /** Highest relative token cost tier. */
   | "very_high";
 /**
+ * The kind of a model policy enablement result.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelEnablePolicyResultType".
+ */
+/** @experimental */
+/** @internal */
+export type ModelEnablePolicyResultType =
+  /** The policy is enabled. */
+  | "success"
+  /** The policy was not enabled. */
+  | "error";
+/**
  * Optional listing options.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -7809,6 +7844,34 @@ export type ModelListRequest =
        */
       skipCache?: boolean;
     };
+/**
+ * The kind of a Copilot Free activation status.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchActivationStatusType".
+ */
+/** @experimental */
+/** @internal */
+export type ModelListWatchActivationStatusType =
+  /** The account lists Copilot Free models. */
+  | "success"
+  /** The account did not list models after every attempt. */
+  | "timeout_warning";
+/**
+ * The kind of a model-list outcome.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchOutcomeType".
+ */
+/** @experimental */
+/** @internal */
+export type ModelListWatchOutcomeType =
+  /** The catalog was listed. */
+  | "success"
+  /** The session has no usable credentials. */
+  | "noauth"
+  /** The catalog request failed. */
+  | "error";
 /**
  * When the runtime may run an adapter without an explicit user action.
  *
@@ -18515,7 +18578,7 @@ export interface CatalogNotInstallableError {
 /** @experimental */
 export interface CatalogPlanInstallFromReferenceRequest {
   /**
-   * Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply.
+   * Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply. An MCP reference also needs mcp-confirmed-remote-installation and catalog-reference-mcp-installation.
    */
   contract: CatalogClientContract;
   /**
@@ -18921,6 +18984,408 @@ export interface PluginInstallationMcpServerReview {
    * Host of a remote server's URL.
    */
   host?: string;
+}
+/**
+ * A normalised, inert description of what installing an MCP server would involve. Carries no raw card, no install specification, and no secret value.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpInstallPlan".
+ */
+/** @experimental */
+export interface McpInstallPlan {
+  /**
+   * Opaque, runtime-instance scoped, TTL-bound, single-use handle for this plan. Rejected when stale, replayed, or presented to a different runtime instance. Never logged.
+   */
+  planHandle: string;
+  /**
+   * ISO 8601 timestamp after which the plan handle is stale and will be rejected. Abandoning a plan needs no call: an unused handle simply expires, so cancellation before commit is side-effect free.
+   */
+  planHandleExpiresAt: string;
+  /**
+   * Normalised identity of the server the plan would install.
+   */
+  identity: McpPlanResourceIdentity;
+  /**
+   * Origin and semantic digest of the exact validated JSON MCP card content bound to this plan.
+   */
+  provenance: McpPlanProvenance;
+  /**
+   * Every eligible transport, so a host can present an explicit choice. A completed plan always has at least one; when none is eligible, planning returns `CatalogUnavailableTransportError` instead.
+   *
+   * @minItems 1
+   * @maxItems 50
+   */
+  transportChoices: [McpPlanTransportChoice, ...McpPlanTransportChoice[]];
+  /**
+   * Identifier of the choice the runtime would pick by default. Omitted when there is no eligible transport, or when the runtime expresses no preference.
+   */
+  recommendedTransportChoiceId?: string;
+  /**
+   * Configuration scope and key the plan would write to.
+   */
+  target: McpPlanTarget;
+  /**
+   * Outcome of evaluating the server against registry and enterprise policy.
+   */
+  policy: McpPlanPolicyResult;
+  /**
+   * Alternative configuration changes, with exactly one entry for each transportChoices entry in the same order. Only the entry for the subsequently selected transport applies; these are not cumulative writes. Payloads remain behind the runtime boundary.
+   */
+  configurationChanges: McpPlanConfigurationChange[];
+  /**
+   * Whether applying this plan would require an MCP reload to take effect. Planning itself never reloads.
+   */
+  reloadRequired: boolean;
+  /**
+   * True only when every eligible transport choice needs additional values or secrets. False means at least one choice needs no additional configuration, not that every choice is ready. A later apply operation must validate the selected choice's own inputs, secrets and policy after explicit confirmation.
+   */
+  requiresInteractiveConfiguration: boolean;
+}
+/**
+ * Normalised identity of the MCP server a plan targets, independent of how the card spelled it.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanResourceIdentity".
+ */
+/** @experimental */
+export interface McpPlanResourceIdentity {
+  /**
+   * Canonical, normalised name of the server, for example `io.github.owner/server`.
+   */
+  canonicalName: string;
+  /**
+   * Local configuration key the server would be recorded under.
+   */
+  serverName: string;
+  /**
+   * Version advertised by the card, when it declares one.
+   */
+  version?: string;
+  /**
+   * Registry identifier of the server, when it came from a registry.
+   */
+  registryId?: string;
+}
+/**
+ * Provenance of the exact validated JSON MCP card content bound privately to a completed plan and its opaque handle.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanProvenance".
+ */
+/** @experimental */
+export interface McpPlanProvenance {
+  /**
+   * Authority associated with the validated card, without path, query, or credentials. Inert untrusted data.
+   */
+  authority: string;
+  /**
+   * ISO 8601 timestamp at which the runtime completed strict parsing and schema validation of the card content.
+   */
+  validatedAt: string;
+  /**
+   * Semantic digest of the exact validated JSON content bound to the plan handle.
+   */
+  cardDigest: CardDigest;
+  /**
+   * JSON MCP media type the validated card was interpreted as.
+   */
+  mediaType: McpServerCardMediaType;
+}
+/**
+ * An eligible local-package transport choice. Package identity is required and a remote endpoint cannot be represented.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanTransportChoicePackage".
+ */
+/** @experimental */
+export interface McpPlanTransportChoicePackage {
+  /**
+   * Stable identifier for this choice within the plan, used to select it when the plan is applied.
+   */
+  choiceId: string;
+  /**
+   * Local process transport this package choice would use.
+   */
+  transport: McpPlanPackageTransport;
+  /**
+   * Discriminator: this choice runs a local package
+   */
+  installMethod: McpPlanPackageInstallMethod;
+  /**
+   * Packaging ecosystem, for example `oci` or `npm`.
+   */
+  packageType: string;
+  /**
+   * Package identifier. Inert untrusted data.
+   */
+  packageIdentifier: string;
+  /**
+   * Typed values this choice requires, excluding secrets.
+   */
+  requiredValues: McpPlanRequiredValue[];
+  /**
+   * Secrets this choice requires, referenced by placeholder only.
+   */
+  secretPlaceholders: McpPlanSecretPlaceholder[];
+}
+/**
+ * One non-secret scalar value a transport choice needs before it can be applied.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRequiredValueScalar".
+ */
+/** @experimental */
+export interface McpPlanRequiredValueScalar {
+  /**
+   * Discriminator: this required value uses a scalar type.
+   */
+  kind: McpPlanRequiredValueScalarKind;
+  /**
+   * Key the value is supplied under. Inert untrusted data.
+   */
+  key: string;
+  /**
+   * Where the value is applied when the server is launched.
+   */
+  category: McpPlanValueCategory;
+  /**
+   * Scalar type the value must conform to.
+   */
+  valueType: McpPlanScalarValueType;
+  /**
+   * Whether the value must be present for the plan to be applicable.
+   */
+  required: boolean;
+  /**
+   * Default supplied by the card, when the value can be resolved without input. Presence is the authoritative indication that a default exists. Inert untrusted data.
+   */
+  defaultValue?: string;
+  /**
+   * Human-readable label from the card. Inert untrusted text.
+   */
+  title?: string;
+  /**
+   * Human-readable explanation from the card. Inert untrusted text.
+   */
+  description?: string;
+  /**
+   * Whether the value may be supplied more than once.
+   */
+  isRepeated: boolean;
+}
+/**
+ * One enumerated non-secret value a transport choice needs before it can be applied. The permitted values are structurally required.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanRequiredValueEnum".
+ */
+/** @experimental */
+export interface McpPlanRequiredValueEnum {
+  /**
+   * Discriminator: this required value uses a fixed enumeration.
+   */
+  kind: McpPlanRequiredValueEnumKind;
+  /**
+   * Key the value is supplied under. Inert untrusted data.
+   */
+  key: string;
+  /**
+   * Where the value is applied when the server is launched.
+   */
+  category: McpPlanValueCategory;
+  /**
+   * Discriminator: the value must be one of `enumValues`.
+   */
+  valueType: McpPlanEnumValueType;
+  /**
+   * Whether the value must be present for the plan to be applicable.
+   */
+  required: boolean;
+  /**
+   * Default supplied by the card, when the value can be resolved without input. Presence is the authoritative indication that a default exists. Inert untrusted data.
+   */
+  defaultValue?: string;
+  /**
+   * Human-readable label from the card. Inert untrusted text.
+   */
+  title?: string;
+  /**
+   * Human-readable explanation from the card. Inert untrusted text.
+   */
+  description?: string;
+  /**
+   * Non-empty permitted value set. Inert untrusted data.
+   *
+   * @minItems 1
+   */
+  enumValues: [string, ...string[]];
+  /**
+   * Whether the value may be supplied more than once.
+   */
+  isRepeated: boolean;
+}
+/**
+ * A secret a transport choice needs, referenced by placeholder. No secret value ever appears in a plan, and the placeholder resolves against the keychain only when a plan is applied.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanSecretPlaceholder".
+ */
+/** @experimental */
+export interface McpPlanSecretPlaceholder {
+  /**
+   * Key the secret is supplied under. Inert untrusted data.
+   */
+  key: string;
+  /**
+   * The runtime-assigned `${secret:<id>}` placeholder written into configuration in place of the value.
+   */
+  placeholder: McpPlanSecretReference;
+  /**
+   * Human-readable label from the card. Inert untrusted text.
+   */
+  title?: string;
+}
+/**
+ * An eligible remote-endpoint transport choice. The endpoint is required and package identity cannot be represented.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanTransportChoiceRemote".
+ */
+/** @experimental */
+export interface McpPlanTransportChoiceRemote {
+  /**
+   * Stable identifier for this choice within the plan, used to select it when the plan is applied.
+   */
+  choiceId: string;
+  /**
+   * Endpoint transport this remote choice would use.
+   */
+  transport: McpPlanRemoteTransport;
+  /**
+   * Discriminator: this choice connects to a remote endpoint
+   */
+  installMethod: McpPlanRemoteInstallMethod;
+  /**
+   * Endpoint URL. Inert untrusted data.
+   */
+  endpoint: string;
+  /**
+   * Typed values this choice requires, excluding secrets.
+   */
+  requiredValues: McpPlanRequiredValue[];
+  /**
+   * Secrets this choice requires, referenced by placeholder only.
+   */
+  secretPlaceholders: McpPlanSecretPlaceholder[];
+}
+/**
+ * Where a plan would be written.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanTarget".
+ */
+/** @experimental */
+export interface McpPlanTarget {
+  /**
+   * Configuration scope the plan targets.
+   */
+  scope: McpPlanScope;
+  /**
+   * Configuration key the server would be recorded under within that scope.
+   */
+  configKey: string;
+}
+/**
+ * Outcome of evaluating the planned server against registry and enterprise policy. Evaluation is read-only.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanPolicyResult".
+ */
+/** @experimental */
+export interface McpPlanPolicyResult {
+  /**
+   * What policy decided for this server.
+   */
+  decision: McpPlanPolicyDecision;
+  /**
+   * Which authority produced the decision.
+   */
+  source: McpPlanPolicySource;
+  /**
+   * Human-readable explanation, safe to surface. Never contains a query, URL, handle, or secret.
+   */
+  reason?: string;
+}
+/**
+ * The configuration-change alternative for the transportChoices entry at the same index. Only the selected alternative is applied; entries are not cumulative. The payload stays behind the runtime boundary.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpPlanConfigurationChange".
+ */
+/** @experimental */
+export interface McpPlanConfigurationChange {
+  /**
+   * Whether the change would create a new entry or modify an existing one.
+   */
+  operation: McpPlanConfigurationOperation;
+  /**
+   * Scope the change would be written to.
+   */
+  scope: McpPlanScope;
+  /**
+   * Configuration key the change applies to.
+   */
+  configKey: string;
+  /**
+   * Names of the configuration fields the change would set, without their values.
+   */
+  changedFields: string[];
+  /**
+   * Secret placeholders the written configuration would reference. The constrained placeholder type cannot carry a literal secret value.
+   */
+  secretReferences: McpPlanSecretReference[];
+}
+/**
+ * An MCP server card to be retrieved from a URL through the runtime's hardened fetch boundary.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpServerCardUrl".
+ */
+/** @experimental */
+export interface McpServerCardUrl {
+  /**
+   * Discriminator: the card is URL-backed, and carries no embedded data
+   */
+  kind: McpServerCardUrlKind;
+  /**
+   * Media type the card is expected to conform to.
+   */
+  mediaType: McpServerCardMediaType;
+  /**
+   * Card URL. Retrieved only through the runtime's hardened boundary, with scheme, credential, address-range, redirect, timeout, and response-size controls applied. Never logged.
+   */
+  url: string;
+}
+/**
+ * An MCP server card supplied inline as an inert document.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "McpServerCardEmbedded".
+ */
+/** @experimental */
+export interface McpServerCardEmbedded {
+  /**
+   * Discriminator: the card is embedded, and carries no URL
+   */
+  kind: McpServerCardEmbeddedKind;
+  /**
+   * Media type the card is expected to conform to.
+   */
+  mediaType: McpServerCardMediaType;
+  /**
+   * The card document verbatim, treated as inert untrusted bytes. The runtime parses and validates it; the host is not expected to interpret it. Never logged.
+   */
+  data: string;
 }
 /**
  * One unconsumed search candidate or installation plan to discard.
@@ -22594,6 +23059,23 @@ export interface DecisionUsage {
    * Reasoning tokens, when reported.
    */
   reasoningTokens?: number;
+}
+/**
+ * Replaces or clears quoted user messages from another session that the owning host authenticates as the user's own, verbatim and oldest first. At most 8 non-blank messages totaling at most 16,384 characters; an empty array clears active delegated user messages. The revision advances monotonically from 1 through 2^53 - 1.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "DelegatedUserMessagesUpdate".
+ */
+/** @experimental */
+export interface DelegatedUserMessagesUpdate {
+  /**
+   * Monotonically increasing host-issued revision, from 1 to 2^53 - 1 so every SDK represents it exactly.
+   */
+  revision: number;
+  /**
+   * Verbatim user messages from a delegating session, oldest first (at most 8 non-blank messages, 16,384 characters total), or an empty array to clear active quotes. Never include text an agent, tool, or file wrote.
+   */
+  messages: string[];
 }
 /**
  * MCP-specific detail for a source-discriminated diagnostic entry.
@@ -30614,6 +31096,10 @@ export interface HostStartRequest {
    * Exact absolute directories on the runtime host to serve through AHP, in default-directory order. Must be nonempty and cannot be combined with workspace.
    */
   workspaces?: string[];
+  /**
+   * Existing absolute directories strictly inside the runtime data directory (for example its repository clones and worktrees) that AHP may serve even though that data directory is otherwise excluded. Each must not equal, contain or sit inside the host catalog, policy configuration or runtime state such as session-state or config.json. Does not add workspace roots.
+   */
+  homeWorkingRoots?: string[];
 }
 /**
  * Listener readiness, returned only after binding and the supervised participant's SDK handshake.
@@ -30990,310 +31476,6 @@ export interface InstallationConfirmationRequest {
    * Resource-specific review to present before collecting the user's decision.
    */
   review: InstallationReview;
-}
-/**
- * Normalised identity of the MCP server a plan targets, independent of how the card spelled it.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanResourceIdentity".
- */
-/** @experimental */
-export interface McpPlanResourceIdentity {
-  /**
-   * Canonical, normalised name of the server, for example `io.github.owner/server`.
-   */
-  canonicalName: string;
-  /**
-   * Local configuration key the server would be recorded under.
-   */
-  serverName: string;
-  /**
-   * Version advertised by the card, when it declares one.
-   */
-  version?: string;
-  /**
-   * Registry identifier of the server, when it came from a registry.
-   */
-  registryId?: string;
-}
-/**
- * Provenance of the exact validated JSON MCP card content bound privately to a completed plan and its opaque handle.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanProvenance".
- */
-/** @experimental */
-export interface McpPlanProvenance {
-  /**
-   * Authority associated with the validated card, without path, query, or credentials. Inert untrusted data.
-   */
-  authority: string;
-  /**
-   * ISO 8601 timestamp at which the runtime completed strict parsing and schema validation of the card content.
-   */
-  validatedAt: string;
-  /**
-   * Semantic digest of the exact validated JSON content bound to the plan handle.
-   */
-  cardDigest: CardDigest;
-  /**
-   * JSON MCP media type the validated card was interpreted as.
-   */
-  mediaType: McpServerCardMediaType;
-}
-/**
- * Where a plan would be written.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanTarget".
- */
-/** @experimental */
-export interface McpPlanTarget {
-  /**
-   * Configuration scope the plan targets.
-   */
-  scope: McpPlanScope;
-  /**
-   * Configuration key the server would be recorded under within that scope.
-   */
-  configKey: string;
-}
-/**
- * Outcome of evaluating the planned server against registry and enterprise policy. Evaluation is read-only.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanPolicyResult".
- */
-/** @experimental */
-export interface McpPlanPolicyResult {
-  /**
-   * What policy decided for this server.
-   */
-  decision: McpPlanPolicyDecision;
-  /**
-   * Which authority produced the decision.
-   */
-  source: McpPlanPolicySource;
-  /**
-   * Human-readable explanation, safe to surface. Never contains a query, URL, handle, or secret.
-   */
-  reason?: string;
-}
-/**
- * An eligible local-package transport choice. Package identity is required and a remote endpoint cannot be represented.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanTransportChoicePackage".
- */
-/** @experimental */
-export interface McpPlanTransportChoicePackage {
-  /**
-   * Stable identifier for this choice within the plan, used to select it when the plan is applied.
-   */
-  choiceId: string;
-  /**
-   * Local process transport this package choice would use.
-   */
-  transport: McpPlanPackageTransport;
-  /**
-   * Discriminator: this choice runs a local package
-   */
-  installMethod: McpPlanPackageInstallMethod;
-  /**
-   * Packaging ecosystem, for example `oci` or `npm`.
-   */
-  packageType: string;
-  /**
-   * Package identifier. Inert untrusted data.
-   */
-  packageIdentifier: string;
-  /**
-   * Typed values this choice requires, excluding secrets.
-   */
-  requiredValues: McpPlanRequiredValue[];
-  /**
-   * Secrets this choice requires, referenced by placeholder only.
-   */
-  secretPlaceholders: McpPlanSecretPlaceholder[];
-}
-/**
- * One non-secret scalar value a transport choice needs before it can be applied.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRequiredValueScalar".
- */
-/** @experimental */
-export interface McpPlanRequiredValueScalar {
-  /**
-   * Discriminator: this required value uses a scalar type.
-   */
-  kind: McpPlanRequiredValueScalarKind;
-  /**
-   * Key the value is supplied under. Inert untrusted data.
-   */
-  key: string;
-  /**
-   * Where the value is applied when the server is launched.
-   */
-  category: McpPlanValueCategory;
-  /**
-   * Scalar type the value must conform to.
-   */
-  valueType: McpPlanScalarValueType;
-  /**
-   * Whether the value must be present for the plan to be applicable.
-   */
-  required: boolean;
-  /**
-   * Default supplied by the card, when the value can be resolved without input. Presence is the authoritative indication that a default exists. Inert untrusted data.
-   */
-  defaultValue?: string;
-  /**
-   * Human-readable label from the card. Inert untrusted text.
-   */
-  title?: string;
-  /**
-   * Human-readable explanation from the card. Inert untrusted text.
-   */
-  description?: string;
-  /**
-   * Whether the value may be supplied more than once.
-   */
-  isRepeated: boolean;
-}
-/**
- * One enumerated non-secret value a transport choice needs before it can be applied. The permitted values are structurally required.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanRequiredValueEnum".
- */
-/** @experimental */
-export interface McpPlanRequiredValueEnum {
-  /**
-   * Discriminator: this required value uses a fixed enumeration.
-   */
-  kind: McpPlanRequiredValueEnumKind;
-  /**
-   * Key the value is supplied under. Inert untrusted data.
-   */
-  key: string;
-  /**
-   * Where the value is applied when the server is launched.
-   */
-  category: McpPlanValueCategory;
-  /**
-   * Discriminator: the value must be one of `enumValues`.
-   */
-  valueType: McpPlanEnumValueType;
-  /**
-   * Whether the value must be present for the plan to be applicable.
-   */
-  required: boolean;
-  /**
-   * Default supplied by the card, when the value can be resolved without input. Presence is the authoritative indication that a default exists. Inert untrusted data.
-   */
-  defaultValue?: string;
-  /**
-   * Human-readable label from the card. Inert untrusted text.
-   */
-  title?: string;
-  /**
-   * Human-readable explanation from the card. Inert untrusted text.
-   */
-  description?: string;
-  /**
-   * Non-empty permitted value set. Inert untrusted data.
-   *
-   * @minItems 1
-   */
-  enumValues: [string, ...string[]];
-  /**
-   * Whether the value may be supplied more than once.
-   */
-  isRepeated: boolean;
-}
-/**
- * A secret a transport choice needs, referenced by placeholder. No secret value ever appears in a plan, and the placeholder resolves against the keychain only when a plan is applied.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanSecretPlaceholder".
- */
-/** @experimental */
-export interface McpPlanSecretPlaceholder {
-  /**
-   * Key the secret is supplied under. Inert untrusted data.
-   */
-  key: string;
-  /**
-   * The runtime-assigned `${secret:<id>}` placeholder written into configuration in place of the value.
-   */
-  placeholder: McpPlanSecretReference;
-  /**
-   * Human-readable label from the card. Inert untrusted text.
-   */
-  title?: string;
-}
-/**
- * An eligible remote-endpoint transport choice. The endpoint is required and package identity cannot be represented.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanTransportChoiceRemote".
- */
-/** @experimental */
-export interface McpPlanTransportChoiceRemote {
-  /**
-   * Stable identifier for this choice within the plan, used to select it when the plan is applied.
-   */
-  choiceId: string;
-  /**
-   * Endpoint transport this remote choice would use.
-   */
-  transport: McpPlanRemoteTransport;
-  /**
-   * Discriminator: this choice connects to a remote endpoint
-   */
-  installMethod: McpPlanRemoteInstallMethod;
-  /**
-   * Endpoint URL. Inert untrusted data.
-   */
-  endpoint: string;
-  /**
-   * Typed values this choice requires, excluding secrets.
-   */
-  requiredValues: McpPlanRequiredValue[];
-  /**
-   * Secrets this choice requires, referenced by placeholder only.
-   */
-  secretPlaceholders: McpPlanSecretPlaceholder[];
-}
-/**
- * The configuration-change alternative for the transportChoices entry at the same index. Only the selected alternative is applied; entries are not cumulative. The payload stays behind the runtime boundary.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpPlanConfigurationChange".
- */
-/** @experimental */
-export interface McpPlanConfigurationChange {
-  /**
-   * Whether the change would create a new entry or modify an existing one.
-   */
-  operation: McpPlanConfigurationOperation;
-  /**
-   * Scope the change would be written to.
-   */
-  scope: McpPlanScope;
-  /**
-   * Configuration key the change applies to.
-   */
-  configKey: string;
-  /**
-   * Names of the configuration fields the change would set, without their values.
-   */
-  changedFields: string[];
-  /**
-   * Secret placeholders the written configuration would reference. The constrained placeholder type cannot carry a literal secret value.
-   */
-  secretReferences: McpPlanSecretReference[];
 }
 /**
  * One Registry string-valued configuration entry for the selected transport.
@@ -36344,62 +36526,6 @@ export interface McpInstallationsRequest {
   policySessionId: string;
 }
 /**
- * A normalised, inert description of what installing an MCP server would involve. Carries no raw card, no install specification, and no secret value.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpInstallPlan".
- */
-/** @experimental */
-export interface McpInstallPlan {
-  /**
-   * Opaque, runtime-instance scoped, TTL-bound, single-use handle for this plan. Rejected when stale, replayed, or presented to a different runtime instance. Never logged.
-   */
-  planHandle: string;
-  /**
-   * ISO 8601 timestamp after which the plan handle is stale and will be rejected. Abandoning a plan needs no call: an unused handle simply expires, so cancellation before commit is side-effect free.
-   */
-  planHandleExpiresAt: string;
-  /**
-   * Normalised identity of the server the plan would install.
-   */
-  identity: McpPlanResourceIdentity;
-  /**
-   * Origin and semantic digest of the exact validated JSON MCP card content bound to this plan.
-   */
-  provenance: McpPlanProvenance;
-  /**
-   * Every eligible transport, so a host can present an explicit choice. A completed plan always has at least one; when none is eligible, planning returns `CatalogUnavailableTransportError` instead.
-   *
-   * @minItems 1
-   * @maxItems 50
-   */
-  transportChoices: [McpPlanTransportChoice, ...McpPlanTransportChoice[]];
-  /**
-   * Identifier of the choice the runtime would pick by default. Omitted when there is no eligible transport, or when the runtime expresses no preference.
-   */
-  recommendedTransportChoiceId?: string;
-  /**
-   * Configuration scope and key the plan would write to.
-   */
-  target: McpPlanTarget;
-  /**
-   * Outcome of evaluating the server against registry and enterprise policy.
-   */
-  policy: McpPlanPolicyResult;
-  /**
-   * Alternative configuration changes, with exactly one entry for each transportChoices entry in the same order. Only the entry for the subsequently selected transport applies; these are not cumulative writes. Payloads remain behind the runtime boundary.
-   */
-  configurationChanges: McpPlanConfigurationChange[];
-  /**
-   * Whether applying this plan would require an MCP reload to take effect. Planning itself never reloads.
-   */
-  reloadRequired: boolean;
-  /**
-   * True only when every eligible transport choice needs additional values or secrets. False means at least one choice needs no additional configuration, not that every choice is ready. A later apply operation must validate the selected choice's own inputs, secrets and policy after explicit confirmation.
-   */
-  requiresInteractiveConfiguration: boolean;
-}
-/**
  * Server name to check running status for.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -37455,48 +37581,6 @@ export interface McpPlanInstallSourceCard {
    * The card to plan from: exactly one of a URL or embedded data.
    */
   card: McpServerCardReference;
-}
-/**
- * An MCP server card to be retrieved from a URL through the runtime's hardened fetch boundary.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpServerCardUrl".
- */
-/** @experimental */
-export interface McpServerCardUrl {
-  /**
-   * Discriminator: the card is URL-backed, and carries no embedded data
-   */
-  kind: McpServerCardUrlKind;
-  /**
-   * Media type the card is expected to conform to.
-   */
-  mediaType: McpServerCardMediaType;
-  /**
-   * Card URL. Retrieved only through the runtime's hardened boundary, with scheme, credential, address-range, redirect, timeout, and response-size controls applied. Never logged.
-   */
-  url: string;
-}
-/**
- * An MCP server card supplied inline as an inert document.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "McpServerCardEmbedded".
- */
-/** @experimental */
-export interface McpServerCardEmbedded {
-  /**
-   * Discriminator: the card is embedded, and carries no URL
-   */
-  kind: McpServerCardEmbeddedKind;
-  /**
-   * Media type the card is expected to conform to.
-   */
-  mediaType: McpServerCardMediaType;
-  /**
-   * The card document verbatim, treated as inert untrusted bytes. The runtime parses and validates it; the host is not expected to interpret it. Never logged.
-   */
-  data: string;
 }
 /**
  * Read-only preparation of one owned removal under fresh selected-session authority.
@@ -40506,6 +40590,42 @@ export interface ModelDescribeClientCatalogResult {
   models: JsonValue[];
 }
 /**
+ * A model whose organization policy the user asks to enable.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelEnablePolicyRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelEnablePolicyRequest {
+  /**
+   * Catalog model identifier.
+   */
+  modelId: string;
+}
+/**
+ * The result of a model policy enablement.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelEnablePolicyResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelEnablePolicyResult {
+  /**
+   * Result kind.
+   */
+  type: ModelEnablePolicyResultType;
+  /**
+   * Failure message. Present on error.
+   */
+  error?: string;
+  /**
+   * Whether the user can enable the policy, when the service reported it.
+   */
+  canBeEnabled?: boolean;
+}
+/**
  * Conversation and changes for a utility-model branch slug.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -40891,6 +41011,256 @@ export interface ModelList {
    * @experimental
    */
   decisionModels?: DecisionModelInfo[];
+}
+/**
+ * The final status of one Copilot Free activation.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchActivationStatus".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchActivationStatus {
+  /**
+   * Status kind.
+   */
+  type: ModelListWatchActivationStatusType;
+  /**
+   * Milliseconds since the activation started.
+   */
+  durationMs: number;
+  /**
+   * Catalog attempts that the activation made.
+   */
+  attempts: number;
+  /**
+   * First listed model on success.
+   */
+  modelId?: string;
+  /**
+   * Copilot feature settings page on timeout.
+   */
+  settingsUrl?: string;
+}
+/**
+ * A failed catalog request, as the runtime presents it.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchError".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchError {
+  /**
+   * Sanitized message for display.
+   */
+  message: string;
+  /**
+   * Structured provider error, when the runtime recognized one.
+   */
+  wireErrorJson?: string;
+}
+/**
+ * The next Copilot Free activation status.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchNextActivationStatusResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchNextActivationStatusResult {
+  /**
+   * Next status. Omitted when the watch closed.
+   */
+  status?: ModelListWatchActivationStatus;
+}
+/**
+ * The next published model-list outcome.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchNextOutcomeResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchNextOutcomeResult {
+  /**
+   * Next publication. Omitted when the watch closed.
+   */
+  publication?: ModelListWatchPublication;
+}
+/**
+ * A model-list outcome that the runtime published for the watch's current generation.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchPublication".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchPublication {
+  /**
+   * Decimal watch generation of the outcome.
+   */
+  generation: string;
+  /**
+   * Published outcome.
+   */
+  outcome: ModelListWatchOutcome;
+}
+/**
+ * One model-list result for a watch.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchOutcome".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchOutcome {
+  /**
+   * Outcome kind.
+   */
+  type: ModelListWatchOutcomeType;
+  /**
+   * Available models, with the same entries as `session.model.list`. Present on success.
+   */
+  list?: JsonValue[];
+  /**
+   * Cost categories for the full catalog, as `id` and `priceCategory` pairs.
+   */
+  modelPriceCategories?: JsonValue[];
+  /**
+   * Quota snapshots keyed by quota type.
+   */
+  quotaSnapshots?: JsonValue;
+  /**
+   * Auto routing metadata for the account.
+   */
+  auto?: JsonValue;
+  /**
+   * Whether dynamic Auto tiers are enabled for the session.
+   */
+  dynamicAutoTiers?: boolean;
+  /**
+   * Login of the account whose credentials listed the catalog.
+   */
+  resolvedAuthLogin?: string;
+  /**
+   * True on a list that predates the session's Copilot credentials and has no owner yet.
+   */
+  awaitingCopilotAuth?: boolean;
+  /**
+   * Failure details. Present on error.
+   */
+  error?: ModelListWatchError;
+}
+/**
+ * A new model-list watch.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchOpenResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchOpenResult {
+  /**
+   * Identifier for later `session.model.listWatch.*` calls from this connection.
+   */
+  watchId: string;
+}
+/**
+ * Options for one model-list refresh.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchRefreshRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchRefreshRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+  /**
+   * Bypass the session's model-list cache.
+   */
+  skipCache: boolean;
+  /**
+   * Opaque account selection that must own the catalog. The runtime waits for that
+   * account's credentials and retries a catalog that belongs to another account.
+   */
+  expectedSelectionId?: string;
+  /**
+   * Keep the last successful catalog when this refresh fails. The default is false.
+   */
+  preserveExistingOnFailure?: boolean;
+}
+/**
+ * The generation that a refresh started and the outcome it committed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchRefreshResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchRefreshResult {
+  /**
+   * Decimal watch generation. A larger generation supersedes a smaller one.
+   */
+  generation: string;
+  /**
+   * Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+   * ignored a catalog for another account.
+   */
+  outcome?: ModelListWatchOutcome;
+}
+/**
+ * A model-list watch that the calling connection opened on the session.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+}
+/**
+ * Whether a Copilot Free activation started.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchStartCopilotFreeActivationResult".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchStartCopilotFreeActivationResult {
+  /**
+   * False when an activation for this watch is already running.
+   */
+  started: boolean;
+}
+/**
+ * Provider and model inputs that select the catalog a watch lists.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelListWatchUpdateContextRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelListWatchUpdateContextRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+  /**
+   * Provider configuration context. The runtime rejects an unresolvable context.
+   */
+  providerContextId?: string;
+  /**
+   * Model named on the command line, used to describe a provider model.
+   */
+  cliModel?: string;
 }
 /**
  * The runtime's classification and explanation of a model authorization failure.
@@ -44309,6 +44679,11 @@ export interface PermissionsCapabilities {
    * declarations.
    */
   boundTargets?: boolean;
+  /**
+   * Whether this local session accepts `delegatedUserMessages` in
+   * `session.permissions.configure`.
+   */
+  delegatedUserMessages?: boolean;
 }
 /**
  * MCP server whose standing sampling approval should be checked.
@@ -44467,7 +44842,7 @@ export interface PermissionsConfigureParams {
    */
   approveAllToolPermissionRequests?: boolean;
   /**
-   * If specified, sets whether path/URL read permission requests are auto-approved. Omit to leave the current value unchanged.
+   * If specified, sets whether path/URL read permission requests are auto-approved; also serves as the fallback for read-only shell commands unless approveReadOnlyShellPermissionRequests is set. Omit to leave the current value unchanged.
    */
   approveAllReadPermissionRequests?: boolean;
   /**
@@ -44510,6 +44885,14 @@ export interface PermissionsConfigureParams {
    * Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not supported.
    */
   boundTargets?: BoundTargetsUpdate;
+  /**
+   * If specified, sets whether read-only shell commands run without delegating to the permission handler in manual mode. Omit to leave unchanged (falls back to approveAllReadPermissionRequests when never explicitly set).
+   */
+  approveReadOnlyShellPermissionRequests?: boolean;
+  /**
+   * Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. Remote sessions are not supported.
+   */
+  delegatedUserMessages?: DelegatedUserMessagesUpdate;
 }
 /**
  * If specified, replaces the session's URL-permission policy. The runtime constructs a fresh DefaultUrlManager based on these inputs. Omit to leave the current URL policy unchanged.
@@ -69119,6 +69502,222 @@ export interface SessionModelDescribeClientCatalogRequest {
    */
   skipCache?: boolean;
 }
+/**
+ * A new model-list watch.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchOpenResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchOpenResult {
+  /**
+   * Identifier for later `session.model.listWatch.*` calls from this connection.
+   */
+  watchId: string;
+}
+/**
+ * Provider and model inputs that select the catalog a watch lists.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchUpdateContextRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchUpdateContextRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+  /**
+   * Provider configuration context. The runtime rejects an unresolvable context.
+   */
+  providerContextId?: string;
+  /**
+   * Model named on the command line, used to describe a provider model.
+   */
+  cliModel?: string;
+}
+/**
+ * The generation that a refresh started and the outcome it committed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchRefreshResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchRefreshResult {
+  /**
+   * Decimal watch generation. A larger generation supersedes a smaller one.
+   */
+  generation: string;
+  /**
+   * Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+   * ignored a catalog for another account.
+   */
+  outcome?: ModelListWatchOutcome;
+}
+/**
+ * Options for one model-list refresh.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchRefreshRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchRefreshRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+  /**
+   * Bypass the session's model-list cache.
+   */
+  skipCache: boolean;
+  /**
+   * Opaque account selection that must own the catalog. The runtime waits for that
+   * account's credentials and retries a catalog that belongs to another account.
+   */
+  expectedSelectionId?: string;
+  /**
+   * Keep the last successful catalog when this refresh fails. The default is false.
+   */
+  preserveExistingOnFailure?: boolean;
+}
+/**
+ * The next published model-list outcome.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchNextOutcomeResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchNextOutcomeResult {
+  /**
+   * Next publication. Omitted when the watch closed.
+   */
+  publication?: ModelListWatchPublication;
+}
+/**
+ * A model-list watch that the calling connection opened on the session.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchNextOutcomeRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchNextOutcomeRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+}
+/**
+ * Whether a Copilot Free activation started.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchStartCopilotFreeActivationResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchStartCopilotFreeActivationResult {
+  /**
+   * False when an activation for this watch is already running.
+   */
+  started: boolean;
+}
+/**
+ * A model-list watch that the calling connection opened on the session.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchStartCopilotFreeActivationRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchStartCopilotFreeActivationRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+}
+/**
+ * The next Copilot Free activation status.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchNextActivationStatusResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchNextActivationStatusResult {
+  /**
+   * Next status. Omitted when the watch closed.
+   */
+  status?: ModelListWatchActivationStatus;
+}
+/**
+ * A model-list watch that the calling connection opened on the session.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchNextActivationStatusRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchNextActivationStatusRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+}
+/**
+ * A model-list watch that the calling connection opened on the session.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelListWatchCloseRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelListWatchCloseRequest {
+  /**
+   * Identifier that `session.model.listWatch.open` returned to this connection.
+   */
+  watchId: string;
+}
+/**
+ * The result of a model policy enablement.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelEnablePolicyResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelEnablePolicyResult {
+  /**
+   * Result kind.
+   */
+  type: ModelEnablePolicyResultType;
+  /**
+   * Failure message. Present on error.
+   */
+  error?: string;
+  /**
+   * Whether the user can enable the policy, when the service reported it.
+   */
+  canBeEnabled?: boolean;
+}
+/**
+ * A model whose organization policy the user asks to enable.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelEnablePolicyRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelEnablePolicyRequest {
+  /**
+   * Catalog model identifier.
+   */
+  modelId: string;
+}
 
 /** @experimental */
 export interface SessionModelListRequest {
@@ -79447,7 +80046,7 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
         /** @experimental */
         permissions: {
             /**
-             * Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, and the owner's host-policy declaration for its own tools.
+             * Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, and the owner's host-policy declaration for its own tools.
              *
              * @param params Patch of permission policy fields to apply (omit a field to leave it unchanged).
              *
@@ -80437,6 +81036,75 @@ export function createInternalSessionRpc(connection: MessageConnection, sessionI
              */
             describeClientCatalog: async (params: SessionModelDescribeClientCatalogRequest): Promise<SessionModelDescribeClientCatalogResult> =>
                 connection.sendRequest("session.model.describeClientCatalog", { ...params, sessionId }),
+            /** @experimental */
+            listWatch: {
+                /**
+                 * Opens a model-list watch for the calling connection. The runtime keeps the watch's refresh generation, account ownership, retries, and Copilot Free activation, and refreshes the catalog when the session's credentials, providers, or settings change. Only the connection that opened a watch can use it, and the watch ends when that connection closes. Extensions cannot open a watch.
+                 *
+                 * @returns A new model-list watch.
+                 */
+                open: async (): Promise<SessionModelListWatchOpenResult> =>
+                    connection.sendRequest("session.model.listWatch.open", { sessionId }),
+                /**
+                 * Sets the provider context and command-line model that select the watch's catalog. A changed provider context or model starts a new generation, so earlier outcomes are not published. An unresolvable provider context rejects the request and leaves the context unchanged.
+                 *
+                 * @param params Provider and model inputs that select the catalog a watch lists.
+                 */
+                updateContext: async (params: SessionModelListWatchUpdateContextRequest): Promise<void> =>
+                    connection.sendRequest("session.model.listWatch.updateContext", { ...params, sessionId }),
+                /**
+                 * Refreshes the watch's catalog and returns the generation and the outcome it committed. With expectedSelectionId, the runtime waits for that account's credentials and retries a catalog that another account listed. Other refreshes retry such a catalog in the background and publish the result through nextOutcome.
+                 *
+                 * @param params Options for one model-list refresh.
+                 *
+                 * @returns The generation that a refresh started and the outcome it committed.
+                 */
+                refresh: async (params: SessionModelListWatchRefreshRequest): Promise<SessionModelListWatchRefreshResult> =>
+                    connection.sendRequest("session.model.listWatch.refresh", { ...params, sessionId }),
+                /**
+                 * Waits for the next outcome that the runtime publishes for the watch's current generation, including refreshes that credential, provider, or settings changes start. Returns no publication when the watch closes.
+                 *
+                 * @param params A model-list watch that the calling connection opened on the session.
+                 *
+                 * @returns The next published model-list outcome.
+                 */
+                nextOutcome: async (params: SessionModelListWatchNextOutcomeRequest): Promise<SessionModelListWatchNextOutcomeResult> =>
+                    connection.sendRequest("session.model.listWatch.nextOutcome", { ...params, sessionId }),
+                /**
+                 * Starts polling the catalog until the account lists Copilot Free models, for at most three attempts. Statuses arrive through nextActivationStatus. Returns started false when an activation for the watch is already running.
+                 *
+                 * @param params A model-list watch that the calling connection opened on the session.
+                 *
+                 * @returns Whether a Copilot Free activation started.
+                 */
+                startCopilotFreeActivation: async (params: SessionModelListWatchStartCopilotFreeActivationRequest): Promise<SessionModelListWatchStartCopilotFreeActivationResult> =>
+                    connection.sendRequest("session.model.listWatch.startCopilotFreeActivation", { ...params, sessionId }),
+                /**
+                 * Waits for the next Copilot Free activation status of the watch. Returns no status when the watch closes.
+                 *
+                 * @param params A model-list watch that the calling connection opened on the session.
+                 *
+                 * @returns The next Copilot Free activation status.
+                 */
+                nextActivationStatus: async (params: SessionModelListWatchNextActivationStatusRequest): Promise<SessionModelListWatchNextActivationStatusResult> =>
+                    connection.sendRequest("session.model.listWatch.nextActivationStatus", { ...params, sessionId }),
+                /**
+                 * Closes the watch, stops its background retries and activation, and releases its pending waits. Rejects a watch that is unknown, closed, or opened by another session or connection.
+                 *
+                 * @param params A model-list watch that the calling connection opened on the session.
+                 */
+                close: async (params: SessionModelListWatchCloseRequest): Promise<void> =>
+                    connection.sendRequest("session.model.listWatch.close", { ...params, sessionId }),
+            },
+            /**
+             * Enables the organization policy for a catalog model with the session's credentials. A failure returns type error and its message, not a rejected request.
+             *
+             * @param params A model whose organization policy the user asks to enable.
+             *
+             * @returns The result of a model policy enablement.
+             */
+            enablePolicy: async (params: SessionModelEnablePolicyRequest): Promise<SessionModelEnablePolicyResult> =>
+                connection.sendRequest("session.model.enablePolicy", { ...params, sessionId }),
         },
         /** @experimental */
         mcp: {

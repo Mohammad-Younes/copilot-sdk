@@ -25,9 +25,6 @@ use crate::{Error, ErrorKind};
 
 type OutboundCallback = unsafe extern "C" fn(*mut c_void, *const u8, usize);
 type HostStartFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize) -> u32;
-type AuthOwnerCallback = unsafe extern "C" fn(*mut c_void, u32, u32) -> bool;
-type HostStartWithAuthOwnerFn =
-    unsafe extern "C" fn(*const u8, usize, *const u8, usize, AuthOwnerCallback, *mut c_void) -> u32;
 type HostShutdownFn = unsafe extern "C" fn(u32) -> bool;
 type ServerSessionControlFn = unsafe extern "C" fn(u32, *const u8, usize) -> i32;
 type ServerHasSessionConnectionFn =
@@ -65,8 +62,6 @@ type ConnectionCloseFn = unsafe extern "C" fn(u32) -> bool;
 type ConnectionCloseAndWaitFn = unsafe extern "C" fn(u32, u32) -> bool;
 type ProtocolConnectionOpenFn =
     unsafe extern "C" fn(u32, OutboundCallback, *mut c_void, *const u8, usize) -> u32;
-#[cfg(copilot_cli_host)]
-type OriginalStdioOpenFn = unsafe extern "C" fn(u32, u32, OutboundCallback, *mut c_void) -> u32;
 type ConnectionNotifyFn = unsafe extern "C" fn(u32, *const u8, usize, *const u8, usize) -> bool;
 type ConnectionNotifyAfterResponseFn =
     unsafe extern "C" fn(u32, u32, *const u8, usize, *const u8, usize) -> bool;
@@ -138,7 +133,6 @@ enum CleanupStatus {
 pub(crate) struct FfiShared {
     #[cfg(copilot_cli_host)]
     library: &'static Library,
-    auth_owner: parking_lot::Mutex<Option<Arc<dyn crate::InProcessAuthOwner>>>,
     host_shutdown: HostShutdownFn,
     owns_host: bool,
     connection_write: ConnectionWriteFn,
@@ -675,14 +669,11 @@ impl FfiShared {
                 let connection_close_and_wait = self.connection_close_and_wait;
                 let host_shutdown = self.host_shutdown;
                 let owns_host = self.owns_host;
-                let auth_owner = Arc::new(self.auth_owner.lock().take());
-                let cleanup_auth_owner = Arc::clone(&auth_owner);
                 let library_path = self.library_path.clone();
                 let cleanup_done = self.cleanup_done.clone();
                 if let Err(error) = std::thread::Builder::new()
                     .name("copilot-ffi-cleanup".to_owned())
                     .spawn(move || {
-                        let auth_owner = cleanup_auth_owner;
                         loop {
                             let quiesced = match connection_close_and_wait {
                                 Some(close) => unsafe { close(conn, 100) },
@@ -703,13 +694,11 @@ impl FfiShared {
                                 "FFI runtime host shutdown did not recognize server"
                             );
                         }
-                        drop(auth_owner);
                         cleanup_done.send_replace(CleanupStatus::Complete);
                         debug!(library = %library_path.display(), "FFI runtime connection closed");
                     })
                 {
                     // The host remains live if no cleanup worker can start.
-                    std::mem::forget(auth_owner);
                     warn!(
                         error = %error,
                         library = %self.library_path.display(),
@@ -729,7 +718,6 @@ impl FfiShared {
                 "FFI runtime host shutdown did not recognize server"
             );
         }
-        self.auth_owner.lock().take();
         self.cleanup_done.send_replace(CleanupStatus::Complete);
         debug!(library = %self.library_path.display(), "FFI runtime connection closed");
     }
@@ -938,14 +926,10 @@ impl Drop for InProcessProtocolConnection {
 
 enum ProtocolAdmission {
     External(InProcessProtocolConnectionOptions),
-    #[cfg(copilot_cli_host)]
-    OriginalStdio(u32),
 }
 
 enum ProtocolOpen {
     External(ProtocolConnectionOpenFn, Vec<u8>),
-    #[cfg(copilot_cli_host)]
-    OriginalStdio(OriginalStdioOpenFn, u32),
 }
 
 pub(crate) async fn open_protocol_connection(
@@ -953,16 +937,6 @@ pub(crate) async fn open_protocol_connection(
     options: InProcessProtocolConnectionOptions,
 ) -> Result<InProcessProtocolConnection, Error> {
     open_protocol_peer(parent, ProtocolAdmission::External(options)).await
-}
-
-#[cfg(copilot_cli_host)]
-pub(crate) async fn open_original_stdio_connection(
-    parent: Arc<FfiShared>,
-) -> Result<InProcessProtocolConnection, Error> {
-    let connection_id = parent.connection_id().ok_or_else(|| {
-        Error::with_message(ErrorKind::InvalidConfig, "in-process client is closed")
-    })?;
-    open_protocol_peer(parent, ProtocolAdmission::OriginalStdio(connection_id)).await
 }
 
 async fn open_protocol_peer(
@@ -976,13 +950,6 @@ async fn open_protocol_peer(
         let server_id = parent.server_id().ok_or_else(|| {
             Error::with_message(ErrorKind::InvalidConfig, "in-process client is closed")
         })?;
-        #[cfg(copilot_cli_host)]
-        if matches!(admission, ProtocolAdmission::OriginalStdio(_)) && !parent.owns_host {
-            return Err(Error::with_message(
-                ErrorKind::InvalidConfig,
-                "original stdio requires the owning CLI client",
-            ));
-        }
         if parent.protocol_peers.lock().is_none() {
             return Err(Error::with_message(
                 ErrorKind::InvalidConfig,
@@ -996,7 +963,6 @@ async fn open_protocol_peer(
             Vec::new(),
             Vec::new(),
             FfiHostTarget {
-                auth_owner: None,
                 configuration: None,
                 server_id: Some(server_id),
                 library_path: Some(parent.library_path()),
@@ -1417,8 +1383,6 @@ impl AsyncRead for FfiReader {
 pub(crate) struct FfiHost {
     #[cfg(copilot_cli_host)]
     library: &'static Library,
-    auth_owner: Option<Arc<dyn crate::InProcessAuthOwner>>,
-    host_start_with_auth_owner: Option<HostStartWithAuthOwnerFn>,
     session_binding: Option<crate::InProcessSessionBinding>,
     session_connection_open: Option<SessionConnectionOpenFn>,
     file_logging_path: Option<PathBuf>,
@@ -1484,7 +1448,6 @@ impl Drop for ProcessDiagnosticsServer {
 }
 
 pub(crate) struct FfiHostTarget<'a> {
-    pub auth_owner: Option<Arc<dyn crate::InProcessAuthOwner>>,
     pub configuration: Option<serde_json::Value>,
     pub server_id: Option<u32>,
     pub library_path: Option<&'a Path>,
@@ -1507,7 +1470,6 @@ impl FfiHost {
         target: FfiHostTarget<'_>,
     ) -> Result<Self, Error> {
         let FfiHostTarget {
-            auth_owner,
             configuration,
             server_id: attached_server_id,
             library_path: runtime_library_path,
@@ -1565,12 +1527,6 @@ impl FfiHost {
             )
         })?;
         let lib = load_library(&library_path)?;
-        let host_start_with_auth_owner = bind_optional::<HostStartWithAuthOwnerFn>(
-            lib,
-            b"copilot_runtime_host_start_with_auth_owner\0",
-            &library_path,
-            auth_owner.is_some(),
-        )?;
         if let Some(configuration) = configuration {
             args.push(format!(
                 "--sdk-host-configuration={}",
@@ -1613,8 +1569,6 @@ impl FfiHost {
         Ok(Self {
             #[cfg(copilot_cli_host)]
             library: lib,
-            auth_owner,
-            host_start_with_auth_owner,
             session_binding,
             session_connection_open,
             file_logging_path: file_logging_path.map(Path::to_path_buf),
@@ -1638,7 +1592,7 @@ impl FfiHost {
     /// Start the native runtime and open the FFI JSON-RPC connection.
     ///
     /// Cancellation leaves the blocking task to finish. Its unclaimed transport
-    /// closes on drop, retaining the auth owner through native cleanup.
+    /// closes on drop.
     pub(crate) async fn start(self) -> Result<(FfiReader, Arc<FfiShared>), Error> {
         tokio::task::spawn_blocking(move || self.start_blocking())
             .await
@@ -1674,17 +1628,6 @@ impl FfiHost {
                         admission,
                     ))
                 }
-                #[cfg(copilot_cli_host)]
-                Some(ProtocolAdmission::OriginalStdio(parent)) => {
-                    Some(ProtocolOpen::OriginalStdio(
-                        *bind::<OriginalStdioOpenFn>(
-                            library,
-                            b"copilot_runtime_cli_stdio_connection_open\0",
-                            &self.library_path,
-                        )?,
-                        parent,
-                    ))
-                }
                 None => None,
             };
             (
@@ -1711,61 +1654,10 @@ impl FfiHost {
         };
 
         let owns_host = self.attached_server_id.is_none();
-        let start = |owner: Option<AuthOwnerCallback>, state: *mut c_void| {
-            if let (Some(owner), Some(start)) = (owner, self.host_start_with_auth_owner) {
-                // SAFETY: the owner callback and byte spans remain live throughout startup.
-                unsafe { start(argv.as_ptr(), argv.len(), env_ptr, env_len, owner, state) }
-            } else {
-                // SAFETY: startup borrows the byte spans only for this call.
-                unsafe { (self.host_start)(argv.as_ptr(), argv.len(), env_ptr, env_len) }
-            }
-        };
         let server_id = match self.attached_server_id {
             Some(server_id) => server_id,
-            None => {
-                if let Some(owner) = self.auth_owner.as_ref() {
-                    struct Admission<'a> {
-                        owner: &'a dyn crate::InProcessAuthOwner,
-                        error: parking_lot::Mutex<Option<Error>>,
-                    }
-                    unsafe extern "C" fn bind(
-                        state: *mut c_void,
-                        server: u32,
-                        connection: u32,
-                    ) -> bool {
-                        // SAFETY: startup retains this borrowed state until the call returns.
-                        let admission = unsafe { &*state.cast::<Admission<'_>>() };
-                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            admission.owner.bind_startup(server, connection)
-                        }));
-                        match result {
-                            Ok(Ok(())) => true,
-                            Ok(Err(error)) => {
-                                *admission.error.lock() = Some(error);
-                                false
-                            }
-                            Err(_) => {
-                                *admission.error.lock() = Some(Error::with_message(
-                                    ErrorKind::InvalidConfig,
-                                    "SDK startup auth binder panicked",
-                                ));
-                                false
-                            }
-                        }
-                    }
-                    let mut admission = Admission {
-                        owner: owner.as_ref(),
-                        error: parking_lot::Mutex::new(None),
-                    };
-                    let server = start(Some(bind), (&mut admission as *mut Admission<'_>).cast());
-                    if let Some(error) = admission.error.into_inner() {
-                        return Err(error);
-                    }
-                    server
-                } else {
-                    start(None, std::ptr::null_mut())
-                }
-            }
+            // SAFETY: startup borrows the byte spans only for this call.
+            None => unsafe { (self.host_start)(argv.as_ptr(), argv.len(), env_ptr, env_len) },
         };
 
         if server_id == 0 {
@@ -1812,10 +1704,6 @@ impl FfiHost {
                         admission.len(),
                     )
                 },
-                #[cfg(copilot_cli_host)]
-                ProtocolOpen::OriginalStdio(open, parent) => unsafe {
-                    open(server_id, parent, on_outbound, state_ptr.cast())
-                },
             }
         } else {
             unsafe {
@@ -1846,7 +1734,6 @@ impl FfiHost {
         let shared = Arc::new(FfiShared {
             #[cfg(copilot_cli_host)]
             library: self.library,
-            auth_owner: parking_lot::Mutex::new(self.auth_owner),
             host_shutdown: self.host_shutdown,
             owns_host,
             connection_write: self.connection_write,
@@ -2141,10 +2028,10 @@ fn build_env_json(environment: &[(String, String)]) -> Option<Vec<u8>> {
 mod tests;
 
 #[cfg(test)]
+mod host_tests;
+
+#[cfg(test)]
 pub(crate) mod initiation_tests;
 
 #[cfg(test)]
 mod shutdown_tests;
-
-#[cfg(test)]
-mod auth_owner_tests;

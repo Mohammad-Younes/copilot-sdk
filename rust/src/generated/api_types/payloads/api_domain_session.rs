@@ -468,6 +468,26 @@ pub struct CurrentToolMetadata {
 }
 crate::record_serde::wire_record!(CurrentToolMetadata { defer_loading: "deferLoading" if is_none, description: "description", input_schema: "input_schema" if is_none, mcp_server_display_name: "mcpServerDisplayName" if is_none, mcp_server_name: "mcpServerName" if is_none, mcp_tool_name: "mcpToolName" if is_none, name: "name", namespaced_name: "namespacedName" if is_none });
 
+/// Replaces or clears quoted user messages from another session that the owning host authenticates as the user's own, verbatim and oldest first. At most 8 non-blank messages totaling at most 16,384 characters; an empty array clears active delegated user messages. The revision advances monotonically from 1 through 2^53 - 1.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct DelegatedUserMessagesUpdate {
+    /// Verbatim user messages from a delegating session, oldest first (at most 8 non-blank messages, 16,384 characters total), or an empty array to clear active quotes. Never include text an agent, tool, or file wrote.
+    pub messages: Vec<String>,
+    /// Monotonically increasing host-issued revision, from 1 to 2^53 - 1 so every SDK represents it exactly.
+    pub revision: i64,
+}
+crate::record_serde::wire_record!(DelegatedUserMessagesUpdate {
+    messages: "messages",
+    revision: "revision"
+});
+
 /// Extensions discovered for the session, with their current status.
 ///
 /// <div class="warning">
@@ -2196,11 +2216,14 @@ pub struct PermissionsCapabilities {
     /// Whether managed policy currently permits unconditional approval.
     /// Stays true while managed policy is still resolving.
     pub bypass_permissions: bool,
+    /// Whether this local session accepts `delegatedUserMessages` in
+    /// `session.permissions.configure`.
+    pub delegated_user_messages: Option<bool>,
     /// Whether this local session supports the owner-authenticated
     /// `hostPolicy.preCheck` capability.
     pub host_policy_pre_check: Option<bool>,
 }
-crate::record_serde::wire_record!(PermissionsCapabilities { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", host_policy_pre_check: "hostPolicyPreCheck" if is_none });
+crate::record_serde::wire_record!(PermissionsCapabilities { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
 
 /// MCP server whose standing sampling approval should be checked.
 ///
@@ -2399,10 +2422,12 @@ pub struct PermissionsConfigureParams {
     /// If specified, replaces the host-supplied GitHub Content Exclusion policies on the session (combined with natively-discovered policies when evaluating tool/file access). Omit to leave the current policies unchanged.
     pub additional_content_exclusion_policies:
         Option<Vec<PermissionsConfigureAdditionalContentExclusionPolicy>>,
-    /// If specified, sets whether path/URL read permission requests are auto-approved. Omit to leave the current value unchanged.
+    /// If specified, sets whether path/URL read permission requests are auto-approved; also serves as the fallback for read-only shell commands unless approveReadOnlyShellPermissionRequests is set. Omit to leave the current value unchanged.
     pub approve_all_read_permission_requests: Option<bool>,
     /// If specified, sets whether tool permission requests are auto-approved without prompting. Omit to leave the current value unchanged.
     pub approve_all_tool_permission_requests: Option<bool>,
+    /// If specified, sets whether read-only shell commands run without delegating to the permission handler in manual mode. Omit to leave unchanged (falls back to approveAllReadPermissionRequests when never explicitly set).
+    pub approve_read_only_shell_permission_requests: Option<bool>,
     /// SDK-host advisory JSON for future Assisted Permissions judge requests. The value replaces only its named source; null clears that source. Omit to leave all sources unchanged. The runtime applies strict structural and size limits, renders the source in a runtime-controlled advisory frame, and never treats the value as instructions or authorization. Session-scoped only; hosts must reapply after resume.
     pub assisted_approval_context: Option<PermissionsConfigureAssistedApprovalContext>,
     /// User-authored instructions appended verbatim to the assisted-approval judge's system prompt. Applies to subsequent judge requests in this local session without changing permission mode, pre-judge gates, or the coding agent's prompt. Omit to leave unchanged; an empty or whitespace-only string clears the instructions. Hosts must reapply their configuration after resuming a session. Remote sessions are not supported.
@@ -2411,6 +2436,8 @@ pub struct PermissionsConfigureParams {
     pub authenticated_authority: Option<AuthenticatedAuthorityUpdate>,
     /// Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not supported.
     pub bound_targets: Option<BoundTargetsUpdate>,
+    /// Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. Remote sessions are not supported.
+    pub delegated_user_messages: Option<DelegatedUserMessagesUpdate>,
     /// Declares whether this connection's registered permission handler applies non-human host policy to the tools and canvases this connection registered, and to extension launches a remembered consent covers. When true, unattended Assisted Autopilot sends permission requests for those tools, `open_canvas` and `invoke_canvas_action` requests whose target canvas this connection registered, and extension launches whose remembered consent the runtime verified but did not apply because the session is unattended, to the handler before runtime Assisted Approval or unattended fallback can settle them. All other requests, including shell commands, file access, URLs, tools or canvases registered by other connections or extensions, and extension launches without a remembered consent, keep runtime settlement. Managed policy and other runtime enforcement still take precedence. Only the session's owning non-extension connection may set this field. The declaration ends when that connection detaches or the session is resumed, so hosts must reapply it after resume. Omit to leave unchanged; false clears it. Without a declaration, registered handlers are not consulted during unattended Assisted Autopilot. Remote sessions are not supported.
     pub host_policy_permission_handler: Option<bool>,
     /// Declares a non-prompting host-policy callback that the runtime may call before the Assisted Permissions judge for eligible path, read, and custom-tool requests. Only the owning non-extension connection may set it. False disables the declaration. Hosts must reapply after resume. Remote sessions are not supported.
@@ -2422,7 +2449,7 @@ pub struct PermissionsConfigureParams {
     /// If specified, replaces the session's URL-permission policy. The runtime constructs a fresh DefaultUrlManager based on these inputs. Omit to leave the current URL policy unchanged.
     pub urls: Option<PermissionUrlsConfig>,
 }
-crate::record_serde::wire_record!(PermissionsConfigureParams { additional_content_exclusion_policies: "additionalContentExclusionPolicies" if is_none, approve_all_read_permission_requests: "approveAllReadPermissionRequests" if is_none, approve_all_tool_permission_requests: "approveAllToolPermissionRequests" if is_none, assisted_approval_context: "assistedApprovalContext" if is_none, assisted_approval_instructions: "assistedApprovalInstructions" if is_none, authenticated_authority: "authenticatedAuthority" if is_none, bound_targets: "boundTargets" if is_none, host_policy_permission_handler: "hostPolicyPermissionHandler" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none, paths: "paths" if is_none, rules: "rules" if is_none, urls: "urls" if is_none });
+crate::record_serde::wire_record!(PermissionsConfigureParams { additional_content_exclusion_policies: "additionalContentExclusionPolicies" if is_none, approve_all_read_permission_requests: "approveAllReadPermissionRequests" if is_none, approve_all_tool_permission_requests: "approveAllToolPermissionRequests" if is_none, approve_read_only_shell_permission_requests: "approveReadOnlyShellPermissionRequests" if is_none, assisted_approval_context: "assistedApprovalContext" if is_none, assisted_approval_instructions: "assistedApprovalInstructions" if is_none, authenticated_authority: "authenticatedAuthority" if is_none, bound_targets: "boundTargets" if is_none, delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_permission_handler: "hostPolicyPermissionHandler" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none, paths: "paths" if is_none, rules: "rules" if is_none, urls: "urls" if is_none });
 
 /// Indicates whether the operation succeeded.
 ///
@@ -12541,6 +12568,254 @@ pub struct SessionModelDescribeClientCatalogResult {
 }
 crate::record_serde::wire_record!(SessionModelDescribeClientCatalogResult { models: "models" });
 
+/// Identifies the target session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchOpenParams {
+    /// Target session identifier
+    pub session_id: SessionId,
+}
+crate::record_serde::wire_record!(SessionModelListWatchOpenParams {
+    session_id: "sessionId"
+});
+
+/// A new model-list watch.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchOpenResult {
+    /// Identifier for later `session.model.listWatch.*` calls from this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(SessionModelListWatchOpenResult {
+    watch_id: "watchId"
+});
+
+/// Provider and model inputs that select the catalog a watch lists.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchUpdateContextParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+    /// Provider configuration context. The runtime rejects an unresolvable context.
+    pub provider_context_id: Option<String>,
+    /// Model named on the command line, used to describe a provider model.
+    pub cli_model: Option<String>,
+}
+crate::record_serde::wire_record!(SessionModelListWatchUpdateContextParams { watch_id: "watchId", provider_context_id: "providerContextId" if is_none, cli_model: "cliModel" if is_none });
+
+/// Options for one model-list refresh.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchRefreshParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+    /// Bypass the session's model-list cache.
+    pub skip_cache: bool,
+    /// Opaque account selection that must own the catalog. The runtime waits for that
+    /// account's credentials and retries a catalog that belongs to another account.
+    pub expected_selection_id: Option<String>,
+    /// Keep the last successful catalog when this refresh fails. The default is false.
+    pub preserve_existing_on_failure: Option<bool>,
+}
+crate::record_serde::wire_record!(SessionModelListWatchRefreshParams { watch_id: "watchId", skip_cache: "skipCache", expected_selection_id: "expectedSelectionId" if is_none, preserve_existing_on_failure: "preserveExistingOnFailure" if is_none });
+
+/// The generation that a refresh started and the outcome it committed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchRefreshResult {
+    /// Decimal watch generation. A larger generation supersedes a smaller one.
+    pub generation: String,
+    /// Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+    /// ignored a catalog for another account.
+    #[doc(hidden)]
+    pub(crate) outcome: Option<ModelListWatchOutcome>,
+}
+crate::record_serde::wire_record!(SessionModelListWatchRefreshResult { generation: "generation", outcome: "outcome" if is_none });
+
+/// A model-list watch that the calling connection opened on the session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchNextOutcomeParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(SessionModelListWatchNextOutcomeParams {
+    watch_id: "watchId"
+});
+
+/// The next published model-list outcome.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchNextOutcomeResult {
+    /// Next publication. Omitted when the watch closed.
+    #[doc(hidden)]
+    pub(crate) publication: Option<ModelListWatchPublication>,
+}
+crate::record_serde::wire_record!(SessionModelListWatchNextOutcomeResult { publication: "publication" if is_none });
+
+/// A model-list watch that the calling connection opened on the session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchStartCopilotFreeActivationParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(SessionModelListWatchStartCopilotFreeActivationParams {
+    watch_id: "watchId"
+});
+
+/// Whether a Copilot Free activation started.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchStartCopilotFreeActivationResult {
+    /// False when an activation for this watch is already running.
+    pub started: bool,
+}
+crate::record_serde::wire_record!(SessionModelListWatchStartCopilotFreeActivationResult {
+    started: "started"
+});
+
+/// A model-list watch that the calling connection opened on the session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchNextActivationStatusParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(SessionModelListWatchNextActivationStatusParams {
+    watch_id: "watchId"
+});
+
+/// The next Copilot Free activation status.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchNextActivationStatusResult {
+    /// Next status. Omitted when the watch closed.
+    #[doc(hidden)]
+    pub(crate) status: Option<ModelListWatchActivationStatus>,
+}
+crate::record_serde::wire_record!(SessionModelListWatchNextActivationStatusResult { status: "status" if is_none });
+
+/// A model-list watch that the calling connection opened on the session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelListWatchCloseParams {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(SessionModelListWatchCloseParams {
+    watch_id: "watchId"
+});
+
+/// A model whose organization policy the user asks to enable.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelEnablePolicyParams {
+    /// Catalog model identifier.
+    pub model_id: String,
+}
+crate::record_serde::wire_record!(SessionModelEnablePolicyParams {
+    model_id: "modelId"
+});
+
+/// The result of a model policy enablement.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelEnablePolicyResult {
+    /// Whether the user can enable the policy, when the service reported it.
+    pub can_be_enabled: Option<bool>,
+    /// Failure message. Present on error.
+    pub error: Option<String>,
+    /// Result kind.
+    #[doc(hidden)]
+    pub(crate) r#type: ModelEnablePolicyResultType,
+}
+crate::record_serde::wire_record!(SessionModelEnablePolicyResult { can_be_enabled: "canBeEnabled" if is_none, error: "error" if is_none, r#type: "type" });
+
 /// The list of models available to this session.
 ///
 /// <div class="warning">
@@ -19588,11 +19863,14 @@ pub struct SessionPermissionsGetCapabilitiesResult {
     /// Whether managed policy currently permits unconditional approval.
     /// Stays true while managed policy is still resolving.
     pub bypass_permissions: bool,
+    /// Whether this local session accepts `delegatedUserMessages` in
+    /// `session.permissions.configure`.
+    pub delegated_user_messages: Option<bool>,
     /// Whether this local session supports the owner-authenticated
     /// `hostPolicy.preCheck` capability.
     pub host_policy_pre_check: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionPermissionsGetCapabilitiesResult { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", host_policy_pre_check: "hostPolicyPreCheck" if is_none });
+crate::record_serde::wire_record!(SessionPermissionsGetCapabilitiesResult { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
 
 /// Indicates whether the operation succeeded.
 ///

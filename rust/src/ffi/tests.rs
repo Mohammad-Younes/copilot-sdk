@@ -40,7 +40,6 @@ fn explicit_image_does_not_require_a_cli_entrypoint() {
         Vec::new(),
         FfiHostTarget {
             configuration: None,
-            auth_owner: None,
             server_id: Some(42),
             library_path: Some(&image),
             session_binding: None,
@@ -272,7 +271,6 @@ fn callback_state_is_retained_until_connection_close_succeeds() {
     let shared = FfiShared {
         #[cfg(copilot_cli_host)]
         library: library_without_private_admission(),
-        auth_owner: parking_lot::Mutex::new(None),
         host_shutdown: test_host_shutdown,
         owns_host: true,
         connection_write: test_connection_write,

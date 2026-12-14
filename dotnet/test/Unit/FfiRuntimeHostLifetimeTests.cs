@@ -92,7 +92,7 @@ public sealed class FfiRuntimeHostLifetimeTests
     }
 
     [Fact]
-    public void Open_Connection_Keeps_Unreferenced_Host_Reachable_Until_Disposed()
+    public async Task Open_Connection_Keeps_Unreferenced_Host_Reachable_Until_Disposed()
     {
         var homeDirectory = Path.Combine(Path.GetTempPath(), $"copilot-ffi-lifetime-{Guid.NewGuid():N}");
         Directory.CreateDirectory(homeDirectory);
@@ -111,8 +111,14 @@ public sealed class FfiRuntimeHostLifetimeTests
                 DisposeHost(host);
             }
 
-            CollectGarbage();
-            Assert.False(host.IsAlive, "Closing the native connection must release its callback target.");
+            // The host becomes unreachable asynchronously: the pool thread that completed StartAsync may still
+            // hold its state machine after GetResult returns, and a timed-out native close is retried later.
+            await TestHelper.WaitForConditionAsync(() =>
+            {
+                CollectGarbage();
+                return !host.IsAlive;
+            }, timeout: TimeSpan.FromMinutes(5),
+                timeoutMessage: "Closing the native connection must release its callback target.");
         }
         finally
         {

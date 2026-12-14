@@ -290,6 +290,43 @@ pub struct ModelDescribeClientCatalogResult {
 }
 crate::record_serde::wire_record!(ModelDescribeClientCatalogResult { models: "models" });
 
+/// A model whose organization policy the user asks to enable.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelEnablePolicyRequest {
+    /// Catalog model identifier.
+    pub model_id: String,
+}
+crate::record_serde::wire_record!(ModelEnablePolicyRequest {
+    model_id: "modelId"
+});
+
+/// The result of a model policy enablement.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelEnablePolicyResult {
+    /// Whether the user can enable the policy, when the service reported it.
+    pub can_be_enabled: Option<bool>,
+    /// Failure message. Present on error.
+    pub error: Option<String>,
+    /// Result kind.
+    #[doc(hidden)]
+    pub(crate) r#type: ModelEnablePolicyResultType,
+}
+crate::record_serde::wire_record!(ModelEnablePolicyResult { can_be_enabled: "canBeEnabled" if is_none, error: "error" if is_none, r#type: "type" });
+
 /// Conversation and changes for a utility-model branch slug.
 ///
 /// <div class="warning">
@@ -557,6 +594,149 @@ pub struct ModelListRequest {
     pub skip_cache: Option<bool>,
 }
 crate::record_serde::wire_record!(ModelListRequest { skip_cache: "skipCache" if is_none });
+
+/// The next Copilot Free activation status.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchNextActivationStatusResult {
+    /// Next status. Omitted when the watch closed.
+    #[doc(hidden)]
+    pub(crate) status: Option<ModelListWatchActivationStatus>,
+}
+crate::record_serde::wire_record!(ModelListWatchNextActivationStatusResult { status: "status" if is_none });
+
+/// The next published model-list outcome.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchNextOutcomeResult {
+    /// Next publication. Omitted when the watch closed.
+    #[doc(hidden)]
+    pub(crate) publication: Option<ModelListWatchPublication>,
+}
+crate::record_serde::wire_record!(ModelListWatchNextOutcomeResult { publication: "publication" if is_none });
+
+/// A new model-list watch.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchOpenResult {
+    /// Identifier for later `session.model.listWatch.*` calls from this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(ModelListWatchOpenResult {
+    watch_id: "watchId"
+});
+
+/// Options for one model-list refresh.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchRefreshRequest {
+    /// Opaque account selection that must own the catalog. The runtime waits for that
+    /// account's credentials and retries a catalog that belongs to another account.
+    pub expected_selection_id: Option<String>,
+    /// Keep the last successful catalog when this refresh fails. The default is false.
+    pub preserve_existing_on_failure: Option<bool>,
+    /// Bypass the session's model-list cache.
+    pub skip_cache: bool,
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(ModelListWatchRefreshRequest { expected_selection_id: "expectedSelectionId" if is_none, preserve_existing_on_failure: "preserveExistingOnFailure" if is_none, skip_cache: "skipCache", watch_id: "watchId" });
+
+/// The generation that a refresh started and the outcome it committed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchRefreshResult {
+    /// Decimal watch generation. A larger generation supersedes a smaller one.
+    pub generation: String,
+    /// Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+    /// ignored a catalog for another account.
+    #[doc(hidden)]
+    pub(crate) outcome: Option<ModelListWatchOutcome>,
+}
+crate::record_serde::wire_record!(ModelListWatchRefreshResult { generation: "generation", outcome: "outcome" if is_none });
+
+/// A model-list watch that the calling connection opened on the session.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchRequest {
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(ModelListWatchRequest {
+    watch_id: "watchId"
+});
+
+/// Whether a Copilot Free activation started.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchStartCopilotFreeActivationResult {
+    /// False when an activation for this watch is already running.
+    pub started: bool,
+}
+crate::record_serde::wire_record!(ModelListWatchStartCopilotFreeActivationResult {
+    started: "started"
+});
+
+/// Provider and model inputs that select the catalog a watch lists.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelListWatchUpdateContextRequest {
+    /// Model named on the command line, used to describe a provider model.
+    pub cli_model: Option<String>,
+    /// Provider configuration context. The runtime rejects an unresolvable context.
+    pub provider_context_id: Option<String>,
+    /// Identifier that `session.model.listWatch.open` returned to this connection.
+    pub watch_id: String,
+}
+crate::record_serde::wire_record!(ModelListWatchUpdateContextRequest { cli_model: "cliModel" if is_none, provider_context_id: "providerContextId" if is_none, watch_id: "watchId" });
 
 /// Model-catalog failure facts without host-specific presentation text.
 ///

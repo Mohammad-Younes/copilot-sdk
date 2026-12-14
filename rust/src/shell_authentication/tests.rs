@@ -147,27 +147,7 @@ async fn finished(task: tokio::task::JoinHandle<Value>) -> Value {
 }
 
 #[tokio::test]
-async fn accepted_answer_is_returned() {
-    let pending = PendingShellAuthenticationRequests::default();
-    let closed = CancellationToken::new();
-    let params = prompt_params("r1");
-    let ticket = pending.before_dispatch(&session(), &rpc(REQUEST_METHOD, params.clone()), &closed);
-
-    let result = answer(
-        &session(),
-        Some(&accept_handler()),
-        Some(&params),
-        ticket,
-        closed,
-    )
-    .await;
-
-    assert_eq!(result, json!({ "action": "accept", "value": "hunter22" }));
-    assert!(pending.open.lock().is_empty());
-}
-
-#[tokio::test]
-async fn handler_receives_the_request_fields() {
+async fn request_fields_are_forwarded_and_only_the_matching_prompt_is_cancelled() {
     let pending = PendingShellAuthenticationRequests::default();
     let closed = CancellationToken::new();
     let (handler, task) = open_waiting_prompt(
@@ -189,21 +169,6 @@ async fn handler_receives_the_request_fields() {
             cwd: "/repo".to_string(),
         })
     );
-    pending.cancel_all();
-    assert_eq!(finished(task).await, json!({ "action": "cancel" }));
-}
-
-#[tokio::test]
-async fn cancel_request_closes_only_the_matching_prompt() {
-    let pending = PendingShellAuthenticationRequests::default();
-    let closed = CancellationToken::new();
-    let (handler, task) = open_waiting_prompt(
-        &pending,
-        &closed,
-        CancellationToken::new(),
-        prompt_params("r1"),
-    )
-    .await;
 
     let other_session = SessionId::from("s2");
     pending.before_dispatch(

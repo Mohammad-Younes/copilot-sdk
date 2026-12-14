@@ -303,6 +303,29 @@ def test_rpc_optional_additions_serialization(monkeypatch, field, wire_name, val
     assert present.to_dict()[wire_name] == value
 
 
+def test_rpc_internal_model_list_types_stay_out_of_public_surface():
+    prefixes = (
+        "model_enable_policy_",
+        "model_list_watch_",
+        "session_model_enable_policy_",
+        "session_model_list_watch_",
+    )
+    assert not [name for name in signature(RPC).parameters if name.startswith(prefixes)]
+    assert not [
+        name
+        for name in vars(generated_rpc)
+        if name.startswith(
+            (
+                "ModelEnablePolicy",
+                "ModelListWatch",
+                "SessionModelEnablePolicy",
+                "SessionModelListWatch",
+            )
+        )
+    ]
+    assert generated_rpc._ModelListWatchOutcome is not None
+
+
 def test_extension_sources_preserve_existing_positional_arguments():
     assert ExtensionSources(None, None, False).to_dict() == {"user": False}
 

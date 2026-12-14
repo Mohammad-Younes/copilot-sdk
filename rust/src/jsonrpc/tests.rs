@@ -7,27 +7,25 @@
 use super::*;
 
 #[test]
-fn listener_negotiation_logs_do_not_echo_remote_errors() {
-    let message = "request rejected: token=listener-secret-sentinel";
-    for method in ["host.getConfiguration", "host.ready"] {
-        assert_eq!(
-            remote_error_log_message(method, message),
-            "listener negotiation request rejected"
-        );
+fn sensitive_requests_do_not_echo_remote_errors_in_logs() {
+    for (methods, message, redacted) in [
+        (
+            ["host.getConfiguration", "host.ready"],
+            "request rejected: token=listener-secret-sentinel",
+            "listener negotiation request rejected",
+        ),
+        (
+            ["sessions.import", "memories.import"],
+            "Unsupported session record type 'private-import-content'.",
+            "import request rejected",
+        ),
+    ] {
+        for method in methods {
+            let actual = remote_error_log_message(method, message);
+            assert_eq!(actual, redacted, "{method}");
+        }
+        assert_eq!(remote_error_log_message("ping", message), message);
     }
-    assert_eq!(remote_error_log_message("ping", message), message);
-}
-
-#[test]
-fn import_logs_do_not_echo_remote_errors() {
-    let message = "Unsupported session record type 'private-import-content'.";
-    for method in ["sessions.import", "memories.import"] {
-        assert_eq!(
-            remote_error_log_message(method, message),
-            "import request rejected"
-        );
-    }
-    assert_eq!(remote_error_log_message("ping", message), message);
 }
 
 #[test]
@@ -346,12 +344,11 @@ fn encode_frame_writes_the_published_frame() {
     for body_len in [9, 10, 99, 100, 999, 1000, 9999, 10000] {
         let message = "x".repeat(body_len - 2);
         let frame = encode_frame(&message).unwrap();
-        assert!(
-            frame
-                .as_bytes()
-                .starts_with(format!("Content-Length: {body_len}\r\n\r\n").as_bytes())
+        assert_eq!(
+            frame.as_bytes(),
+            published_frame(&message),
+            "{body_len} bytes"
         );
-        assert_eq!(frame.as_bytes(), published_frame(&message));
     }
 }
 

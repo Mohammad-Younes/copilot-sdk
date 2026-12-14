@@ -100,6 +100,15 @@ impl<'de, E: Error> Deserializer<'de> for Absent<E> {
 
 struct RecordLength(&'static str, usize);
 
+impl RecordLength {
+    // Share the error path across record layouts and field positions.
+    #[cold]
+    #[inline(never)]
+    fn invalid_length<E: Error>(&self, index: usize) -> E {
+        E::invalid_length(index, self)
+    }
+}
+
 impl Expected for RecordLength {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -138,9 +147,11 @@ macro_rules! record_visitors {
             }
 
             fn visit_seq<S: SeqAccess<'de>>(self, mut seq: S) -> Result<Self::Value, S::Error> {
-                Ok(($(seq.next_element::<$ty>()?.ok_or_else(|| {
-                    S::Error::invalid_length($index, &RecordLength(self.name, self.fields.len()))
-                })?,)+))
+                let expected = RecordLength(self.name, self.fields.len());
+                $(let Some($slot) = seq.next_element::<$ty>()? else {
+                    return Err(expected.invalid_length($index));
+                };)+
+                Ok(($($slot,)+))
             }
 
             fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {

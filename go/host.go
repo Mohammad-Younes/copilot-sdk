@@ -104,6 +104,9 @@ type AhpHostOptions struct {
 	// Workspaces are exact absolute directories on the runtime host, primary first.
 	// The list must be nonempty and cannot be combined with Workspace.
 	Workspaces []string
+	// HomeWorkingRoots admits existing absolute working directories inside the
+	// runtime home. Runtime state, the catalog, and policy remain excluded.
+	HomeWorkingRoots []string
 	// LocalServer explicitly enables the local WebSocket listener.
 	LocalServer *rpc.HostLocalServerOptions
 	// GitHubEnvironment registers the host with Mission Control; Name, ComputeID,
@@ -221,6 +224,9 @@ func (c *Client) StartAhpHost(ctx context.Context, options *AhpHostOptions) (*Ah
 	if options.Workspaces != nil {
 		opts.Workspaces = append([]string{}, options.Workspaces...)
 	}
+	if options.HomeWorkingRoots != nil {
+		opts.HomeWorkingRoots = append([]string{}, options.HomeWorkingRoots...)
+	}
 	if _, err := c.ensureConnected(ctx); err != nil {
 		return nil, err
 	}
@@ -248,6 +254,7 @@ func (c *Client) StartAhpHost(ctx context.Context, options *AhpHostOptions) (*Ah
 		HostID:         hostID, ComputeID: opts.ComputeID, LocalServer: opts.LocalServer,
 		Workspace:                opts.Workspace,
 		Workspaces:               opts.Workspaces,
+		HomeWorkingRoots:         opts.HomeWorkingRoots,
 		GitHubEnvironment:        opts.GitHubEnvironment,
 		AllowCreatingNewSessions: opts.AllowCreatingNewSessions,
 	}

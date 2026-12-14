@@ -30,14 +30,14 @@ public final class CatalogReferenceInstallationResultOutcome extends CatalogRefe
 
     /** Planning outcome. */
     @JsonProperty("outcome")
-    private Object outcome;
+    private CatalogReferenceInstallationOutcome outcome;
 
     /** Capabilities honoured for this request. */
     @JsonProperty("negotiated")
     private CatalogNegotiatedContract negotiated;
 
-    public Object getOutcome() { return outcome; }
-    public void setOutcome(Object outcome) { this.outcome = outcome; }
+    public CatalogReferenceInstallationOutcome getOutcome() { return outcome; }
+    public void setOutcome(CatalogReferenceInstallationOutcome outcome) { this.outcome = outcome; }
 
     public CatalogNegotiatedContract getNegotiated() { return negotiated; }
     public void setNegotiated(CatalogNegotiatedContract negotiated) { this.negotiated = negotiated; }
@@ -56,7 +56,7 @@ public final class CatalogReferenceInstallationResultOutcome extends CatalogRefe
      */
     public static final class Builder {
         private Builder() {}
-        private Object outcome;
+        private CatalogReferenceInstallationOutcome outcome;
         private CatalogNegotiatedContract negotiated;
 
         /**
@@ -65,7 +65,7 @@ public final class CatalogReferenceInstallationResultOutcome extends CatalogRefe
          * @return this builder
          * @since 2.0.0
          */
-        public Builder outcome(Object value) {
+        public Builder outcome(CatalogReferenceInstallationOutcome value) {
             this.outcome = value;
             return this;
         }

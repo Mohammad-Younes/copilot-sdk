@@ -5122,7 +5122,8 @@ type CatalogNegotiatedContract struct {
 // may change or be removed.
 type CatalogPlanInstallFromReferenceRequest struct {
 	// Required authenticated bound catalogue and catalog-reference-installation capabilities,
-	// plus the installation capability of each kind the caller can apply.
+	// plus the installation capability of each kind the caller can apply. An MCP reference also
+	// needs mcp-confirmed-remote-installation and catalog-reference-mcp-installation.
 	Contract CatalogClientContract `json:"contract"`
 	// Existing local session attached to this connection.
 	PolicySessionID string `json:"policySessionId"`
@@ -5180,6 +5181,22 @@ type RawCatalogReferenceInstallationOutcomeData struct {
 func (RawCatalogReferenceInstallationOutcomeData) catalogReferenceInstallationOutcome() {}
 func (r RawCatalogReferenceInstallationOutcomeData) Kind() CatalogReferenceInstallationOutcomeKind {
 	return r.Discriminator
+}
+
+// The reference pins a remote MCP server. Present only to callers that require
+// catalog-reference-mcp-installation. Continue with mcp.prepareInstall, passing the plan
+// handle, one of its transport choices and the pinned source, then mcp.applyInstall.
+type CatalogReferenceInstallationOutcomeMCPInstallPlanned struct {
+	// Prepared MCP install plan, in the same shape mcp.planInstall returns.
+	Plan MCPInstallPlan `json:"plan"`
+	// Pinned server description the plan was reviewed from. Pass it unchanged as the source of
+	// mcp.prepareInstall.
+	Source MCPServerCardReference `json:"source"`
+}
+
+func (CatalogReferenceInstallationOutcomeMCPInstallPlanned) catalogReferenceInstallationOutcome() {}
+func (CatalogReferenceInstallationOutcomeMCPInstallPlanned) Kind() CatalogReferenceInstallationOutcomeKind {
+	return CatalogReferenceInstallationOutcomeKindMCPInstallPlanned
 }
 
 // The reference pins an Agent Plugin. Apply the plan with plugins.applyInstall.
@@ -8591,6 +8608,22 @@ type DecisionViolation struct {
 	Path string `json:"path"`
 	// Stable rule identifier, for example `minOptions` or `requestBytes`.
 	Rule string `json:"rule"`
+}
+
+// Replaces or clears quoted user messages from another session that the owning host
+// authenticates as the user's own, verbatim and oldest first. At most 8 non-blank messages
+// totaling at most 16,384 characters; an empty array clears active delegated user messages.
+// The revision advances monotonically from 1 through 2^53 - 1.
+// Experimental: DelegatedUserMessagesUpdate is part of an experimental API and may change
+// or be removed.
+type DelegatedUserMessagesUpdate struct {
+	// Verbatim user messages from a delegating session, oldest first (at most 8 non-blank
+	// messages, 16,384 characters total), or an empty array to clear active quotes. Never
+	// include text an agent, tool, or file wrote.
+	Messages []string `json:"messages"`
+	// Monotonically increasing host-issued revision, from 1 to 2^53 - 1 so every SDK represents
+	// it exactly.
+	Revision int64 `json:"revision"`
 }
 
 // Experimental: DiagnosticEntry is part of an experimental API and may change or be removed.
@@ -14558,6 +14591,12 @@ type HostStartRequest struct {
 	ComputeID *string `json:"computeId,omitempty"`
 	// Registers a GitHub Mission Control environment and enables its relay transport.
 	GitHubEnvironment *HostGitHubEnvironmentOptions `json:"githubEnvironment,omitempty"`
+	// Existing absolute directories strictly inside the runtime data directory (for example its
+	// repository clones and worktrees) that AHP may serve even though that data directory is
+	// otherwise excluded. Each must not equal, contain or sit inside the host catalog, policy
+	// configuration or runtime state such as session-state or config.json. Does not add
+	// workspace roots.
+	HomeWorkingRoots []string `json:"homeWorkingRoots,omitzero"`
 	// Caller-generated UUID identifying this connection-owned listener.
 	HostID string `json:"hostId"`
 	// Enables a local WebSocket listener.
@@ -23673,6 +23712,32 @@ type ModelDescribeClientCatalogResult struct {
 	Models []any `json:"models"`
 }
 
+// A model whose organization policy the user asks to enable.
+// Experimental: ModelEnablePolicyRequest is part of an experimental API and may change or
+// be removed.
+// Internal: ModelEnablePolicyRequest is an internal SDK API and is not part of the public
+// surface.
+type ModelEnablePolicyRequest struct {
+	// Catalog model identifier.
+	ModelID string `json:"modelId"`
+}
+
+// The result of a model policy enablement.
+// Experimental: ModelEnablePolicyResult is part of an experimental API and may change or be
+// removed.
+// Internal: ModelEnablePolicyResult is an internal SDK API and is not part of the public
+// surface.
+type ModelEnablePolicyResult struct {
+	// Whether the user can enable the policy, when the service reported it.
+	CanBeEnabled *bool `json:"canBeEnabled,omitempty"`
+	// Failure message. Present on error.
+	Error *string `json:"error,omitempty"`
+	// Result kind.
+	// Internal: Type is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Type ModelEnablePolicyResultType `json:"type"`
+}
+
 // Conversation and changes for a utility-model branch slug.
 // Experimental: ModelGenerateBranchSlugRequest is part of an experimental API and may
 // change or be removed.
@@ -23889,6 +23954,182 @@ type ModelList struct {
 type ModelListRequest struct {
 	// If true, bypasses the per-session model list cache and re-fetches from CAPI.
 	SkipCache *bool `json:"skipCache,omitempty"`
+}
+
+// The final status of one Copilot Free activation.
+// Experimental: ModelListWatchActivationStatus is part of an experimental API and may
+// change or be removed.
+// Internal: ModelListWatchActivationStatus is an internal SDK API and is not part of the
+// public surface.
+type ModelListWatchActivationStatus struct {
+	// Catalog attempts that the activation made.
+	Attempts int64 `json:"attempts"`
+	// Milliseconds since the activation started.
+	DurationMs int64 `json:"durationMs"`
+	// First listed model on success.
+	ModelID *string `json:"modelId,omitempty"`
+	// Copilot feature settings page on timeout.
+	SettingsURL *string `json:"settingsUrl,omitempty"`
+	// Status kind.
+	// Internal: Type is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Type ModelListWatchActivationStatusType `json:"type"`
+}
+
+// A failed catalog request, as the runtime presents it.
+// Experimental: ModelListWatchError is part of an experimental API and may change or be
+// removed.
+// Internal: ModelListWatchError is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchError struct {
+	// Sanitized message for display.
+	Message string `json:"message"`
+	// Structured provider error, when the runtime recognized one.
+	WireErrorJSON *string `json:"wireErrorJson,omitempty"`
+}
+
+// The next Copilot Free activation status.
+// Experimental: ModelListWatchNextActivationStatusResult is part of an experimental API and
+// may change or be removed.
+// Internal: ModelListWatchNextActivationStatusResult is an internal SDK API and is not part
+// of the public surface.
+type ModelListWatchNextActivationStatusResult struct {
+	// Next status. Omitted when the watch closed.
+	// Internal: Status is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Status *ModelListWatchActivationStatus `json:"status,omitempty"`
+}
+
+// The next published model-list outcome.
+// Experimental: ModelListWatchNextOutcomeResult is part of an experimental API and may
+// change or be removed.
+// Internal: ModelListWatchNextOutcomeResult is an internal SDK API and is not part of the
+// public surface.
+type ModelListWatchNextOutcomeResult struct {
+	// Next publication. Omitted when the watch closed.
+	// Internal: Publication is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Publication *ModelListWatchPublication `json:"publication,omitempty"`
+}
+
+// A new model-list watch.
+// Experimental: ModelListWatchOpenResult is part of an experimental API and may change or
+// be removed.
+// Internal: ModelListWatchOpenResult is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchOpenResult struct {
+	// Identifier for later `session.model.listWatch.*` calls from this connection.
+	WatchID string `json:"watchId"`
+}
+
+// One model-list result for a watch.
+// Experimental: ModelListWatchOutcome is part of an experimental API and may change or be
+// removed.
+// Internal: ModelListWatchOutcome is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchOutcome struct {
+	// Auto routing metadata for the account.
+	Auto any `json:"auto,omitempty"`
+	// True on a list that predates the session's Copilot credentials and has no owner yet.
+	AwaitingCopilotAuth *bool `json:"awaitingCopilotAuth,omitempty"`
+	// Whether dynamic Auto tiers are enabled for the session.
+	DynamicAutoTiers *bool `json:"dynamicAutoTiers,omitempty"`
+	// Failure details. Present on error.
+	// Internal: Error is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Error *ModelListWatchError `json:"error,omitempty"`
+	// Available models, with the same entries as `session.model.list`. Present on success.
+	List []any `json:"list,omitzero"`
+	// Cost categories for the full catalog, as `id` and `priceCategory` pairs.
+	ModelPriceCategories []any `json:"modelPriceCategories,omitzero"`
+	// Quota snapshots keyed by quota type.
+	QuotaSnapshots any `json:"quotaSnapshots,omitempty"`
+	// Login of the account whose credentials listed the catalog.
+	ResolvedAuthLogin *string `json:"resolvedAuthLogin,omitempty"`
+	// Outcome kind.
+	// Internal: Type is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Type ModelListWatchOutcomeType `json:"type"`
+}
+
+// A model-list outcome that the runtime published for the watch's current generation.
+// Experimental: ModelListWatchPublication is part of an experimental API and may change or
+// be removed.
+// Internal: ModelListWatchPublication is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchPublication struct {
+	// Decimal watch generation of the outcome.
+	Generation string `json:"generation"`
+	// Published outcome.
+	// Internal: Outcome is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Outcome ModelListWatchOutcome `json:"outcome"`
+}
+
+// Options for one model-list refresh.
+// Experimental: ModelListWatchRefreshRequest is part of an experimental API and may change
+// or be removed.
+// Internal: ModelListWatchRefreshRequest is an internal SDK API and is not part of the
+// public surface.
+type ModelListWatchRefreshRequest struct {
+	// Opaque account selection that must own the catalog. The runtime waits for that
+	// account's credentials and retries a catalog that belongs to another account.
+	ExpectedSelectionID *string `json:"expectedSelectionId,omitempty"`
+	// Keep the last successful catalog when this refresh fails. The default is false.
+	PreserveExistingOnFailure *bool `json:"preserveExistingOnFailure,omitempty"`
+	// Bypass the session's model-list cache.
+	SkipCache bool `json:"skipCache"`
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// The generation that a refresh started and the outcome it committed.
+// Experimental: ModelListWatchRefreshResult is part of an experimental API and may change
+// or be removed.
+// Internal: ModelListWatchRefreshResult is an internal SDK API and is not part of the
+// public surface.
+type ModelListWatchRefreshResult struct {
+	// Decimal watch generation. A larger generation supersedes a smaller one.
+	Generation string `json:"generation"`
+	// Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+	// ignored a catalog for another account.
+	// Internal: Outcome is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Outcome *ModelListWatchOutcome `json:"outcome,omitempty"`
+}
+
+// A model-list watch that the calling connection opened on the session.
+// Experimental: ModelListWatchRequest is part of an experimental API and may change or be
+// removed.
+// Internal: ModelListWatchRequest is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchRequest struct {
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// Whether a Copilot Free activation started.
+// Experimental: ModelListWatchStartCopilotFreeActivationResult is part of an experimental
+// API and may change or be removed.
+// Internal: ModelListWatchStartCopilotFreeActivationResult is an internal SDK API and is
+// not part of the public surface.
+type ModelListWatchStartCopilotFreeActivationResult struct {
+	// False when an activation for this watch is already running.
+	Started bool `json:"started"`
+}
+
+// Provider and model inputs that select the catalog a watch lists.
+// Experimental: ModelListWatchUpdateContextRequest is part of an experimental API and may
+// change or be removed.
+// Internal: ModelListWatchUpdateContextRequest is an internal SDK API and is not part of
+// the public surface.
+type ModelListWatchUpdateContextRequest struct {
+	// Model named on the command line, used to describe a provider model.
+	CLIModel *string `json:"cliModel,omitempty"`
+	// Provider configuration context. The runtime rejects an unresolvable context.
+	ProviderContextID *string `json:"providerContextId,omitempty"`
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
 }
 
 // The runtime's classification and explanation of a model authorization failure.
@@ -26615,6 +26856,9 @@ type PermissionsCapabilities struct {
 	// Whether managed policy currently permits unconditional approval.
 	// Stays true while managed policy is still resolving.
 	BypassPermissions bool `json:"bypassPermissions"`
+	// Whether this local session accepts `delegatedUserMessages` in
+	// `session.permissions.configure`.
+	DelegatedUserMessages *bool `json:"delegatedUserMessages,omitempty"`
 	// Whether this local session supports the owner-authenticated
 	// `hostPolicy.preCheck` capability.
 	HostPolicyPreCheck *bool `json:"hostPolicyPreCheck,omitempty"`
@@ -26725,12 +26969,17 @@ type PermissionsConfigureParams struct {
 	// (combined with natively-discovered policies when evaluating tool/file access). Omit to
 	// leave the current policies unchanged.
 	AdditionalContentExclusionPolicies []PermissionsConfigureAdditionalContentExclusionPolicy `json:"additionalContentExclusionPolicies,omitzero"`
-	// If specified, sets whether path/URL read permission requests are auto-approved. Omit to
-	// leave the current value unchanged.
+	// If specified, sets whether path/URL read permission requests are auto-approved; also
+	// serves as the fallback for read-only shell commands unless
+	// approveReadOnlyShellPermissionRequests is set. Omit to leave the current value unchanged.
 	ApproveAllReadPermissionRequests *bool `json:"approveAllReadPermissionRequests,omitempty"`
 	// If specified, sets whether tool permission requests are auto-approved without prompting.
 	// Omit to leave the current value unchanged.
 	ApproveAllToolPermissionRequests *bool `json:"approveAllToolPermissionRequests,omitempty"`
+	// If specified, sets whether read-only shell commands run without delegating to the
+	// permission handler in manual mode. Omit to leave unchanged (falls back to
+	// approveAllReadPermissionRequests when never explicitly set).
+	ApproveReadOnlyShellPermissionRequests *bool `json:"approveReadOnlyShellPermissionRequests,omitempty"`
 	// SDK-host advisory JSON for future Assisted Permissions judge requests. The value replaces
 	// only its named source; null clears that source. Omit to leave all sources unchanged. The
 	// runtime applies strict structural and size limits, renders the source in a
@@ -26760,6 +27009,20 @@ type PermissionsConfigureParams struct {
 	// `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not
 	// supported.
 	BoundTargets *BoundTargetsUpdate `json:"boundTargets,omitempty"`
+	// Replaces or clears quoted user messages from a delegating session that the owning host
+	// authenticates as the user's own, verbatim and oldest first. The Assisted Permissions
+	// judge renders them as the user's own messages ordered ahead of this session's local human
+	// messages. Only the owning non-extension connection, bound to the current session
+	// generation, may set it. Non-empty updates are rejected once this session has any human
+	// messages of its own, or while an active `authenticatedAuthority` grant also quotes
+	// `userMessages`; an empty `messages` array clears active quotes. May not be combined with
+	// permission-service keys (`approveAllToolPermissionRequests`,
+	// `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`,
+	// `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit
+	// to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after
+	// resume. Requires `session.permissions.getCapabilities()` to report
+	// `delegatedUserMessages`. Remote sessions are not supported.
+	DelegatedUserMessages *DelegatedUserMessagesUpdate `json:"delegatedUserMessages,omitempty"`
 	// Declares whether this connection's registered permission handler applies non-human host
 	// policy to the tools and canvases this connection registered, and to extension launches a
 	// remembered consent covers. When true, unattended Assisted Autopilot sends permission
@@ -37134,6 +37397,32 @@ type SessionModelDescribeLoadErrorResult struct {
 	Status *int64 `json:"status,omitempty"`
 }
 
+// A model whose organization policy the user asks to enable.
+// Experimental: SessionModelEnablePolicyRequest is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelEnablePolicyRequest is an internal SDK API and is not part of the
+// public surface.
+type SessionModelEnablePolicyRequest struct {
+	// Catalog model identifier.
+	ModelID string `json:"modelId"`
+}
+
+// The result of a model policy enablement.
+// Experimental: SessionModelEnablePolicyResult is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelEnablePolicyResult is an internal SDK API and is not part of the
+// public surface.
+type SessionModelEnablePolicyResult struct {
+	// Whether the user can enable the policy, when the service reported it.
+	CanBeEnabled *bool `json:"canBeEnabled,omitempty"`
+	// Failure message. Present on error.
+	Error *string `json:"error,omitempty"`
+	// Result kind.
+	// Internal: Type is part of the SDK's internal API surface and is not intended for external
+	// use.
+	Type ModelEnablePolicyResultType `json:"type"`
+}
+
 // Conversation and changes for a utility-model branch slug.
 // Experimental: SessionModelGenerateBranchSlugRequest is part of an experimental API and
 // may change or be removed.
@@ -37226,6 +37515,150 @@ type SessionModelList struct {
 type SessionModelListRequest struct {
 	// If true, bypasses the per-session model list cache and re-fetches from CAPI.
 	SkipCache *bool `json:"skipCache,omitempty"`
+}
+
+// A model-list watch that the calling connection opened on the session.
+// Experimental: SessionModelListWatchCloseRequest is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelListWatchCloseRequest is an internal SDK API and is not part of the
+// public surface.
+type SessionModelListWatchCloseRequest struct {
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// Experimental: SessionModelListWatchCloseResult is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelListWatchCloseResult is an internal SDK API and is not part of the
+// public surface.
+type SessionModelListWatchCloseResult struct {
+}
+
+// A model-list watch that the calling connection opened on the session.
+// Experimental: SessionModelListWatchNextActivationStatusRequest is part of an experimental
+// API and may change or be removed.
+// Internal: SessionModelListWatchNextActivationStatusRequest is an internal SDK API and is
+// not part of the public surface.
+type SessionModelListWatchNextActivationStatusRequest struct {
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// The next Copilot Free activation status.
+// Experimental: SessionModelListWatchNextActivationStatusResult is part of an experimental
+// API and may change or be removed.
+// Internal: SessionModelListWatchNextActivationStatusResult is an internal SDK API and is
+// not part of the public surface.
+type SessionModelListWatchNextActivationStatusResult struct {
+	// Next status. Omitted when the watch closed.
+	// Internal: Status is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Status *ModelListWatchActivationStatus `json:"status,omitempty"`
+}
+
+// A model-list watch that the calling connection opened on the session.
+// Experimental: SessionModelListWatchNextOutcomeRequest is part of an experimental API and
+// may change or be removed.
+// Internal: SessionModelListWatchNextOutcomeRequest is an internal SDK API and is not part
+// of the public surface.
+type SessionModelListWatchNextOutcomeRequest struct {
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// The next published model-list outcome.
+// Experimental: SessionModelListWatchNextOutcomeResult is part of an experimental API and
+// may change or be removed.
+// Internal: SessionModelListWatchNextOutcomeResult is an internal SDK API and is not part
+// of the public surface.
+type SessionModelListWatchNextOutcomeResult struct {
+	// Next publication. Omitted when the watch closed.
+	// Internal: Publication is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Publication *ModelListWatchPublication `json:"publication,omitempty"`
+}
+
+// A new model-list watch.
+// Experimental: SessionModelListWatchOpenResult is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelListWatchOpenResult is an internal SDK API and is not part of the
+// public surface.
+type SessionModelListWatchOpenResult struct {
+	// Identifier for later `session.model.listWatch.*` calls from this connection.
+	WatchID string `json:"watchId"`
+}
+
+// Options for one model-list refresh.
+// Experimental: SessionModelListWatchRefreshRequest is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelListWatchRefreshRequest is an internal SDK API and is not part of
+// the public surface.
+type SessionModelListWatchRefreshRequest struct {
+	// Opaque account selection that must own the catalog. The runtime waits for that
+	// account's credentials and retries a catalog that belongs to another account.
+	ExpectedSelectionID *string `json:"expectedSelectionId,omitempty"`
+	// Keep the last successful catalog when this refresh fails. The default is false.
+	PreserveExistingOnFailure *bool `json:"preserveExistingOnFailure,omitempty"`
+	// Bypass the session's model-list cache.
+	SkipCache bool `json:"skipCache"`
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// The generation that a refresh started and the outcome it committed.
+// Experimental: SessionModelListWatchRefreshResult is part of an experimental API and may
+// change or be removed.
+// Internal: SessionModelListWatchRefreshResult is an internal SDK API and is not part of
+// the public surface.
+type SessionModelListWatchRefreshResult struct {
+	// Decimal watch generation. A larger generation supersedes a smaller one.
+	Generation string `json:"generation"`
+	// Committed outcome. Omitted when a newer refresh superseded this one or the runtime
+	// ignored a catalog for another account.
+	// Internal: Outcome is part of the SDK's internal API surface and is not intended for
+	// external use.
+	Outcome *ModelListWatchOutcome `json:"outcome,omitempty"`
+}
+
+// A model-list watch that the calling connection opened on the session.
+// Experimental: SessionModelListWatchStartCopilotFreeActivationRequest is part of an
+// experimental API and may change or be removed.
+// Internal: SessionModelListWatchStartCopilotFreeActivationRequest is an internal SDK API
+// and is not part of the public surface.
+type SessionModelListWatchStartCopilotFreeActivationRequest struct {
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// Whether a Copilot Free activation started.
+// Experimental: SessionModelListWatchStartCopilotFreeActivationResult is part of an
+// experimental API and may change or be removed.
+// Internal: SessionModelListWatchStartCopilotFreeActivationResult is an internal SDK API
+// and is not part of the public surface.
+type SessionModelListWatchStartCopilotFreeActivationResult struct {
+	// False when an activation for this watch is already running.
+	Started bool `json:"started"`
+}
+
+// Provider and model inputs that select the catalog a watch lists.
+// Experimental: SessionModelListWatchUpdateContextRequest is part of an experimental API
+// and may change or be removed.
+// Internal: SessionModelListWatchUpdateContextRequest is an internal SDK API and is not
+// part of the public surface.
+type SessionModelListWatchUpdateContextRequest struct {
+	// Model named on the command line, used to describe a provider model.
+	CLIModel *string `json:"cliModel,omitempty"`
+	// Provider configuration context. The runtime rejects an unresolvable context.
+	ProviderContextID *string `json:"providerContextId,omitempty"`
+	// Identifier that `session.model.listWatch.open` returned to this connection.
+	WatchID string `json:"watchId"`
+}
+
+// Experimental: SessionModelListWatchUpdateContextResult is part of an experimental API and
+// may change or be removed.
+// Internal: SessionModelListWatchUpdateContextResult is an internal SDK API and is not part
+// of the public surface.
+type SessionModelListWatchUpdateContextResult struct {
 }
 
 // Cost-category metadata for a CAPI model.
@@ -48372,6 +48805,14 @@ const (
 	// agent-plugin-confirmed-installation for Agent Plugins. Advertised only by runtimes with
 	// the Skill installation engine linked.
 	CatalogCapabilityCatalogReferenceInstallation CatalogCapability = "catalog-reference-installation"
+	// Extends catalog-reference-installation so catalog.planInstallFromReference also plans a
+	// materialisation reference that pins an MCP server, returning an mcp-install-planned
+	// outcome that continues through mcp.prepareInstall and mcp.applyInstall. Requires
+	// catalog-reference-installation and mcp-confirmed-remote-installation, and is honoured
+	// only when the caller requires all three. Callers that omit it keep receiving
+	// unsupported-resource for an MCP reference. Advertised only when the MCP installation
+	// engine is linked.
+	CatalogCapabilityCatalogReferenceMCPInstallation CatalogCapability = "catalog-reference-mcp-installation"
 	// Understands the optional `categories` filter on catalog.search, which the runtime
 	// forwards to the catalog authority. Required to send the filter, so an older runtime
 	// refuses the request instead of silently returning unfiltered results.
@@ -48721,6 +49162,9 @@ const (
 	// The selected session does not have the installation feature flag for the referenced kind
 	// enabled.
 	CatalogReferenceInstallationFailureReasonFeatureDisabled CatalogReferenceInstallationFailureReason = "feature-disabled"
+	// The MCP server entrypoint is not a valid MCP server description. Reported only to callers
+	// that require catalog-reference-mcp-installation.
+	CatalogReferenceInstallationFailureReasonInvalidMCPServer CatalogReferenceInstallationFailureReason = "invalid-mcp-server"
 	// The plugin manifest is not a valid plugin manifest, or the bundle has another manifest
 	// that would take precedence over the reviewed one.
 	CatalogReferenceInstallationFailureReasonInvalidPlugin CatalogReferenceInstallationFailureReason = "invalid-plugin"
@@ -48734,6 +49178,9 @@ const (
 	CatalogReferenceInstallationFailureReasonNoCredential CatalogReferenceInstallationFailureReason = "no-credential"
 	// The bounded operation limit was reached.
 	CatalogReferenceInstallationFailureReasonOperationLimit CatalogReferenceInstallationFailureReason = "operation-limit"
+	// MCP install choices could not be enumerated, so nothing was planned. Reported only to
+	// callers that require catalog-reference-mcp-installation.
+	CatalogReferenceInstallationFailureReasonPlanningUnavailable CatalogReferenceInstallationFailureReason = "planning-unavailable"
 	// Managed policy forbids installing this resource.
 	CatalogReferenceInstallationFailureReasonPolicyBlocked CatalogReferenceInstallationFailureReason = "policy-blocked"
 	// Existing authenticated session and host authority is unavailable.
@@ -48743,6 +49190,10 @@ const (
 	// GitHub rate limited retrieval from the pinned public source. Retry after
 	// retryAfterSeconds when present.
 	CatalogReferenceInstallationFailureReasonSourceRateLimited CatalogReferenceInstallationFailureReason = "source-rate-limited"
+	// The MCP server offers no remote choice this runtime can install, such as one that only
+	// advertises a local, package or stdio transport. Reported only to callers that require
+	// catalog-reference-mcp-installation.
+	CatalogReferenceInstallationFailureReasonUnsupportedChoice CatalogReferenceInstallationFailureReason = "unsupported-choice"
 	// The referenced resource is a kind this runtime cannot install, or one whose installation
 	// capability the caller did not require.
 	CatalogReferenceInstallationFailureReasonUnsupportedResource CatalogReferenceInstallationFailureReason = "unsupported-resource"
@@ -48754,6 +49205,7 @@ const (
 type CatalogReferenceInstallationOutcomeKind string
 
 const (
+	CatalogReferenceInstallationOutcomeKindMCPInstallPlanned    CatalogReferenceInstallationOutcomeKind = "mcp-install-planned"
 	CatalogReferenceInstallationOutcomeKindPluginInstallPlanned CatalogReferenceInstallationOutcomeKind = "plugin-install-planned"
 	CatalogReferenceInstallationOutcomeKindRefused              CatalogReferenceInstallationOutcomeKind = "refused"
 	CatalogReferenceInstallationOutcomeKindSkillInstallPlanned  CatalogReferenceInstallationOutcomeKind = "skill-install-planned"
@@ -52241,6 +52693,50 @@ const (
 	ModelChangeSourceSettingsCommand ModelChangeSource = "settings_command"
 	// Startup model resolution selected the model.
 	ModelChangeSourceStartup ModelChangeSource = "startup"
+)
+
+// The kind of a model policy enablement result.
+// Experimental: ModelEnablePolicyResultType is part of an experimental API and may change
+// or be removed.
+// Internal: ModelEnablePolicyResultType is an internal SDK API and is not part of the
+// public surface.
+type ModelEnablePolicyResultType string
+
+const (
+	// The policy was not enabled.
+	ModelEnablePolicyResultTypeError ModelEnablePolicyResultType = "error"
+	// The policy is enabled.
+	ModelEnablePolicyResultTypeSuccess ModelEnablePolicyResultType = "success"
+)
+
+// The kind of a Copilot Free activation status.
+// Experimental: ModelListWatchActivationStatusType is part of an experimental API and may
+// change or be removed.
+// Internal: ModelListWatchActivationStatusType is an internal SDK API and is not part of
+// the public surface.
+type ModelListWatchActivationStatusType string
+
+const (
+	// The account lists Copilot Free models.
+	ModelListWatchActivationStatusTypeSuccess ModelListWatchActivationStatusType = "success"
+	// The account did not list models after every attempt.
+	ModelListWatchActivationStatusTypeTimeoutWarning ModelListWatchActivationStatusType = "timeout_warning"
+)
+
+// The kind of a model-list outcome.
+// Experimental: ModelListWatchOutcomeType is part of an experimental API and may change or
+// be removed.
+// Internal: ModelListWatchOutcomeType is an internal SDK API and is not part of the public
+// surface.
+type ModelListWatchOutcomeType string
+
+const (
+	// The catalog request failed.
+	ModelListWatchOutcomeTypeError ModelListWatchOutcomeType = "error"
+	// The session has no usable credentials.
+	ModelListWatchOutcomeTypeNoauth ModelListWatchOutcomeType = "noauth"
+	// The catalog was listed.
+	ModelListWatchOutcomeTypeSuccess ModelListWatchOutcomeType = "success"
 )
 
 // Model capability category for grouping in the model picker
@@ -74806,8 +75302,8 @@ func (a *PermissionsAPI) ClearResumeEscalation(ctx context.Context) (*Permission
 
 // Configure replaces selected session permission fields, including rules, paths, URLs,
 // exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied
-// advisory judge context, owner-authenticated session authority, and the owner's
-// host-policy declaration for its own tools.
+// advisory judge context, owner-authenticated session authority, host-bound targets,
+// delegated user messages, and the owner's host-policy declaration for its own tools.
 //
 // RPC method: session.permissions.configure.
 //
@@ -74828,6 +75324,9 @@ func (a *PermissionsAPI) Configure(ctx context.Context, params *PermissionsConfi
 		if params.ApproveAllToolPermissionRequests != nil {
 			req["approveAllToolPermissionRequests"] = *params.ApproveAllToolPermissionRequests
 		}
+		if params.ApproveReadOnlyShellPermissionRequests != nil {
+			req["approveReadOnlyShellPermissionRequests"] = *params.ApproveReadOnlyShellPermissionRequests
+		}
 		if params.AssistedApprovalContext != nil {
 			req["assistedApprovalContext"] = *params.AssistedApprovalContext
 		}
@@ -74839,6 +75338,9 @@ func (a *PermissionsAPI) Configure(ctx context.Context, params *PermissionsConfi
 		}
 		if params.BoundTargets != nil {
 			req["boundTargets"] = *params.BoundTargets
+		}
+		if params.DelegatedUserMessages != nil {
+			req["delegatedUserMessages"] = withEmptyRequiredListsDelegatedUserMessagesUpdate(*params.DelegatedUserMessages)
 		}
 		if params.HostPolicyPermissionHandler != nil {
 			req["hostPolicyPermissionHandler"] = *params.HostPolicyPermissionHandler
@@ -82458,6 +82960,32 @@ func (a *InternalModelAPI) DescribeLoadError(ctx context.Context, params *Sessio
 	return &result, nil
 }
 
+// EnablePolicy enables the organization policy for a catalog model with the session's
+// credentials. A failure returns type error and its message, not a rejected request.
+//
+// RPC method: session.model.enablePolicy.
+//
+// Parameters: A model whose organization policy the user asks to enable.
+//
+// Returns: The result of a model policy enablement.
+// Internal: EnablePolicy is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalModelAPI) EnablePolicy(ctx context.Context, params *SessionModelEnablePolicyRequest) (*SessionModelEnablePolicyResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["modelId"] = params.ModelID
+	}
+	raw, err := a.client.Request(ctx, "session.model.enablePolicy", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelEnablePolicyResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // GenerateBranchSlug generates a branch slug with the original session's model policy and
 // renewable credentials, including its established derived-name fallback.
 //
@@ -82789,6 +83317,211 @@ func (a *InternalModelAPI) ResolveSelection(ctx context.Context, params *Session
 		return nil, err
 	}
 	return &result, nil
+}
+
+// Experimental: InternalModelListWatchAPI contains experimental APIs that may change or be
+// removed.
+type InternalModelListWatchAPI internalSessionAPI
+
+// Closes the watch, stops its background retries and activation, and releases its pending
+// waits. Rejects a watch that is unknown, closed, or opened by another session or
+// connection.
+//
+// RPC method: session.model.listWatch.close.
+//
+// Parameters: A model-list watch that the calling connection opened on the session.
+// Internal: Close is part of the SDK's internal handshake/plumbing; external callers should
+// not use it.
+func (a *InternalModelListWatchAPI) Close(ctx context.Context, params *SessionModelListWatchCloseRequest) (*SessionModelListWatchCloseResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.close", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchCloseResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// NextActivationStatus waits for the next Copilot Free activation status of the watch.
+// Returns no status when the watch closes.
+//
+// RPC method: session.model.listWatch.nextActivationStatus.
+//
+// Parameters: A model-list watch that the calling connection opened on the session.
+//
+// Returns: The next Copilot Free activation status.
+// Internal: NextActivationStatus is part of the SDK's internal handshake/plumbing; external
+// callers should not use it.
+func (a *InternalModelListWatchAPI) NextActivationStatus(ctx context.Context, params *SessionModelListWatchNextActivationStatusRequest) (*SessionModelListWatchNextActivationStatusResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.nextActivationStatus", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchNextActivationStatusResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// NextOutcome waits for the next outcome that the runtime publishes for the watch's current
+// generation, including refreshes that credential, provider, or settings changes start.
+// Returns no publication when the watch closes.
+//
+// RPC method: session.model.listWatch.nextOutcome.
+//
+// Parameters: A model-list watch that the calling connection opened on the session.
+//
+// Returns: The next published model-list outcome.
+// Internal: NextOutcome is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalModelListWatchAPI) NextOutcome(ctx context.Context, params *SessionModelListWatchNextOutcomeRequest) (*SessionModelListWatchNextOutcomeResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.nextOutcome", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchNextOutcomeResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Opens a model-list watch for the calling connection. The runtime keeps the watch's
+// refresh generation, account ownership, retries, and Copilot Free activation, and
+// refreshes the catalog when the session's credentials, providers, or settings change. Only
+// the connection that opened a watch can use it, and the watch ends when that connection
+// closes. Extensions cannot open a watch.
+//
+// RPC method: session.model.listWatch.open.
+//
+// Returns: A new model-list watch.
+// Internal: Open is part of the SDK's internal handshake/plumbing; external callers should
+// not use it.
+func (a *InternalModelListWatchAPI) Open(ctx context.Context) (*SessionModelListWatchOpenResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.open", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchOpenResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Refreshes the watch's catalog and returns the generation and the outcome it committed.
+// With expectedSelectionId, the runtime waits for that account's credentials and retries a
+// catalog that another account listed. Other refreshes retry such a catalog in the
+// background and publish the result through nextOutcome.
+//
+// RPC method: session.model.listWatch.refresh.
+//
+// Parameters: Options for one model-list refresh.
+//
+// Returns: The generation that a refresh started and the outcome it committed.
+// Internal: Refresh is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalModelListWatchAPI) Refresh(ctx context.Context, params *SessionModelListWatchRefreshRequest) (*SessionModelListWatchRefreshResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		if params.ExpectedSelectionID != nil {
+			req["expectedSelectionId"] = *params.ExpectedSelectionID
+		}
+		if params.PreserveExistingOnFailure != nil {
+			req["preserveExistingOnFailure"] = *params.PreserveExistingOnFailure
+		}
+		req["skipCache"] = params.SkipCache
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.refresh", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchRefreshResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// StartCopilotFreeActivation starts polling the catalog until the account lists Copilot
+// Free models, for at most three attempts. Statuses arrive through nextActivationStatus.
+// Returns started false when an activation for the watch is already running.
+//
+// RPC method: session.model.listWatch.startCopilotFreeActivation.
+//
+// Parameters: A model-list watch that the calling connection opened on the session.
+//
+// Returns: Whether a Copilot Free activation started.
+// Internal: StartCopilotFreeActivation is part of the SDK's internal handshake/plumbing;
+// external callers should not use it.
+func (a *InternalModelListWatchAPI) StartCopilotFreeActivation(ctx context.Context, params *SessionModelListWatchStartCopilotFreeActivationRequest) (*SessionModelListWatchStartCopilotFreeActivationResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.startCopilotFreeActivation", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchStartCopilotFreeActivationResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// UpdateContext sets the provider context and command-line model that select the watch's
+// catalog. A changed provider context or model starts a new generation, so earlier outcomes
+// are not published. An unresolvable provider context rejects the request and leaves the
+// context unchanged.
+//
+// RPC method: session.model.listWatch.updateContext.
+//
+// Parameters: Provider and model inputs that select the catalog a watch lists.
+// Internal: UpdateContext is part of the SDK's internal handshake/plumbing; external
+// callers should not use it.
+func (a *InternalModelListWatchAPI) UpdateContext(ctx context.Context, params *SessionModelListWatchUpdateContextRequest) (*SessionModelListWatchUpdateContextResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		if params.CLIModel != nil {
+			req["cliModel"] = *params.CLIModel
+		}
+		if params.ProviderContextID != nil {
+			req["providerContextId"] = *params.ProviderContextID
+		}
+		req["watchId"] = params.WatchID
+	}
+	raw, err := a.client.Request(ctx, "session.model.listWatch.updateContext", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionModelListWatchUpdateContextResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Experimental: ListWatch returns experimental APIs that may change or be removed.
+func (s *InternalModelAPI) ListWatch() *InternalModelListWatchAPI {
+	return (*InternalModelListWatchAPI)(s)
 }
 
 // Experimental: InternalNameAPI contains experimental APIs that may change or be removed.
@@ -84674,6 +85407,13 @@ func withEmptyRequiredListsDecisionQuestionChoice(value DecisionQuestionChoice) 
 func withEmptyRequiredListsDecisionQuestionScore(value DecisionQuestionScore) DecisionQuestionScore {
 	if value.Levels == nil {
 		value.Levels = []DecisionLevel{}
+	}
+	return value
+}
+
+func withEmptyRequiredListsDelegatedUserMessagesUpdate(value DelegatedUserMessagesUpdate) DelegatedUserMessagesUpdate {
+	if value.Messages == nil {
+		value.Messages = []string{}
 	}
 	return value
 }

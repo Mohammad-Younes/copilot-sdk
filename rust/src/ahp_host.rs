@@ -267,6 +267,10 @@ pub struct AhpHostOptions {
     /// Exact absolute directories on the runtime host to serve through AHP, primary first.
     /// Must be nonempty and cannot be combined with `workspace`.
     pub workspaces: Option<Vec<String>>,
+    /// Existing absolute directories strictly inside the runtime data directory (for example its
+    /// repository clones and worktrees) that AHP may serve even though that data directory is
+    /// otherwise excluded. Must not overlap the host catalog, policy configuration or runtime state.
+    pub home_working_roots: Option<Vec<String>>,
     /// Remote creation admission, independent of factories. None preserves the denied default.
     pub allow_creating_new_sessions: Option<bool>,
     /// Experimental local WebSocket listener configuration.
@@ -348,6 +352,15 @@ impl AhpHostOptions {
         workspaces: impl IntoIterator<Item = impl Into<String>>,
     ) -> Self {
         self.workspaces = Some(workspaces.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// Keep these directories inside the runtime data directory reachable through AHP.
+    pub fn with_home_working_roots(
+        mut self,
+        roots: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.home_working_roots = Some(roots.into_iter().map(Into::into).collect());
         self
     }
 
@@ -763,6 +776,9 @@ impl Client {
         }
         if let Some(value) = options.workspaces {
             start_options = start_options.workspaces(value);
+        }
+        if let Some(value) = options.home_working_roots {
+            start_options = start_options.home_working_roots(value);
         }
         if let Some(value) = options.local_server {
             start_options = start_options.local_server(value);

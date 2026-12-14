@@ -44,12 +44,14 @@ public record HostStartParams(
     /** Whether remote clients may create new sessions. Defaults to denied when omitted. Does not restrict owner work, publication, or existing sessions. */
     @JsonProperty("allowCreatingNewSessions") Boolean allowCreatingNewSessions,
     /** Exact absolute directories on the runtime host to serve through AHP, in default-directory order. Must be nonempty and cannot be combined with workspace. */
-    @JsonProperty("workspaces") List<String> workspaces
+    @JsonProperty("workspaces") List<String> workspaces,
+    /** Existing absolute directories strictly inside the runtime data directory (for example its repository clones and worktrees) that AHP may serve even though that data directory is otherwise excluded. Each must not equal, contain or sit inside the host catalog, policy configuration or runtime state such as session-state or config.json. Does not add workspace roots. */
+    @JsonProperty("homeWorkingRoots") List<String> homeWorkingRoots
 ) {
 
     /** Creates a record using the original positional parameters. */
     public HostStartParams(String hostId, Object authentication, String computeId, String workspace, HostLocalServerOptions localServer, HostGitHubEnvironmentOptions gitHubEnvironment, Boolean sessionFactory, Boolean resumeFactory, Boolean allowCreatingNewSessions) {
-        this(hostId, authentication, computeId, workspace, localServer, gitHubEnvironment, sessionFactory, resumeFactory, allowCreatingNewSessions, null);
+        this(hostId, authentication, computeId, workspace, localServer, gitHubEnvironment, sessionFactory, resumeFactory, allowCreatingNewSessions, null, null);
     }
 
     /**
@@ -83,6 +85,7 @@ public record HostStartParams(
         private Boolean resumeFactory;
         private Boolean allowCreatingNewSessions;
         private List<String> workspaces;
+        private List<String> homeWorkingRoots;
 
         /**
          * Sets the {@code hostId} property.
@@ -205,6 +208,18 @@ public record HostStartParams(
         }
 
         /**
+         * Sets the {@code homeWorkingRoots} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder homeWorkingRoots(List<String> value) {
+            this.homeWorkingRoots = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -212,7 +227,7 @@ public record HostStartParams(
          */
         public HostStartParams build() {
             if (hostId == null) throw new IllegalStateException("Missing required property: hostId");
-            return new HostStartParams(hostId, authentication, computeId, workspace, localServer, gitHubEnvironment, sessionFactory, resumeFactory, allowCreatingNewSessions, workspaces);
+            return new HostStartParams(hostId, authentication, computeId, workspace, localServer, gitHubEnvironment, sessionFactory, resumeFactory, allowCreatingNewSessions, workspaces, homeWorkingRoots);
         }
     }
 }

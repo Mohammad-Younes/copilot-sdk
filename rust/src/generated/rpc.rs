@@ -187,6 +187,35 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         "session.model.describeClientCatalog",
         &["model", "describeClientCatalog"],
     ),
+    (
+        "session.model.listWatch.open",
+        &["model", "listWatch", "open"],
+    ),
+    (
+        "session.model.listWatch.updateContext",
+        &["model", "listWatch", "updateContext"],
+    ),
+    (
+        "session.model.listWatch.refresh",
+        &["model", "listWatch", "refresh"],
+    ),
+    (
+        "session.model.listWatch.nextOutcome",
+        &["model", "listWatch", "nextOutcome"],
+    ),
+    (
+        "session.model.listWatch.startCopilotFreeActivation",
+        &["model", "listWatch", "startCopilotFreeActivation"],
+    ),
+    (
+        "session.model.listWatch.nextActivationStatus",
+        &["model", "listWatch", "nextActivationStatus"],
+    ),
+    (
+        "session.model.listWatch.close",
+        &["model", "listWatch", "close"],
+    ),
+    ("session.model.enablePolicy", &["model", "enablePolicy"]),
     ("session.model.list", &["model", "list"]),
     (
         "session.mcp.externalClient.exchange",
@@ -27023,6 +27052,13 @@ pub struct SessionRpcModel<'a> {
 }
 
 impl<'a> SessionRpcModel<'a> {
+    /// `session.model.listWatch.*` sub-namespace.
+    pub(crate) fn list_watch(&self) -> SessionRpcModelListWatch<'a> {
+        SessionRpcModelListWatch {
+            session: self.session,
+        }
+    }
+
     /// Refines draft text with the original session's utility-model policy and renewable credentials. Does not send a conversation turn, run tools, or change history.
     ///
     /// Wire method: `session.model.refinePrompt`.
@@ -27871,6 +27907,37 @@ impl<'a> SessionRpcModel<'a> {
             .await
     }
 
+    /// Enables the organization policy for a catalog model with the session's credentials. A failure returns type error and its message, not a rejected request.
+    ///
+    /// Wire method: `session.model.enablePolicy`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - A model whose organization policy the user asks to enable.
+    ///
+    /// # Returns
+    ///
+    /// The result of a model policy enablement.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn enable_policy(
+        &self,
+        params: SessionModelEnablePolicyParams,
+    ) -> Result<ModelEnablePolicyResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_MODEL_ENABLEPOLICY, Some(wire_params))
+            .await
+    }
+
     /// Lists models available to this session using its own auth and integration context. Connected hosts (CLI TUI, GitHub App) should call this through the session client so remote sessions return the remote CLI's available models rather than the caller's.
     ///
     /// Wire method: `session.model.list`.
@@ -27923,6 +27990,237 @@ impl<'a> SessionRpcModel<'a> {
             .client()
             .call_typed(rpc_methods::SESSION_MODEL_LIST, Some(wire_params))
             .await
+    }
+}
+
+/// `session.model.listWatch.*` RPCs.
+#[derive(Clone, Copy)]
+pub(crate) struct SessionRpcModelListWatch<'a> {
+    pub(crate) session: &'a dyn SessionRpcTarget,
+}
+
+impl<'a> SessionRpcModelListWatch<'a> {
+    /// Opens a model-list watch for the calling connection. The runtime keeps the watch's refresh generation, account ownership, retries, and Copilot Free activation, and refreshes the catalog when the session's credentials, providers, or settings change. Only the connection that opened a watch can use it, and the watch ends when that connection closes. Extensions cannot open a watch.
+    ///
+    /// Wire method: `session.model.listWatch.open`.
+    ///
+    /// # Returns
+    ///
+    /// A new model-list watch.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn open(&self) -> Result<ModelListWatchOpenResult, Error> {
+        let wire_params = serde_json::json!({ "sessionId": self.session.id() });
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_MODEL_LISTWATCH_OPEN, Some(wire_params))
+            .await
+    }
+
+    /// Sets the provider context and command-line model that select the watch's catalog. A changed provider context or model starts a new generation, so earlier outcomes are not published. An unresolvable provider context rejects the request and leaves the context unchanged.
+    ///
+    /// Wire method: `session.model.listWatch.updateContext`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Provider and model inputs that select the catalog a watch lists.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn update_context(
+        &self,
+        params: SessionModelListWatchUpdateContextParams,
+    ) -> Result<(), Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        let _: serde::de::IgnoredAny = self
+            .session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_UPDATECONTEXT,
+                Some(wire_params),
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Refreshes the watch's catalog and returns the generation and the outcome it committed. With expectedSelectionId, the runtime waits for that account's credentials and retries a catalog that another account listed. Other refreshes retry such a catalog in the background and publish the result through nextOutcome.
+    ///
+    /// Wire method: `session.model.listWatch.refresh`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Options for one model-list refresh.
+    ///
+    /// # Returns
+    ///
+    /// The generation that a refresh started and the outcome it committed.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn refresh(
+        &self,
+        params: SessionModelListWatchRefreshParams,
+    ) -> Result<ModelListWatchRefreshResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_REFRESH,
+                Some(wire_params),
+            )
+            .await
+    }
+
+    /// Waits for the next outcome that the runtime publishes for the watch's current generation, including refreshes that credential, provider, or settings changes start. Returns no publication when the watch closes.
+    ///
+    /// Wire method: `session.model.listWatch.nextOutcome`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - A model-list watch that the calling connection opened on the session.
+    ///
+    /// # Returns
+    ///
+    /// The next published model-list outcome.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn next_outcome(
+        &self,
+        params: SessionModelListWatchNextOutcomeParams,
+    ) -> Result<ModelListWatchNextOutcomeResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_NEXTOUTCOME,
+                Some(wire_params),
+            )
+            .await
+    }
+
+    /// Starts polling the catalog until the account lists Copilot Free models, for at most three attempts. Statuses arrive through nextActivationStatus. Returns started false when an activation for the watch is already running.
+    ///
+    /// Wire method: `session.model.listWatch.startCopilotFreeActivation`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - A model-list watch that the calling connection opened on the session.
+    ///
+    /// # Returns
+    ///
+    /// Whether a Copilot Free activation started.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn start_copilot_free_activation(
+        &self,
+        params: SessionModelListWatchStartCopilotFreeActivationParams,
+    ) -> Result<ModelListWatchStartCopilotFreeActivationResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_STARTCOPILOTFREEACTIVATION,
+                Some(wire_params),
+            )
+            .await
+    }
+
+    /// Waits for the next Copilot Free activation status of the watch. Returns no status when the watch closes.
+    ///
+    /// Wire method: `session.model.listWatch.nextActivationStatus`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - A model-list watch that the calling connection opened on the session.
+    ///
+    /// # Returns
+    ///
+    /// The next Copilot Free activation status.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn next_activation_status(
+        &self,
+        params: SessionModelListWatchNextActivationStatusParams,
+    ) -> Result<ModelListWatchNextActivationStatusResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_NEXTACTIVATIONSTATUS,
+                Some(wire_params),
+            )
+            .await
+    }
+
+    /// Closes the watch, stops its background retries and activation, and releases its pending waits. Rejects a watch that is unknown, closed, or opened by another session or connection.
+    ///
+    /// Wire method: `session.model.listWatch.close`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - A model-list watch that the calling connection opened on the session.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn close(
+        &self,
+        params: SessionModelListWatchCloseParams,
+    ) -> Result<(), Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        let _: serde::de::IgnoredAny = self
+            .session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_LISTWATCH_CLOSE,
+                Some(wire_params),
+            )
+            .await?;
+        Ok(())
     }
 }
 
@@ -28253,7 +28551,7 @@ impl<'a> SessionRpcPermissions<'a> {
         }
     }
 
-    /// Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, and the owner's host-policy declaration for its own tools.
+    /// Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, and the owner's host-policy declaration for its own tools.
     ///
     /// Wire method: `session.permissions.configure`.
     ///

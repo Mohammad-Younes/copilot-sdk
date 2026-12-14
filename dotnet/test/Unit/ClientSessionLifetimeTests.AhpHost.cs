@@ -209,12 +209,14 @@ public sealed partial class ClientSessionLifetimeTests
             Authentication = new AhpHostAuthentication.None(),
             LocalServer = new(),
             Workspaces = ["/runtime/primary", "/runtime/additional"],
+            HomeWorkingRoots = ["/runtime/home/repos"],
         });
         var request = Assert.Single(server.Requests, request => request.Method == "host.start").Params;
         Assert.Equal(
             ["/runtime/primary", "/runtime/additional"],
             request.GetProperty("workspaces").EnumerateArray().Select(value => value.GetString())
         );
+        Assert.Equal("/runtime/home/repos", Assert.Single(request.GetProperty("homeWorkingRoots").EnumerateArray()).GetString());
     }
 
     [Fact]

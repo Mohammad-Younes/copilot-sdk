@@ -24,7 +24,7 @@ import javax.annotation.processing.Generated;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CatalogPlanInstallFromReferenceParams(
-    /** Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply. */
+    /** Required authenticated bound catalogue and catalog-reference-installation capabilities, plus the installation capability of each kind the caller can apply. An MCP reference also needs mcp-confirmed-remote-installation and catalog-reference-mcp-installation. */
     @JsonProperty("contract") CatalogClientContract contract,
     /** Materialisation reference to verify and plan. */
     @JsonProperty("reference") CatalogMaterializationReference reference,

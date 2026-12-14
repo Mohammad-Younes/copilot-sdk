@@ -12,24 +12,21 @@ use super::*;
 
 #[derive(Debug, PartialEq)]
 enum Event {
-    Admission,
+    Started,
     FileLoggingGrant { connection: u32, path: String },
     Shutdown,
-    OwnerDropped,
 }
 
 struct State {
     events: mpsc::UnboundedSender<Event>,
-    admission_gate: parking_lot::Mutex<Option<std_mpsc::Receiver<()>>>,
-    shutdown_gate: parking_lot::Mutex<Option<std_mpsc::Receiver<()>>>,
+    start_gate: parking_lot::Mutex<Option<std_mpsc::Receiver<()>>>,
     allow_close: AtomicBool,
     allow_open: AtomicBool,
     allow_start: AtomicBool,
     allow_file_logging: AtomicBool,
     close_attempted: tokio::sync::Notify,
     close_calls: AtomicUsize,
-    default_starts: AtomicUsize,
-    owner_starts: AtomicUsize,
+    starts: AtomicUsize,
     shutdown_complete: AtomicBool,
     /// Delivered from inside `open`, followed by the end of stream, as a
     /// runtime does for a connection that ends while its open is published.
@@ -58,16 +55,14 @@ impl Fixture {
         let (events, receiver) = mpsc::unbounded_channel();
         let state = Arc::new(State {
             events,
-            admission_gate: parking_lot::Mutex::new(None),
-            shutdown_gate: parking_lot::Mutex::new(None),
+            start_gate: parking_lot::Mutex::new(None),
             allow_close: AtomicBool::new(true),
             allow_open: AtomicBool::new(true),
             allow_start: AtomicBool::new(true),
             allow_file_logging: AtomicBool::new(true),
             close_attempted: tokio::sync::Notify::new(),
             close_calls: AtomicUsize::new(0),
-            default_starts: AtomicUsize::new(0),
-            owner_starts: AtomicUsize::new(0),
+            starts: AtomicUsize::new(0),
             shutdown_complete: AtomicBool::new(false),
             ended_at_open: parking_lot::Mutex::new(None),
         });
@@ -79,19 +74,10 @@ impl Fixture {
         }
     }
 
-    fn host(&self, behavior: Option<Behavior>) -> FfiHost {
+    fn host(&self) -> FfiHost {
         FfiHost {
             #[cfg(copilot_cli_host)]
             library: super::tests::library_without_private_admission(),
-            auth_owner: behavior.map(|behavior| {
-                Arc::new(Owner {
-                    id: self.id,
-                    state: Arc::clone(&self.state),
-                    behavior,
-                }) as Arc<dyn crate::InProcessAuthOwner>
-            }),
-            host_start_with_auth_owner: behavior
-                .map(|_| start_with_owner as HostStartWithAuthOwnerFn),
             session_binding: None,
             session_connection_open: None,
             file_logging_path: None,
@@ -102,7 +88,7 @@ impl Fixture {
             environment: Vec::new(),
             args: vec![self.id.to_string()],
             attached_server_id: None,
-            host_start: start_default,
+            host_start: start,
             host_shutdown: shutdown,
             connection_open: open,
             connection_write: write,
@@ -126,72 +112,21 @@ impl Drop for Fixture {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Behavior {
-    Accept,
-    Reject,
-    Panic,
-}
-
-struct Owner {
-    id: u32,
-    state: Arc<State>,
-    behavior: Behavior,
-}
-
-impl crate::InProcessAuthOwner for Owner {
-    fn bind_startup(&self, server: u32, connection: u32) -> crate::Result<()> {
-        assert_eq!((server, connection), (self.id, self.id));
-        self.state.events.send(Event::Admission).unwrap();
-        if let Some(gate) = self.state.admission_gate.lock().take() {
-            let _ = gate.recv();
-        }
-        match self.behavior {
-            Behavior::Accept => Ok(()),
-            Behavior::Reject => Err(Error::with_message(
-                ErrorKind::InvalidConfig,
-                "the original owner was revoked",
-            )),
-            Behavior::Panic => panic!("controlled admission panic"),
-        }
-    }
-}
-
-impl Drop for Owner {
-    fn drop(&mut self) {
-        let _ = self.state.events.send(Event::OwnerDropped);
-    }
-}
-
 unsafe fn argv_id(bytes: *const u8, len: usize) -> u32 {
     let argv: Vec<String> =
         serde_json::from_slice(unsafe { std::slice::from_raw_parts(bytes, len) }).unwrap();
     argv[0].parse().unwrap()
 }
 
-unsafe extern "C" fn start_default(
-    argv: *const u8,
-    len: usize,
-    _env: *const u8,
-    _env_len: usize,
-) -> u32 {
-    let id = unsafe { argv_id(argv, len) };
-    state(id).default_starts.fetch_add(1, Ordering::SeqCst);
-    id
-}
-
-unsafe extern "C" fn start_with_owner(
-    argv: *const u8,
-    len: usize,
-    _env: *const u8,
-    _env_len: usize,
-    bind: AuthOwnerCallback,
-    data: *mut c_void,
-) -> u32 {
+unsafe extern "C" fn start(argv: *const u8, len: usize, _env: *const u8, _env_len: usize) -> u32 {
     let id = unsafe { argv_id(argv, len) };
     let state = state(id);
-    state.owner_starts.fetch_add(1, Ordering::SeqCst);
-    if unsafe { bind(data, id, id) } && state.allow_start.load(Ordering::SeqCst) {
+    state.starts.fetch_add(1, Ordering::SeqCst);
+    state.events.send(Event::Started).unwrap();
+    if let Some(gate) = state.start_gate.lock().take() {
+        let _ = gate.recv();
+    }
+    if state.allow_start.load(Ordering::SeqCst) {
         id
     } else {
         0
@@ -200,11 +135,8 @@ unsafe extern "C" fn start_with_owner(
 
 unsafe extern "C" fn shutdown(id: u32) -> bool {
     let state = state(id);
-    state.events.send(Event::Shutdown).unwrap();
-    if let Some(gate) = state.shutdown_gate.lock().take() {
-        let _ = gate.recv();
-    }
     state.shutdown_complete.store(true, Ordering::SeqCst);
+    state.events.send(Event::Shutdown).unwrap();
     true
 }
 
@@ -264,65 +196,6 @@ unsafe extern "C" fn run_ui(_id: u32, _action: u32) -> bool {
     true
 }
 
-#[tokio::test]
-async fn owner_survives_until_native_shutdown_finishes() {
-    let mut fixture = Fixture::new();
-    let transport = fixture.host(Some(Behavior::Accept)).start().await.unwrap();
-    fixture.expect(Event::Admission).await;
-    assert!(fixture.events.try_recv().is_err());
-    let (release, gate) = std_mpsc::channel();
-    *fixture.state.shutdown_gate.lock() = Some(gate);
-    let cleanup = tokio::task::spawn_blocking(move || drop(transport));
-    fixture.expect(Event::Shutdown).await;
-    assert!(fixture.events.try_recv().is_err());
-    release.send(()).unwrap();
-    fixture.expect(Event::OwnerDropped).await;
-    cleanup.await.unwrap();
-    assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
-}
-
-#[tokio::test]
-async fn client_stop_releases_owner_even_when_rpc_is_closed() {
-    let mut fixture = Fixture::new();
-    let directory = tempfile::tempdir().unwrap();
-    let transport = fixture.host(Some(Behavior::Accept)).start().await.unwrap();
-    let client = crate::Client::from_streams(
-        crate::ClientMode::CodingAgent,
-        tokio::io::empty(),
-        tokio::io::sink(),
-        directory.path().to_owned(),
-    )
-    .unwrap();
-    *client.inner.ffi_host.lock() = Some(Arc::clone(&transport.1));
-    fixture.expect(Event::Admission).await;
-    drop(transport);
-    assert!(fixture.events.try_recv().is_err());
-    client.inner.rpc.force_close();
-    let errors = client
-        .stop()
-        .await
-        .expect_err("the RPC is deliberately closed");
-    assert_eq!(errors.0.len(), 1, "{errors:?}");
-    assert!(errors.0[0].is_transport_failure(), "{errors:?}");
-    fixture.expect(Event::Shutdown).await;
-    fixture.expect(Event::OwnerDropped).await;
-    assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
-}
-
-#[tokio::test]
-async fn deferred_close_retains_owner_until_shutdown() {
-    let mut fixture = Fixture::new();
-    fixture.state.allow_close.store(false, Ordering::SeqCst);
-    let transport = fixture.host(Some(Behavior::Accept)).start().await.unwrap();
-    fixture.expect(Event::Admission).await;
-    drop(transport);
-    assert!(fixture.events.try_recv().is_err());
-    fixture.state.allow_close.store(true, Ordering::SeqCst);
-    fixture.expect(Event::Shutdown).await;
-    fixture.expect(Event::OwnerDropped).await;
-    assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
-}
-
 #[test]
 fn client_stop_waits_for_deferred_native_cleanup() {
     tokio::runtime::Builder::new_current_thread()
@@ -334,7 +207,7 @@ fn client_stop_waits_for_deferred_native_cleanup() {
             let mut fixture = Fixture::new();
             fixture.state.allow_close.store(false, Ordering::SeqCst);
             let directory = tempfile::tempdir().unwrap();
-            let transport = fixture.host(Some(Behavior::Accept)).start().await.unwrap();
+            let transport = fixture.host().start().await.unwrap();
             let client = crate::Client::from_streams(
                 crate::ClientMode::CodingAgent,
                 tokio::io::empty(),
@@ -343,7 +216,7 @@ fn client_stop_waits_for_deferred_native_cleanup() {
             )
             .unwrap();
             *client.inner.ffi_host.lock() = Some(Arc::clone(&transport.1));
-            fixture.expect(Event::Admission).await;
+            fixture.expect(Event::Started).await;
             drop(transport);
             client.inner.rpc.force_close();
 
@@ -368,7 +241,6 @@ fn client_stop_waits_for_deferred_native_cleanup() {
             };
             let errors = result.expect_err("the RPC is deliberately closed");
             let shutdown = fixture.events.try_recv();
-            let owner_dropped = fixture.events.try_recv();
 
             assert_eq!(errors.0.len(), 1, "{errors:?}");
             assert!(errors.0[0].is_transport_failure(), "{errors:?}");
@@ -377,7 +249,6 @@ fn client_stop_waits_for_deferred_native_cleanup() {
                 "Client::stop returned before its deferred native cleanup"
             );
             assert_eq!(shutdown, Ok(Event::Shutdown));
-            assert_eq!(owner_dropped, Ok(Event::OwnerDropped));
             assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
         });
 }
@@ -387,12 +258,12 @@ async fn close_protocol_peers_awaits_other_receipts_after_failure() {
     let mut parent = Fixture::new();
     let mut failed = Fixture::new();
     let mut deferred = Fixture::new();
-    let parent_host = parent.host(Some(Behavior::Accept)).start().await.unwrap();
-    let failed_peer = failed.host(Some(Behavior::Accept)).start().await.unwrap();
-    let deferred_peer = deferred.host(Some(Behavior::Accept)).start().await.unwrap();
-    parent.expect(Event::Admission).await;
-    failed.expect(Event::Admission).await;
-    deferred.expect(Event::Admission).await;
+    let parent_host = parent.host().start().await.unwrap();
+    let failed_peer = failed.host().start().await.unwrap();
+    let deferred_peer = deferred.host().start().await.unwrap();
+    parent.expect(Event::Started).await;
+    failed.expect(Event::Started).await;
+    deferred.expect(Event::Started).await;
     // Inject the failure receipt after safe cleanup rather than exhausting OS threads.
     failed_peer.1.close();
     failed_peer
@@ -433,95 +304,56 @@ async fn close_protocol_peers_awaits_other_receipts_after_failure() {
 }
 
 #[tokio::test]
-async fn cancelled_start_cleans_up_after_synchronous_admission_returns() {
+async fn cancelled_start_cleans_up_after_synchronous_host_start_returns() {
     let mut fixture = Fixture::new();
     let (release, gate) = std_mpsc::channel();
-    *fixture.state.admission_gate.lock() = Some(gate);
-    let startup = tokio::spawn(fixture.host(Some(Behavior::Accept)).start());
-    fixture.expect(Event::Admission).await;
+    *fixture.state.start_gate.lock() = Some(gate);
+    let startup = tokio::spawn(fixture.host().start());
+    fixture.expect(Event::Started).await;
     startup.abort();
     assert!(startup.await.err().unwrap().is_cancelled());
     assert!(fixture.events.try_recv().is_err());
     release.send(()).unwrap();
     fixture.expect(Event::Shutdown).await;
-    fixture.expect(Event::OwnerDropped).await;
     assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
 }
 
 #[tokio::test]
-async fn revoked_owner_and_panics_fail_closed_without_default_startup() {
-    for (behavior, message) in [
-        (Behavior::Reject, "the original owner was revoked"),
-        (Behavior::Panic, "SDK startup auth binder panicked"),
-    ] {
-        let mut fixture = Fixture::new();
-        let error = fixture.host(Some(behavior)).start().await.err().unwrap();
-        assert!(error.to_string().contains(message), "{error}");
-        fixture.expect(Event::Admission).await;
-        fixture.expect(Event::OwnerDropped).await;
-        assert_eq!(fixture.state.default_starts.load(Ordering::SeqCst), 0);
-        assert!(!fixture.state.shutdown_complete.load(Ordering::SeqCst));
-    }
-}
-
-#[tokio::test]
-async fn failed_host_start_releases_owner_without_opening_connection() {
+async fn failed_host_start_does_not_open_a_connection() {
     let mut fixture = Fixture::new();
     fixture.state.allow_start.store(false, Ordering::SeqCst);
-    let error = fixture
-        .host(Some(Behavior::Accept))
-        .start()
-        .await
-        .err()
-        .unwrap();
+    let error = fixture.host().start().await.err().unwrap();
     assert!(
         error
             .to_string()
             .contains("copilot_runtime_host_start failed"),
         "{error}"
     );
-    fixture.expect(Event::Admission).await;
-    fixture.expect(Event::OwnerDropped).await;
+    fixture.expect(Event::Started).await;
+    assert!(fixture.events.try_recv().is_err());
     assert!(!fixture.state.shutdown_complete.load(Ordering::SeqCst));
 }
 
 #[tokio::test]
-async fn failed_connection_open_shuts_down_before_owner_release() {
+async fn failed_connection_open_shuts_down_the_host() {
     let mut fixture = Fixture::new();
     fixture.state.allow_open.store(false, Ordering::SeqCst);
-    let error = fixture
-        .host(Some(Behavior::Accept))
-        .start()
-        .await
-        .err()
-        .unwrap();
+    let error = fixture.host().start().await.err().unwrap();
     assert!(
         error
             .to_string()
             .contains("copilot_runtime_connection_open failed"),
         "{error}"
     );
-    fixture.expect(Event::Admission).await;
+    fixture.expect(Event::Started).await;
     fixture.expect(Event::Shutdown).await;
-    fixture.expect(Event::OwnerDropped).await;
     assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
-}
-
-#[tokio::test]
-async fn default_start_does_not_need_auth_owner_export() {
-    let mut fixture = Fixture::new();
-    let transport = fixture.host(None).start().await.unwrap();
-    assert_eq!(fixture.state.default_starts.load(Ordering::SeqCst), 1);
-    assert_eq!(fixture.state.owner_starts.load(Ordering::SeqCst), 0);
-    drop(transport);
-    fixture.expect(Event::Shutdown).await;
-    assert!(fixture.events.try_recv().is_err());
 }
 
 #[tokio::test]
 async fn file_logging_grant_uses_exact_path_on_attached_connection() {
     let mut fixture = Fixture::new();
-    let mut host = fixture.host(None);
+    let mut host = fixture.host();
     host.attached_server_id = Some(fixture.id);
     host.file_logging_path = Some(PathBuf::from("relay/../connection.log"));
     host.file_logging_connection_admit = Some(admit_file_logging);
@@ -532,8 +364,7 @@ async fn file_logging_grant_uses_exact_path_on_attached_connection() {
             path: "relay/../connection.log".to_owned(),
         })
         .await;
-    assert_eq!(fixture.state.default_starts.load(Ordering::SeqCst), 0);
-    assert_eq!(fixture.state.owner_starts.load(Ordering::SeqCst), 0);
+    assert_eq!(fixture.state.starts.load(Ordering::SeqCst), 0);
     drop(transport);
     assert_eq!(fixture.state.close_calls.load(Ordering::SeqCst), 1);
     assert!(!fixture.state.shutdown_complete.load(Ordering::SeqCst));
@@ -543,9 +374,10 @@ async fn file_logging_grant_uses_exact_path_on_attached_connection() {
 #[tokio::test]
 async fn file_logging_grant_requires_an_explicit_path() {
     let mut fixture = Fixture::new();
-    let mut host = fixture.host(None);
+    let mut host = fixture.host();
     host.file_logging_connection_admit = Some(admit_file_logging);
     let transport = host.start().await.unwrap();
+    fixture.expect(Event::Started).await;
     assert!(fixture.events.try_recv().is_err());
     drop(transport);
     fixture.expect(Event::Shutdown).await;
@@ -553,14 +385,14 @@ async fn file_logging_grant_requires_an_explicit_path() {
 }
 
 #[tokio::test]
-async fn file_logging_grant_rejection_preserves_connection_and_owner_cleanup() {
+async fn file_logging_grant_rejection_closes_the_connection() {
     for attached in [false, true] {
         let mut fixture = Fixture::new();
         fixture
             .state
             .allow_file_logging
             .store(false, Ordering::SeqCst);
-        let mut host = fixture.host((!attached).then_some(Behavior::Accept));
+        let mut host = fixture.host();
         host.attached_server_id = attached.then_some(fixture.id);
         host.file_logging_path = Some(PathBuf::from("connection.log"));
         host.file_logging_connection_admit = Some(admit_file_logging);
@@ -572,7 +404,7 @@ async fn file_logging_grant_rejection_preserves_connection_and_owner_cleanup() {
             "{error}"
         );
         if !attached {
-            fixture.expect(Event::Admission).await;
+            fixture.expect(Event::Started).await;
         }
         fixture
             .expect(Event::FileLoggingGrant {
@@ -585,7 +417,6 @@ async fn file_logging_grant_rejection_preserves_connection_and_owner_cleanup() {
             assert!(!fixture.state.shutdown_complete.load(Ordering::SeqCst));
         } else {
             fixture.expect(Event::Shutdown).await;
-            fixture.expect(Event::OwnerDropped).await;
             assert!(fixture.state.shutdown_complete.load(Ordering::SeqCst));
         }
         assert!(fixture.events.try_recv().is_err());
@@ -606,7 +437,7 @@ async fn file_logging_grant_rejects_non_utf8_path_and_cleans_up() {
         std::ffi::OsString::from_wide(&[0xd800])
     };
     let mut fixture = Fixture::new();
-    let mut host = fixture.host(Some(Behavior::Accept));
+    let mut host = fixture.host();
     host.file_logging_path = Some(PathBuf::from(path));
     host.file_logging_connection_admit = Some(admit_file_logging);
     let error = host.start().await.err().unwrap();
@@ -616,71 +447,49 @@ async fn file_logging_grant_rejects_non_utf8_path_and_cleans_up() {
             .contains("in_process_file_logging_path must contain valid UTF-8"),
         "{error}"
     );
-    fixture.expect(Event::Admission).await;
+    fixture.expect(Event::Started).await;
     fixture.expect(Event::Shutdown).await;
-    fixture.expect(Event::OwnerDropped).await;
     assert_eq!(fixture.state.close_calls.load(Ordering::SeqCst), 1);
     assert!(fixture.events.try_recv().is_err());
 }
 
 #[tokio::test]
-async fn simultaneous_hosts_keep_independent_auth_owners() {
+async fn simultaneous_hosts_stay_independent() {
     let mut first = Fixture::new();
     let mut second = Fixture::new();
-    let (first_host, second_host) = tokio::join!(
-        first.host(Some(Behavior::Accept)).start(),
-        second.host(Some(Behavior::Accept)).start(),
-    );
+    let (first_host, second_host) = tokio::join!(first.host().start(), second.host().start());
     let first_host = first_host.unwrap();
     let second_host = second_host.unwrap();
-    first.expect(Event::Admission).await;
-    second.expect(Event::Admission).await;
+    first.expect(Event::Started).await;
+    second.expect(Event::Started).await;
     assert_ne!(first_host.1.server_id(), second_host.1.server_id());
     drop(first_host);
     first.expect(Event::Shutdown).await;
-    first.expect(Event::OwnerDropped).await;
     assert_eq!(second_host.1.server_id(), Some(second.id));
     assert!(second.events.try_recv().is_err());
     drop(second_host);
     second.expect(Event::Shutdown).await;
-    second.expect(Event::OwnerDropped).await;
 }
 
 #[test]
-fn missing_auth_owner_export_is_required_only_for_owner_startup() {
+fn an_optional_export_is_required_only_when_enabled() {
     #[cfg(unix)]
     let library: Library = libloading::os::unix::Library::this().into();
     #[cfg(windows)]
     let library: Library = libloading::os::windows::Library::this().unwrap().into();
-    let symbol = b"copilot_runtime_host_start_with_auth_owner\0";
-    let path = Path::new("runtime-without-auth-owner-export");
+    let symbol = b"copilot_runtime_file_logging_connection_admit\0";
+    let path = Path::new("runtime-without-file-logging-export");
     assert!(
-        bind_optional::<HostStartWithAuthOwnerFn>(&library, symbol, path, false)
+        bind_optional::<FileLoggingConnectionAdmitFn>(&library, symbol, path, false)
             .unwrap()
             .is_none()
     );
     let error =
-        bind_optional::<HostStartWithAuthOwnerFn>(&library, symbol, path, true).unwrap_err();
+        bind_optional::<FileLoggingConnectionAdmitFn>(&library, symbol, path, true).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("is missing an expected export (copilot_runtime_host_start_with_auth_owner)"),
-        "{error}"
-    );
-}
-
-#[tokio::test]
-async fn auth_owner_rejects_a_conflicting_client_token() {
-    let mut inprocess = crate::InProcessRuntimeOptions::new();
-    inprocess.auth_owner = Some(Arc::new(|_, _| Ok(())));
-    let options = crate::ClientOptions::new(crate::ClientMode::CodingAgent)
-        .with_runtime(crate::RuntimeConnection::for_in_process(inprocess))
-        .with_github(|group| group.with_token("ghs_independent_client_token"));
-    let error = crate::Client::start(options).await.unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("a live auth owner cannot be combined with github_token"),
+        error.to_string().contains(
+            "is missing an expected export (copilot_runtime_file_logging_connection_admit)"
+        ),
         "{error}"
     );
 }
@@ -690,7 +499,7 @@ async fn a_connection_that_ended_at_open_reads_as_ended() {
     let mut fixture = Fixture::new();
     let frame = b"Content-Length: 2\r\n\r\n{}";
     *fixture.state.ended_at_open.lock() = Some(frame.to_vec());
-    let (mut reader, shared) = fixture.host(None).start().await.unwrap();
+    let (mut reader, shared) = fixture.host().start().await.unwrap();
 
     let mut bytes = Vec::new();
     let read = tokio::time::timeout(
@@ -704,5 +513,6 @@ async fn a_connection_that_ended_at_open_reads_as_ended() {
     assert_eq!(bytes, frame);
 
     drop((reader, shared));
+    fixture.expect(Event::Started).await;
     fixture.expect(Event::Shutdown).await;
 }

@@ -162,34 +162,41 @@ func TestAhpHostWorkspacesAreForwardedInPrimaryOrder(t *testing.T) {
 		close(connectionAcquired)
 		<-continueStartup
 	}
-	requestWorkspaces := make(chan []string, 1)
+	startRequest := make(chan rpc.HostStartRequest, 1)
 	server.SetRequestHandler("host.start", func(data json.RawMessage) (json.RawMessage, *jsonrpc2.Error) {
 		var params rpc.HostStartRequest
 		if err := json.Unmarshal(data, &params); err != nil {
 			t.Error(err)
 		}
-		requestWorkspaces <- params.Workspaces
+		startRequest <- params
 		result, _ := json.Marshal(map[string]any{"hostId": params.HostID})
 		return result, nil
 	})
 	workspaces := []string{"/runtime/primary", "/runtime/additional"}
+	homeWorkingRoots := []string{"/runtime/home/repos"}
 	started := make(chan error, 1)
 	go func() {
 		_, err := client.StartAhpHost(t.Context(), &AhpHostOptions{
-			Authentication: AhpHostAuthentication{Mode: "none"},
-			LocalServer:    &rpc.HostLocalServerOptions{},
-			Workspaces:     workspaces,
+			Authentication:   AhpHostAuthentication{Mode: "none"},
+			LocalServer:      &rpc.HostLocalServerOptions{},
+			Workspaces:       workspaces,
+			HomeWorkingRoots: homeWorkingRoots,
 		})
 		started <- err
 	}()
 	awaitAhpTest(t, connectionAcquired)
 	workspaces[0] = "/runtime/replacement"
+	homeWorkingRoots[0] = "/runtime/replacement"
 	releaseStartup()
 	if err := awaitAhpTest(t, started); err != nil {
 		t.Fatal(err)
 	}
-	if got := awaitAhpTest(t, requestWorkspaces); !reflect.DeepEqual(got, []string{"/runtime/primary", "/runtime/additional"}) {
-		t.Errorf("workspaces = %v", got)
+	request := awaitAhpTest(t, startRequest)
+	if !reflect.DeepEqual(request.Workspaces, []string{"/runtime/primary", "/runtime/additional"}) {
+		t.Errorf("workspaces = %v", request.Workspaces)
+	}
+	if !reflect.DeepEqual(request.HomeWorkingRoots, []string{"/runtime/home/repos"}) {
+		t.Errorf("homeWorkingRoots = %v", request.HomeWorkingRoots)
 	}
 }
 

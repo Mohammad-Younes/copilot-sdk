@@ -64,7 +64,7 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "0.15.2",
+    version = "0.15.3",
     deps = [
         "@sdk_vendor__aead-0.6.1//:aead",
         "@sdk_vendor__aes-gcm-0.11.1//:aes_gcm",

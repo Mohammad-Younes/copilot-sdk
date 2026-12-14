@@ -23,6 +23,7 @@ public final class AhpHostOptions {
     private String computeId;
     private String workspace;
     private List<String> workspaces;
+    private List<String> homeWorkingRoots;
     private Boolean allowCreatingNewSessions;
     private HostLocalServerOptions localServer;
     private HostGitHubEnvironmentOptions githubEnvironment;
@@ -43,6 +44,7 @@ public final class AhpHostOptions {
         computeId = options.computeId;
         workspace = options.workspace;
         workspaces = options.workspaces;
+        homeWorkingRoots = options.homeWorkingRoots;
         allowCreatingNewSessions = options.allowCreatingNewSessions;
         localServer = options.localServer;
         githubEnvironment = options.githubEnvironment;
@@ -159,6 +161,28 @@ public final class AhpHostOptions {
      */
     public AhpHostOptions setWorkspaces(List<String> workspaces) {
         this.workspaces = workspaces == null ? null : List.copyOf(workspaces);
+        return this;
+    }
+
+    /**
+     * Gets the working directories admitted inside the runtime home.
+     *
+     * @return the directories, or null if none were configured
+     */
+    public List<String> getHomeWorkingRoots() {
+        return homeWorkingRoots;
+    }
+
+    /**
+     * Admits existing absolute working directories inside the runtime home. Runtime
+     * state, the catalog, and policy remain excluded.
+     *
+     * @param homeWorkingRoots
+     *            the working directories, or null to leave the home excluded
+     * @return this options object
+     */
+    public AhpHostOptions setHomeWorkingRoots(List<String> homeWorkingRoots) {
+        this.homeWorkingRoots = homeWorkingRoots == null ? null : List.copyOf(homeWorkingRoots);
         return this;
     }
 

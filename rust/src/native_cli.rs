@@ -7,11 +7,8 @@ use std::sync::{Arc, Weak};
 use parking_lot::Mutex;
 use serde_json::Value;
 use tokio::sync::mpsc;
-use tracing::Instrument;
 
-use crate::{
-    Client, ClientOptions, Error, ErrorKind, InProcessProtocolConnection, RuntimeConnection,
-};
+use crate::{Client, ClientOptions, Error, ErrorKind, RuntimeConnection};
 
 /// A runtime notification from the CLI's existing SDK connection.
 pub struct Notification {
@@ -544,30 +541,6 @@ pub(crate) fn startup_options(
     // The CLI reads its token only from its own flags and variables.
     options.in_process_ignore_inherited_sdk_token = true;
     Ok(options)
-}
-
-/// Open the original CLI stdio stream with its live process principal.
-///
-/// Attached clients and ordinary SDK peers cannot use this constructor.
-/// The returned stream owns only its connection, not its engine or CLI host.
-///
-/// ```no_run
-/// # async fn example(client: &copilot_sdk::Client) -> Result<(), copilot_sdk::Error> {
-/// let stdio = copilot_sdk::native_cli::open_stdio_connection(client).await?;
-/// stdio.close().await?;
-/// # Ok(())
-/// # }
-/// ```
-pub async fn open_stdio_connection(client: &Client) -> Result<InProcessProtocolConnection, Error> {
-    let host = client.inner.ffi_host.lock().clone().ok_or_else(|| {
-        Error::with_message(
-            ErrorKind::InvalidConfig,
-            "original stdio requires an active in-process CLI client",
-        )
-    })?;
-    crate::ffi::open_original_stdio_connection(host)
-        .instrument(tracing::debug_span!("session.timing.cli_stdio_admission"))
-        .await
 }
 
 fn finish_start<E>(

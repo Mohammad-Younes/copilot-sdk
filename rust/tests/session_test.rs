@@ -2596,6 +2596,9 @@ async fn force_stop_closes_unstarted_prepared_subscriptions() {
             .unwrap_err();
         assert!(matches!(error.kind(), RecvErrorKind::Closed), "{error:?}");
     }
+
+    client.force_stop();
+    assert!(client.pid().is_none());
 }
 
 #[tokio::test]
@@ -2730,16 +2733,6 @@ async fn replacing_router_registration_retires_only_previous_session() {
         "replacement-live"
     );
     assert!(!replacement.cancellation_token().is_cancelled());
-}
-
-#[tokio::test]
-async fn force_stop_is_idempotent_with_no_child() {
-    // Stream-based clients have no child process. force_stop should be a
-    // no-op and safe to call multiple times.
-    let (client, _server_read, _server_write) = make_client();
-    client.force_stop();
-    client.force_stop();
-    assert!(client.pid().is_none());
 }
 
 #[tokio::test]

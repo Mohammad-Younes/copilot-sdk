@@ -185,6 +185,8 @@ class AhpHostOptions:
     change process or session working directories.
     ``workspaces`` selects multiple exact absolute directories, primary first.
     It must be nonempty and cannot be combined with ``workspace``.
+    ``home_working_roots`` allows existing absolute working directories inside
+    the runtime home. Runtime state, the catalog, and policy remain excluded.
     """
 
     local_server: HostLocalServerOptions | None = None
@@ -199,6 +201,7 @@ class AhpHostOptions:
     allow_creating_new_sessions: bool | None = None
     workspace: str | None = None
     workspaces: list[str] | None = None
+    home_working_roots: list[str] | None = None
 
 
 def _validate_options(options: AhpHostOptions) -> None:
@@ -368,6 +371,7 @@ class _AhpHostManager:
             "computeId": options.compute_id,
             "workspace": options.workspace,
             "workspaces": workspaces,
+            "homeWorkingRoots": options.home_working_roots,
             "allowCreatingNewSessions": options.allow_creating_new_sessions,
             "localServer": (
                 options.local_server.to_dict() if options.local_server is not None else None

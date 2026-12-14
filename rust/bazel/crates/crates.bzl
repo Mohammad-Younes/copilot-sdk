@@ -389,7 +389,7 @@ _NORMAL_DEV_DEPENDENCIES = {
             "ahp": Label("@sdk_vendor//ahp-1.1.0"),
             "ahp-types": Label("@sdk_vendor//ahp-types-1.1.0"),
             "ahp-ws": Label("@sdk_vendor//ahp-ws-1.1.0"),
-            "hpke": Label("@sdk_vendor//hpke-0.15.2"),
+            "hpke": Label("@sdk_vendor//hpke-0.15.3"),
             "rand_chacha": Label("@sdk_vendor//rand_chacha-0.10.0"),
             "rusqlite": Label("@sdk_vendor//rusqlite-0.44.0"),
             "schemars": Label("@sdk_vendor//schemars-1.2.3"),
@@ -1387,12 +1387,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__hpke-0.15.2",
-        sha256 = "34d620bb85b79e01a3447fa82ac496a7b8e1c4e63d961c18593f0a80f2f4741b",
+        name = "sdk_vendor__hpke-0.15.3",
+        sha256 = "3b4701beb608543585b5bfe6bb8e8b3cad9ed9164146917f438d40bd02878b38",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/hpke/0.15.2/download"],
-        strip_prefix = "hpke-0.15.2",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.hpke-0.15.2.bazel"),
+        urls = ["https://static.crates.io/crates/hpke/0.15.3/download"],
+        strip_prefix = "hpke-0.15.3",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.hpke-0.15.3.bazel"),
     )
 
     maybe(
@@ -1847,12 +1847,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__openssl-macros-0.1.1",
-        sha256 = "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c",
+        name = "sdk_vendor__openssl-macros-0.1.2",
+        sha256 = "69b95b14a57dba1226deefbd9a1199f14bd1e8fbe47f87166ce2af627c8f7842",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/openssl-macros/0.1.1/download"],
-        strip_prefix = "openssl-macros-0.1.1",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.openssl-macros-0.1.1.bazel"),
+        urls = ["https://static.crates.io/crates/openssl-macros/0.1.2/download"],
+        strip_prefix = "openssl-macros-0.1.2",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.openssl-macros-0.1.2.bazel"),
     )
 
     maybe(
@@ -3449,7 +3449,7 @@ def crate_repositories():
         struct(repo = "sdk_vendor__ahp-1.1.0", is_dev_dep = True),
         struct(repo = "sdk_vendor__ahp-types-1.1.0", is_dev_dep = True),
         struct(repo = "sdk_vendor__ahp-ws-1.1.0", is_dev_dep = True),
-        struct(repo = "sdk_vendor__hpke-0.15.2", is_dev_dep = True),
+        struct(repo = "sdk_vendor__hpke-0.15.3", is_dev_dep = True),
         struct(repo = "sdk_vendor__openssl-0.10.82", is_dev_dep = True),
         struct(repo = "sdk_vendor__rand_chacha-0.10.0", is_dev_dep = True),
         struct(repo = "sdk_vendor__rusqlite-0.44.0", is_dev_dep = True),
