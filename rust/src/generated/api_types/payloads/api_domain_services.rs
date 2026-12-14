@@ -16055,6 +16055,23 @@ pub struct RuntimeHostConfiguration {
 }
 crate::record_serde::wire_record!(RuntimeHostConfiguration { additional_mcp_servers: "additionalMcpServers" if is_none, additional_plugins: "additionalPlugins" if is_none, allow_all_mcp_server_instructions: "allowAllMcpServerInstructions" if is_none, builtin_plugins: "builtinPlugins" if is_none, builtin_skills_directory: "builtinSkillsDirectory" if is_none, claim_session_on_resume: "claimSessionOnResume" if is_none, config_directory: "configDirectory" if is_none, connector_flag_environment: "connectorFlagEnvironment" if is_none, connectors_host_config_preference: "connectorsHostConfigPreference" if is_none, connectors_host_override: "connectorsHostOverride" if is_none, context_management_tools_config_preference: "contextManagementToolsConfigPreference" if is_none, context_management_tools_subagents_config_preference: "contextManagementToolsSubagentsConfigPreference" if is_none, events_log_directory: "eventsLogDirectory" if is_none, events_log_includes_subagents: "eventsLogIncludesSubagents" if is_none, exp_audience: "expAudience" if is_none, experimental_feature_flags: "experimentalFeatureFlags" if is_none, feature_flags: "featureFlags" if is_none, integration_id: "integrationId" if is_none, managed_mcp_exp_override: "managedMcpExpOverride" if is_none, managed_mcp_host_override: "managedMcpHostOverride" if is_none, mcp_apps_request_enabled: "mcpAppsRequestEnabled" if is_none, model_family: "modelFamily" if is_none, non_experimental_feature_flags: "nonExperimentalFeatureFlags" if is_none, persist_unnamed_sessions: "persistUnnamedSessions" if is_none, reject_resume_of_session_in_use: "rejectResumeOfSessionInUse" if is_none, require_managed_settings: "requireManagedSettings" if is_none, session_capabilities: "sessionCapabilities" if is_none, session_lifecycle_mode: "sessionLifecycleMode" if is_none, working_directory: "workingDirectory" if is_none });
 
+/// Forwards the runtime's own `tracing` records to the calling host.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RuntimeLogForwardRequest {
+    /// The most verbose record level to forward when forwarding starts.
+    pub max_level: FileLogLevel,
+}
+crate::record_serde::wire_record!(RuntimeLogForwardRequest {
+    max_level: "maxLevel"
+});
+
 /// An authorization URL for the host browser.
 ///
 /// <div class="warning">
@@ -18810,6 +18827,21 @@ pub struct LoggingFileOpenResult {
     pub log_id: String,
 }
 crate::record_serde::wire_record!(LoggingFileOpenResult { log_id: "logId" });
+
+/// The AHP companion log of an owned process log.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LoggingFileAhpPathResult {
+    /// The companion file, once its writer has created it. Absent before then and after close.
+    pub path: Option<String>,
+}
+crate::record_serde::wire_record!(LoggingFileAhpPathResult { path: "path" if is_none });
 
 /// A session created at the remote source and its refreshed connection snapshot.
 ///

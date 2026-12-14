@@ -70,4 +70,15 @@ public final class ServerLoggingFileApi {
         return caller.invoke("logging.file.close", params, Void.class);
     }
 
+    /**
+     * Returns the AHP companion file of an owned process log once its writer has created it, and fails with a recorded write failure. Marked internal because it exists to carry the CLI's incoming-connections log display off the napi boundary.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<FileLogAhpPathResult> ahpPath(LoggingFileAhpPathParams params) {
+        return caller.invoke("logging.file.ahpPath", params, FileLogAhpPathResult.class);
+    }
+
 }

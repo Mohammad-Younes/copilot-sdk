@@ -2565,23 +2565,21 @@ export class CopilotSession {
                             copyDefinedWorkflowAgentOption(options, opts, "workingDirectory");
                             copyDefinedWorkflowAgentOption(options, opts, "sandbox");
                             try {
-                                const response = await awaitWorkflowOperation(
-                                    () =>
-                                        sendCancellableRequest<PrivateWorkflowAgentResult>(
-                                            self.connection,
-                                            "session.workflow.agent",
-                                            {
-                                                sessionId: self.sessionId,
-                                                workflowRunId: params.runId,
-                                                executionToken: params.executionToken,
-                                                prompt,
-                                                opts,
-                                                ...(includeUsage && { includeUsage: true }),
-                                            },
-                                            options.signal
-                                        ),
-                                    controller.signal
-                                );
+                                const response =
+                                    await sendCancellableRequest<PrivateWorkflowAgentResult>(
+                                        self.connection,
+                                        "session.workflow.agent",
+                                        {
+                                            sessionId: self.sessionId,
+                                            workflowRunId: params.runId,
+                                            executionToken: params.executionToken,
+                                            prompt,
+                                            opts,
+                                            ...(includeUsage && { includeUsage: true }),
+                                        },
+                                        options.signal
+                                    );
+                                throwIfWorkflowAborted(controller.signal);
                                 return includeUsage
                                     ? {
                                           result: response.result ?? null,
@@ -2590,6 +2588,12 @@ export class CopilotSession {
                                       }
                                     : (response.result ?? null);
                             } catch (error) {
+                                if (
+                                    error instanceof ResponseError &&
+                                    error.data?.code === "workflow_run_stopped"
+                                ) {
+                                    throwIfWorkflowAborted(controller.signal);
+                                }
                                 if (
                                     !controller.signal.aborted &&
                                     error instanceof ResponseError &&

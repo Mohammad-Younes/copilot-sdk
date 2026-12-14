@@ -18,6 +18,8 @@ use crate::types::SessionId;
 pub mod rpc_methods {
     /// `providers.resolveContext`
     pub const PROVIDERS_RESOLVECONTEXT: &str = "providers.resolveContext";
+    /// `logging.runtime.forward`
+    pub const LOGGING_RUNTIME_FORWARD: &str = "logging.runtime.forward";
     /// `ahp.connections.createSession`
     pub const AHP_CONNECTIONS_CREATESESSION: &str = "ahp.connections.createSession";
     /// `ahp.connections.selectSession`
@@ -2079,6 +2081,23 @@ pub struct ProviderContextResolveResult {
     pub warnings: Vec<String>,
 }
 crate::record_serde::wire_record!(ProviderContextResolveResult { configured: "configured", context_id: "contextId" if is_none, errors: "errors", ghes_credentials_ignored_offline_off: "ghesCredentialsIgnoredOfflineOff", is_ghes: "isGhes", model_id: "modelId" if is_none, warnings: "warnings" });
+
+/// Forwards the runtime's own `tracing` records to the calling host.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct RuntimeLogForwardRequest {
+    /// The most verbose record level to forward when forwarding starts.
+    pub max_level: FileLogLevel,
+}
+crate::record_serde::wire_record!(RuntimeLogForwardRequest {
+    max_level: "maxLevel"
+});
 
 /// Existing result of the sandbox operation on its original transport owner.
 ///
@@ -4377,6 +4396,55 @@ impl<'de> Deserialize<'de> for CatalogReleasableHandleKind {
         Ok(match index {
             0 => Self::Candidate,
             1 => Self::Plan,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Verbosity for a runtime-owned file logger.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum FileLogLevel {
+    /// Disables level-filtered records. Unconditional log operations still write.
+    #[serde(rename = "none")]
+    None,
+    /// Includes error records.
+    #[serde(rename = "error")]
+    Error,
+    /// Includes error, warning, and notice records.
+    #[serde(rename = "warning")]
+    Warning,
+    /// Includes informational records and higher severities.
+    #[serde(rename = "info")]
+    Info,
+    /// Includes debug records and higher severities.
+    #[serde(rename = "debug")]
+    Debug,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for FileLogLevel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "FileLogLevel",
+            &["none", "error", "warning", "info", "debug", "Unknown"],
+            Some(5),
+        )?;
+        Ok(match index {
+            0 => Self::None,
+            1 => Self::Error,
+            2 => Self::Warning,
+            3 => Self::Info,
+            4 => Self::Debug,
             _ => Self::Unknown,
         })
     }

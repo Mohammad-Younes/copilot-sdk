@@ -12040,6 +12040,55 @@ impl<'de> Deserialize<'de> for ExternalToolTextResultForLlmBinaryResultsForLlmTy
     }
 }
 
+/// Verbosity for a runtime-owned file logger.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum FileLogLevel {
+    /// Disables level-filtered records. Unconditional log operations still write.
+    #[serde(rename = "none")]
+    None,
+    /// Includes error records.
+    #[serde(rename = "error")]
+    Error,
+    /// Includes error, warning, and notice records.
+    #[serde(rename = "warning")]
+    Warning,
+    /// Includes informational records and higher severities.
+    #[serde(rename = "info")]
+    Info,
+    /// Includes debug records and higher severities.
+    #[serde(rename = "debug")]
+    Debug,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for FileLogLevel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "FileLogLevel",
+            &["none", "error", "warning", "info", "debug", "Unknown"],
+            Some(5),
+        )?;
+        Ok(match index {
+            0 => Self::None,
+            1 => Self::Error,
+            2 => Self::Warning,
+            3 => Self::Info,
+            4 => Self::Debug,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 /// Original proposal generation trigger.
 ///
 /// <div class="warning">

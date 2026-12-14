@@ -10655,6 +10655,16 @@ type FetchTransportErrorData struct {
 	PermanentRequestFailure bool `json:"permanentRequestFailure"`
 }
 
+// The AHP companion log of an owned process log.
+// Experimental: FileLogAhpPathResult is part of an experimental API and may change or be
+// removed.
+// Internal: FileLogAhpPathResult is an internal SDK API and is not part of the public
+// surface.
+type FileLogAhpPathResult struct {
+	// The companion file, once its writer has created it. Absent before then and after close.
+	Path *string `json:"path,omitempty"`
+}
+
 // Opens the exact output target granted by the native host, never a request-selected path.
 // Experimental: FileLogOpenRequest is part of an experimental API and may change or be
 // removed.
@@ -16339,6 +16349,16 @@ type LoggedInUser struct {
 	Login string `json:"login"`
 }
 
+// The AHP companion log of an owned process log.
+// Experimental: LoggingFileAhpPathResult is part of an experimental API and may change or
+// be removed.
+// Internal: LoggingFileAhpPathResult is an internal SDK API and is not part of the public
+// surface.
+type LoggingFileAhpPathResult struct {
+	// The companion file, once its writer has created it. Absent before then and after close.
+	Path *string `json:"path,omitempty"`
+}
+
 // Experimental: LoggingFileCloseResult is part of an experimental API and may change or be
 // removed.
 type LoggingFileCloseResult struct {
@@ -16358,6 +16378,13 @@ type LoggingFileOpenResult struct {
 // Experimental: LoggingFileWriteResult is part of an experimental API and may change or be
 // removed.
 type LoggingFileWriteResult struct {
+}
+
+// Experimental: LoggingRuntimeForwardResult is part of an experimental API and may change
+// or be removed.
+// Internal: LoggingRuntimeForwardResult is an internal SDK API and is not part of the
+// public surface.
+type LoggingRuntimeForwardResult struct {
 }
 
 // Message text, optional severity level, persistence flag, optional follow-up URL, and
@@ -32152,6 +32179,16 @@ type RuntimeHostSessionCleanupResult struct {
 // Internal: RuntimeHostSessionClosedResult is an internal SDK API and is not part of the
 // public surface.
 type RuntimeHostSessionClosedResult struct {
+}
+
+// Forwards the runtime's own `tracing` records to the calling host.
+// Experimental: RuntimeLogForwardRequest is part of an experimental API and may change or
+// be removed.
+// Internal: RuntimeLogForwardRequest is an internal SDK API and is not part of the public
+// surface.
+type RuntimeLogForwardRequest struct {
+	// The most verbose record level to forward when forwarding starts.
+	MaxLevel FileLogLevel `json:"maxLevel"`
 }
 
 // An authorization URL for the host browser.
@@ -66046,6 +66083,73 @@ func (a *InternalServerInstructionsAPI) GetInitPrompt(ctx context.Context) (*Ins
 	return &result, nil
 }
 
+// Experimental: InternalServerLoggingAPI contains experimental APIs that may change or be
+// removed.
+type InternalServerLoggingAPI internalServerAPI
+
+// Experimental: InternalServerLoggingFileAPI contains experimental APIs that may change or
+// be removed.
+type InternalServerLoggingFileAPI internalServerAPI
+
+// AhpPath returns the AHP companion file of an owned process log once its writer has
+// created it, and fails with a recorded write failure. Marked internal because it exists to
+// carry the CLI's incoming-connections log display off the napi boundary.
+//
+// RPC method: logging.file.ahpPath.
+//
+// Parameters: Identifies a file logger owned by the originating SDK connection generation.
+//
+// Returns: The AHP companion log of an owned process log.
+// Internal: AhpPath is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalServerLoggingFileAPI) AhpPath(ctx context.Context, params *FileLogResource) (*LoggingFileAhpPathResult, error) {
+	raw, err := a.client.Request(ctx, "logging.file.ahpPath", params)
+	if err != nil {
+		return nil, err
+	}
+	var result LoggingFileAhpPathResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Experimental: File returns experimental APIs that may change or be removed.
+func (s *InternalServerLoggingAPI) File() *InternalServerLoggingFileAPI {
+	return (*InternalServerLoggingFileAPI)(s)
+}
+
+// Experimental: InternalServerLoggingRuntimeAPI contains experimental APIs that may change
+// or be removed.
+type InternalServerLoggingRuntimeAPI internalServerAPI
+
+// Forward starts forwarding the runtime's own tracing records to the trusted CLI host as
+// log host events, for a host that has no runtime-written process log. The first call sets
+// the level; later calls do nothing. Marked internal because it exists to carry the CLI's
+// runtime log sink off the napi boundary.
+//
+// RPC method: logging.runtime.forward.
+//
+// Parameters: Forwards the runtime's own `tracing` records to the calling host.
+// Internal: Forward is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalServerLoggingRuntimeAPI) Forward(ctx context.Context, params *RuntimeLogForwardRequest) (*LoggingRuntimeForwardResult, error) {
+	raw, err := a.client.Request(ctx, "logging.runtime.forward", params)
+	if err != nil {
+		return nil, err
+	}
+	var result LoggingRuntimeForwardResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Experimental: Runtime returns experimental APIs that may change or be removed.
+func (s *InternalServerLoggingAPI) Runtime() *InternalServerLoggingRuntimeAPI {
+	return (*InternalServerLoggingRuntimeAPI)(s)
+}
+
 // Experimental: InternalServerManagedSettingsAPI contains experimental APIs that may change
 // or be removed.
 type InternalServerManagedSettingsAPI internalServerAPI
@@ -70502,6 +70606,7 @@ type InternalServerRPC struct {
 	Hooks            *InternalServerHooksAPI
 	Host             *InternalServerHostAPI
 	Instructions     *InternalServerInstructionsAPI
+	Logging          *InternalServerLoggingAPI
 	ManagedSettings  *InternalServerManagedSettingsAPI
 	MCP              *InternalServerMCPAPI
 	MCPSource        *InternalServerMCPSourceAPI
@@ -70581,6 +70686,7 @@ func NewInternalServerRPC(client *jsonrpc2.Client) *InternalServerRPC {
 	r.Hooks = (*InternalServerHooksAPI)(&r.common)
 	r.Host = (*InternalServerHostAPI)(&r.common)
 	r.Instructions = (*InternalServerInstructionsAPI)(&r.common)
+	r.Logging = (*InternalServerLoggingAPI)(&r.common)
 	r.ManagedSettings = (*InternalServerManagedSettingsAPI)(&r.common)
 	r.MCP = (*InternalServerMCPAPI)(&r.common)
 	r.MCPSource = (*InternalServerMCPSourceAPI)(&r.common)

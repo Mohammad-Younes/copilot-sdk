@@ -60,6 +60,13 @@ impl<'a> ClientRpc<'a> {
         }
     }
 
+    /// `logging.*` sub-namespace.
+    pub fn logging(&self) -> ClientRpcLogging<'a> {
+        ClientRpcLogging {
+            client: self.client,
+        }
+    }
+
     /// `mcpSource.*` sub-namespace.
     pub fn mcp_source(&self) -> ClientRpcMcpSource<'a> {
         ClientRpcMcpSource {
@@ -1016,6 +1023,53 @@ impl<'a> ClientRpcCatalog<'a> {
         self.client
             .call_typed(rpc_methods::CATALOG_RELEASEHANDLES, Some(wire_params))
             .await
+    }
+}
+
+/// `logging.*` RPCs.
+#[derive(Clone, Copy)]
+pub struct ClientRpcLogging<'a> {
+    pub(crate) client: &'a Client,
+}
+
+impl<'a> ClientRpcLogging<'a> {
+    /// `logging.runtime.*` sub-namespace.
+    pub fn runtime(&self) -> ClientRpcLoggingRuntime<'a> {
+        ClientRpcLoggingRuntime {
+            client: self.client,
+        }
+    }
+}
+
+/// `logging.runtime.*` RPCs.
+#[derive(Clone, Copy)]
+pub struct ClientRpcLoggingRuntime<'a> {
+    pub(crate) client: &'a Client,
+}
+
+impl<'a> ClientRpcLoggingRuntime<'a> {
+    /// Starts forwarding the runtime's own tracing records to the trusted CLI host as log host events, for a host that has no runtime-written process log. The first call sets the level; later calls do nothing. Marked internal because it exists to carry the CLI's runtime log sink off the napi boundary.
+    ///
+    /// Wire method: `logging.runtime.forward`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Forwards the runtime's own `tracing` records to the calling host.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn forward(&self, params: RuntimeLogForwardRequest) -> Result<(), Error> {
+        let wire_params = serde_json::to_value(params)?;
+        let _: serde::de::IgnoredAny = self
+            .client
+            .call_typed(rpc_methods::LOGGING_RUNTIME_FORWARD, Some(wire_params))
+            .await?;
+        Ok(())
     }
 }
 

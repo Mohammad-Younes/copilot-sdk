@@ -15204,6 +15204,34 @@ internal sealed class LoggingFileCloseRequest
     public string LogId { get; set; } = string.Empty;
 }
 
+/// <summary>The AHP companion log of an owned process log.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class LoggingFileAhpPathResult
+{
+    /// <summary>The companion file, once its writer has created it. Absent before then and after close.</summary>
+    [JsonPropertyName("path")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Path { get; set; }
+}
+
+/// <summary>Identifies a file logger owned by the originating SDK connection generation.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class LoggingFileAhpPathRequest
+{
+    /// <summary>Opaque identifier returned by logging.file.open.</summary>
+    [JsonPropertyName("logId")]
+    public string LogId { get; set; } = string.Empty;
+}
+
+/// <summary>Forwards the runtime's own `tracing` records to the calling host.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class LoggingRuntimeForwardRequest
+{
+    /// <summary>The most verbose record level to forward when forwarding starts.</summary>
+    [JsonPropertyName("maxLevel")]
+    public FileLogLevel MaxLevel { get; set; }
+}
+
 /// <summary>A session created at the remote source and its refreshed connection snapshot.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class AhpConnectionsCreateSessionResult
@@ -88686,6 +88714,12 @@ public sealed class ServerLoggingApi
         field ??
         Interlocked.CompareExchange(ref field, new(_rpc), null) ??
         field;
+
+    /// <summary>Runtime APIs.</summary>
+    internal ServerLoggingRuntimeApi Runtime =>
+        field ??
+        Interlocked.CompareExchange(ref field, new(_rpc), null) ??
+        field;
 }
 
 /// <summary>Provides server-scoped LoggingFile APIs.</summary>
@@ -88746,6 +88780,39 @@ public sealed class ServerLoggingFileApi
 
         var request = new LoggingFileCloseRequest { LogId = logId };
         await CopilotClient.InvokeRpcAsync(_rpc, "logging.file.close", [request], cancellationToken);
+    }
+
+    /// <summary>Returns the AHP companion file of an owned process log once its writer has created it, and fails with a recorded write failure. Marked internal because it exists to carry the CLI's incoming-connections log display off the napi boundary.</summary>
+    /// <param name="logId">Opaque identifier returned by logging.file.open.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>The AHP companion log of an owned process log.</returns>
+    internal async Task<LoggingFileAhpPathResult> AhpPathAsync(string logId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(logId);
+
+        var request = new LoggingFileAhpPathRequest { LogId = logId };
+        return await CopilotClient.InvokeRpcAsync<LoggingFileAhpPathResult>(_rpc, "logging.file.ahpPath", [request], cancellationToken);
+    }
+}
+
+/// <summary>Provides server-scoped LoggingRuntime APIs.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class ServerLoggingRuntimeApi
+{
+    private readonly JsonRpc _rpc;
+
+    internal ServerLoggingRuntimeApi(JsonRpc rpc)
+    {
+        _rpc = rpc;
+    }
+
+    /// <summary>Starts forwarding the runtime's own tracing records to the trusted CLI host as log host events, for a host that has no runtime-written process log. The first call sets the level; later calls do nothing. Marked internal because it exists to carry the CLI's runtime log sink off the napi boundary.</summary>
+    /// <param name="maxLevel">The most verbose record level to forward when forwarding starts.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    internal async Task ForwardAsync(FileLogLevel maxLevel, CancellationToken cancellationToken = default)
+    {
+        var request = new LoggingRuntimeForwardRequest { MaxLevel = maxLevel };
+        await CopilotClient.InvokeRpcAsync(_rpc, "logging.runtime.forward", [request], cancellationToken);
     }
 }
 
@@ -104390,11 +104457,14 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(LogRequest))]
 [JsonSerializable(typeof(LogResult))]
 [JsonSerializable(typeof(LoggedInUser))]
+[JsonSerializable(typeof(LoggingFileAhpPathRequest))]
+[JsonSerializable(typeof(LoggingFileAhpPathResult))]
 [JsonSerializable(typeof(LoggingFileCloseRequest))]
 [JsonSerializable(typeof(LoggingFileFlushRequest))]
 [JsonSerializable(typeof(LoggingFileOpenRequest))]
 [JsonSerializable(typeof(LoggingFileOpenResult))]
 [JsonSerializable(typeof(LoggingFileWriteRequest))]
+[JsonSerializable(typeof(LoggingRuntimeForwardRequest))]
 [JsonSerializable(typeof(LspConfigurationProblem))]
 [JsonSerializable(typeof(LspInitializeRequest))]
 [JsonSerializable(typeof(LspListRequest))]

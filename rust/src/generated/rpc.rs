@@ -8980,6 +8980,13 @@ impl<'a> ClientRpcLogging<'a> {
             client: self.client,
         }
     }
+
+    /// `logging.runtime.*` sub-namespace.
+    pub(crate) fn runtime(&self) -> ClientRpcLoggingRuntime<'a> {
+        ClientRpcLoggingRuntime {
+            client: self.client,
+        }
+    }
 }
 
 /// `logging.file.*` RPCs.
@@ -9083,6 +9090,67 @@ impl<'a> ClientRpcLoggingFile<'a> {
         let _: serde::de::IgnoredAny = self
             .client
             .call_typed(rpc_methods::LOGGING_FILE_CLOSE, Some(wire_params))
+            .await?;
+        Ok(())
+    }
+
+    /// Returns the AHP companion file of an owned process log once its writer has created it, and fails with a recorded write failure. Marked internal because it exists to carry the CLI's incoming-connections log display off the napi boundary.
+    ///
+    /// Wire method: `logging.file.ahpPath`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Identifies a file logger owned by the originating SDK connection generation.
+    ///
+    /// # Returns
+    ///
+    /// The AHP companion log of an owned process log.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn ahp_path(
+        &self,
+        params: FileLogResource,
+    ) -> Result<FileLogAhpPathResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::LOGGING_FILE_AHPPATH, Some(wire_params))
+            .await
+    }
+}
+
+/// `logging.runtime.*` RPCs.
+#[derive(Clone, Copy)]
+pub(crate) struct ClientRpcLoggingRuntime<'a> {
+    pub(crate) client: &'a Client,
+}
+
+impl<'a> ClientRpcLoggingRuntime<'a> {
+    /// Starts forwarding the runtime's own tracing records to the trusted CLI host as log host events, for a host that has no runtime-written process log. The first call sets the level; later calls do nothing. Marked internal because it exists to carry the CLI's runtime log sink off the napi boundary.
+    ///
+    /// Wire method: `logging.runtime.forward`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Forwards the runtime's own `tracing` records to the calling host.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn forward(&self, params: RuntimeLogForwardRequest) -> Result<(), Error> {
+        let wire_params = serde_json::to_value(params)?;
+        let _: serde::de::IgnoredAny = self
+            .client
+            .call_typed(rpc_methods::LOGGING_RUNTIME_FORWARD, Some(wire_params))
             .await?;
         Ok(())
     }

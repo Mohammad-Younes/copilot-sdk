@@ -263,6 +263,17 @@ def test_rpc_additions_preserve_positional_arguments(field, value):
     assert parameters[field].kind == Parameter.KEYWORD_ONLY
 
 
+def test_internal_logging_types_stay_outside_rpc_aggregate():
+    # A required aggregate field would break RPC(...) and RPC.from_dict calls written before it.
+    parameters = signature(RPC).parameters
+    assert "file_log_ahp_path_result" not in parameters
+    assert "runtime_log_forward_request" not in parameters
+    assert generated_rpc._FileLogAhpPathResult.from_dict({"path": "ahp.log"}).path == "ahp.log"
+    for name in ("FileLogAhpPathResult", "RuntimeLogForwardRequest"):
+        assert name not in generated_rpc.__all__
+        assert not hasattr(generated_rpc, name)
+
+
 @pytest.mark.parametrize(
     ("field", "wire_name", "value"),
     [

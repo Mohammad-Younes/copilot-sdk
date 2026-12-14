@@ -22,11 +22,14 @@ public final class ServerLoggingApi {
 
     /** API methods for the {@code logging.file} sub-namespace. */
     public final ServerLoggingFileApi file;
+    /** API methods for the {@code logging.runtime} sub-namespace. */
+    final ServerLoggingRuntimeApi runtime;
 
     /** @param caller the RPC transport function */
     ServerLoggingApi(RpcCaller caller) {
         this.caller = caller;
         this.file = new ServerLoggingFileApi(caller);
+        this.runtime = new ServerLoggingRuntimeApi(caller);
     }
 
 }

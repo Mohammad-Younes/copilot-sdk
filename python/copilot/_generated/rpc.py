@@ -40638,6 +40638,27 @@ class _ModelListWatchOutcomeType(Enum):
 # Internal: this type is an internal SDK API and is not part of the public surface.
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
+class _FileLogAhpPathResult:
+    """The AHP companion log of an owned process log."""
+
+    path: str | None = None
+    """The companion file, once its writer has created it. Absent before then and after close."""
+
+    @staticmethod
+    def from_dict(obj: Any) -> '_FileLogAhpPathResult':
+        assert isinstance(obj, dict)
+        path = from_union([from_str, from_none], obj.get("path"))
+        return _FileLogAhpPathResult(path)
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        if self.path is not None:
+            result["path"] = from_union([from_str, from_none], self.path)
+        return result
+
+# Internal: this type is an internal SDK API and is not part of the public surface.
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
 class _ForgeProposalBinaryBeforeRequest:
     """Proposal identifier whose exact binary before-generation capture is requested."""
 
@@ -49502,6 +49523,26 @@ class FileLogOpenRequest:
             result["level"] = from_union([lambda x: to_enum(FileLogLevel, x), from_none], self.level)
         if self.secret_values is not None:
             result["secretValues"] = from_union([lambda x: from_list(from_str, x), from_none], self.secret_values)
+        return result
+
+# Internal: this type is an internal SDK API and is not part of the public surface.
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class _RuntimeLogForwardRequest:
+    """Forwards the runtime's own `tracing` records to the calling host."""
+
+    max_level: FileLogLevel
+    """The most verbose record level to forward when forwarding starts."""
+
+    @staticmethod
+    def from_dict(obj: Any) -> '_RuntimeLogForwardRequest':
+        assert isinstance(obj, dict)
+        max_level = FileLogLevel(obj.get("maxLevel"))
+        return _RuntimeLogForwardRequest(max_level)
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["maxLevel"] = to_enum(FileLogLevel, self.max_level)
         return result
 
 # Experimental: this type is part of an experimental API and may change or be removed.
@@ -109743,6 +109784,36 @@ class _InternalServerProvidersApi:
 
 
 # Experimental: this API group is experimental and may change or be removed.
+class _InternalServerLoggingFileApi:
+    def __init__(self, client: "JsonRpcClient"):
+        self._client = client
+
+    async def _ahp_path(self, params: FileLogResource, *, timeout: float | None = None) -> _FileLogAhpPathResult:
+        "Returns the AHP companion file of an owned process log once its writer has created it, and fails with a recorded write failure. Marked internal because it exists to carry the CLI's incoming-connections log display off the napi boundary.\n\nArgs:\n    params: Identifies a file logger owned by the originating SDK connection generation.\n\nReturns:\n    The AHP companion log of an owned process log.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        params_dict = {k: v for k, v in params.to_dict().items() if v is not None or k in ["logId"]}
+        return _FileLogAhpPathResult.from_dict(await self._client.request("logging.file.ahpPath", params_dict, **_timeout_kwargs(timeout)))
+
+
+# Experimental: this API group is experimental and may change or be removed.
+class _InternalServerLoggingRuntimeApi:
+    def __init__(self, client: "JsonRpcClient"):
+        self._client = client
+
+    async def _forward(self, params: _RuntimeLogForwardRequest, *, timeout: float | None = None) -> None:
+        "Starts forwarding the runtime's own tracing records to the trusted CLI host as log host events, for a host that has no runtime-written process log. The first call sets the level; later calls do nothing. Marked internal because it exists to carry the CLI's runtime log sink off the napi boundary.\n\nArgs:\n    params: Forwards the runtime's own `tracing` records to the calling host.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        params_dict = {k: v for k, v in params.to_dict().items() if v is not None or k in ["maxLevel"]}
+        await self._client.request("logging.runtime.forward", params_dict, **_timeout_kwargs(timeout))
+
+
+# Experimental: this API group is experimental and may change or be removed.
+class _InternalServerLoggingApi:
+    def __init__(self, client: "JsonRpcClient"):
+        self._client = client
+        self.file = _InternalServerLoggingFileApi(client)
+        self.runtime = _InternalServerLoggingRuntimeApi(client)
+
+
+# Experimental: this API group is experimental and may change or be removed.
 class _InternalServerAhpConnectionsApi:
     def __init__(self, client: "JsonRpcClient"):
         self._client = client
@@ -111009,6 +111080,7 @@ class _InternalServerRpc:
         self.debug = _InternalServerDebugApi(client)
         self.git = _InternalServerGitApi(client)
         self.providers = _InternalServerProvidersApi(client)
+        self.logging = _InternalServerLoggingApi(client)
         self.ahp = _InternalServerAhpApi(client)
         self.sandbox = _InternalServerSandboxApi(client)
         self.permissions = _InternalServerPermissionsApi(client)

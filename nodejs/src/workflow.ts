@@ -319,7 +319,12 @@ export interface WorkflowContext<TArgs extends JsonValue = JsonValue> {
     readonly runId: string;
     /** Opaque references to the custom agents declared by this workflow. */
     readonly agents: Readonly<Record<string, WorkflowAgentReference>>;
-    /** Spawn and await one workflow-scoped subagent. */
+    /**
+     * Spawn and await one workflow-scoped subagent. Root cancellation retains
+     * this wait until the runtime replies, so callback cleanup cannot race the
+     * invocation's cancellation acknowledgment, then rejects with AbortError
+     * for a normal stop. Other runtime failures remain errors.
+     */
     agent(prompt: string, options?: WorkflowAgentOptions): Promise<unknown>;
     /** Memoize an arbitrary producer under a stable author-supplied key. */
     step(

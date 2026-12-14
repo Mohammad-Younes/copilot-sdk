@@ -26132,6 +26132,20 @@ export interface FetchTransportErrorData {
   networkError: boolean;
 }
 /**
+ * The AHP companion log of an owned process log.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "FileLogAhpPathResult".
+ */
+/** @experimental */
+/** @internal */
+export interface FileLogAhpPathResult {
+  /**
+   * The companion file, once its writer has created it. Absent before then and after close.
+   */
+  path?: string;
+}
+/**
  * Opens the exact output target granted by the native host, never a request-selected path.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -49885,6 +49899,20 @@ export interface RuntimeHostExpAudience {
   firstLaunchAtMillis?: number;
 }
 /**
+ * Forwards the runtime's own `tracing` records to the calling host.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "RuntimeLogForwardRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface RuntimeLogForwardRequest {
+  /**
+   * The most verbose record level to forward when forwarding starts.
+   */
+  maxLevel: FileLogLevel;
+}
+/**
  * An authorization URL for the host browser.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -67481,6 +67509,47 @@ export interface LoggingFileCloseRequest {
   logId: string;
 }
 /**
+ * The AHP companion log of an owned process log.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "LoggingFileAhpPathResult".
+ */
+/** @experimental */
+/** @internal */
+export interface LoggingFileAhpPathResult {
+  /**
+   * The companion file, once its writer has created it. Absent before then and after close.
+   */
+  path?: string;
+}
+/**
+ * Identifies a file logger owned by the originating SDK connection generation.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "LoggingFileAhpPathRequest".
+ */
+/** @experimental */
+export interface LoggingFileAhpPathRequest {
+  /**
+   * Opaque identifier returned by logging.file.open.
+   */
+  logId: string;
+}
+/**
+ * Forwards the runtime's own `tracing` records to the calling host.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "LoggingRuntimeForwardRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface LoggingRuntimeForwardRequest {
+  /**
+   * The most verbose record level to forward when forwarding starts.
+   */
+  maxLevel: FileLogLevel;
+}
+/**
  * A session created at the remote source and its refreshed connection snapshot.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -75826,6 +75895,31 @@ export function createInternalServerRpc(connection: MessageConnection) {
              */
             resolveContext: async (params: ProvidersResolveContextRequest): Promise<ProvidersResolveContextResult> =>
                 connection.sendRequest("providers.resolveContext", params),
+        },
+        /** @experimental */
+        logging: {
+            /** @experimental */
+            file: {
+                /**
+                 * Returns the AHP companion file of an owned process log once its writer has created it, and fails with a recorded write failure. Marked internal because it exists to carry the CLI's incoming-connections log display off the napi boundary.
+                 *
+                 * @param params Identifies a file logger owned by the originating SDK connection generation.
+                 *
+                 * @returns The AHP companion log of an owned process log.
+                 */
+                ahpPath: async (params: LoggingFileAhpPathRequest): Promise<LoggingFileAhpPathResult> =>
+                    connection.sendRequest("logging.file.ahpPath", params),
+            },
+            /** @experimental */
+            runtime: {
+                /**
+                 * Starts forwarding the runtime's own tracing records to the trusted CLI host as log host events, for a host that has no runtime-written process log. The first call sets the level; later calls do nothing. Marked internal because it exists to carry the CLI's runtime log sink off the napi boundary.
+                 *
+                 * @param params Forwards the runtime's own `tracing` records to the calling host.
+                 */
+                forward: async (params: LoggingRuntimeForwardRequest): Promise<void> =>
+                    connection.sendRequest("logging.runtime.forward", params),
+            },
         },
         /** @experimental */
         ahp: {
