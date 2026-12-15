@@ -1115,6 +1115,9 @@ func (*SessionCanvasRemovedData) Type() SessionEventType { return SessionEventTy
 type HumanResponseRecordedData struct {
 	// Controlled actor provenance established at response ingress.
 	Actor HumanResponseActor `json:"actor"`
+	// True when Next Action Prediction answered for the user in autopilot mode, so a client can show the answer as its assistant's.
+	// Experimental: Predicted is part of an experimental API and may change or be removed.
+	Predicted *bool `json:"predicted,omitempty"`
 	// Request ID of the runtime-owned question or plan review.
 	RequestID string `json:"requestId"`
 	// Typed request and response payload.

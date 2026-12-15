@@ -3100,6 +3100,7 @@ func (r HumanResponseRecordedResponseUserInput) MarshalJSON() ([]byte, error) {
 func (r *HumanResponseRecordedData) UnmarshalJSON(data []byte) error {
 	type rawHumanResponseRecordedData struct {
 		Actor      HumanResponseActor `json:"actor"`
+		Predicted  *bool              `json:"predicted,omitempty"`
 		RequestID  string             `json:"requestId"`
 		Response   json.RawMessage    `json:"response"`
 		ToolCallID *string            `json:"toolCallId,omitempty"`
@@ -3109,6 +3110,7 @@ func (r *HumanResponseRecordedData) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	r.Actor = raw.Actor
+	r.Predicted = raw.Predicted
 	r.RequestID = raw.RequestID
 	if raw.Response != nil {
 		value, err := unmarshalHumanResponseRecordedResponse(raw.Response)

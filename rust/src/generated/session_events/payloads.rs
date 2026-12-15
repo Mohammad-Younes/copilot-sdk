@@ -9565,6 +9565,16 @@ crate::record_serde::wire_record!(HumanResponseRecordedResponseExitPlanMode { ac
 pub struct HumanResponseRecordedData {
     /// Controlled actor provenance established at response ingress.
     pub actor: HumanResponseActor,
+    /// True when Next Action Prediction answered for the user in autopilot mode, so a client can show the answer as its assistant's.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub predicted: Option<bool>,
     /// Request ID of the runtime-owned question or plan review.
     pub request_id: RequestId,
     /// Typed request and response payload.

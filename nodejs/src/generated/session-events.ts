@@ -18351,6 +18351,12 @@ export interface HumanResponseRecordedData {
    */
   actor: HumanResponseActor;
   /**
+   * True when Next Action Prediction answered for the user in autopilot mode, so a client can show the answer as its assistant's.
+   *
+   * @experimental
+   */
+  predicted?: boolean;
+  /**
    * Request ID of the runtime-owned question or plan review.
    */
   requestId: string;

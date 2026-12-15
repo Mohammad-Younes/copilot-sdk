@@ -7334,6 +7334,8 @@ class HumanResponseRecordedData:
     request_id: str
     response: HumanResponseRecordedResponse
     tool_call_id: str | None = None
+    # Experimental: this field is part of an experimental API and may change or be removed.
+    predicted: bool | None = None
 
     @staticmethod
     def from_dict(obj: Any) -> "HumanResponseRecordedData":
@@ -7342,11 +7344,13 @@ class HumanResponseRecordedData:
         request_id = from_str(obj.get("requestId"))
         response = HumanResponseRecordedResponse.from_dict(obj.get("response"))
         tool_call_id = from_union([from_none, from_str], obj.get("toolCallId"))
+        predicted = from_union([from_none, from_bool], obj.get("predicted"))
         return HumanResponseRecordedData(
             actor=actor,
             request_id=request_id,
             response=response,
             tool_call_id=tool_call_id,
+            predicted=predicted,
         )
 
     def to_dict(self) -> dict:
@@ -7356,6 +7360,8 @@ class HumanResponseRecordedData:
         result["response"] = to_class(HumanResponseRecordedResponse, self.response)
         if self.tool_call_id is not None:
             result["toolCallId"] = from_union([from_none, from_str], self.tool_call_id)
+        if self.predicted is not None:
+            result["predicted"] = from_union([from_none, from_bool], self.predicted)
         return result
 
 

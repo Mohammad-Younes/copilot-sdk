@@ -32,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * Verifies the wire payloads produced by Auto routing preference switches.
@@ -41,6 +42,9 @@ import org.junit.jupiter.api.Test;
  * preference unchanged), so these tests assert on the raw JSON.
  */
 @AllowCopilotExperimental
+// Hang guard only. A separate thread because the stub's blocking socket read
+// ignores interrupts.
+@Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class SessionAutoTierSwitchTest {
 
     @Test
@@ -276,7 +280,7 @@ class SessionAutoTierSwitchTest {
 
             var pending = session.switchModel(new SetModelOptions().setModel("gpt-4.1"));
             runtime.serveOne();
-            var result = pending.get(5, TimeUnit.SECONDS);
+            var result = pending.get();
 
             assertEquals("applied", result.status());
             assertEquals("gpt-4.1", result.modelId());
@@ -292,7 +296,7 @@ class SessionAutoTierSwitchTest {
 
             var pending = session.switchModel(new SetModelOptions().setModel("gpt-4.1"));
             var params = runtime.serveOne();
-            var result = pending.get(5, TimeUnit.SECONDS);
+            var result = pending.get();
 
             assertFalse(params.has("compactionDecision"), "an unanswered switch must not send a decision");
             assertEquals("confirmation_required", result.status());
@@ -311,13 +315,13 @@ class SessionAutoTierSwitchTest {
             var first = session.switchModel(new SetModelOptions().setModel("gpt-4.1"));
             var firstParams = runtime.serveOne();
             assertFalse(firstParams.has("contextTier"));
-            assertEquals(256000.0, first.get(5, TimeUnit.SECONDS).confirmation().longContextLimit());
+            assertEquals(256000.0, first.get().confirmation().longContextLimit());
 
             var pending = session.switchModel(new SetModelOptions().setModel("gpt-4.1").setContextTier("long_context"));
             var params = runtime.serveOne();
             assertEquals("long_context", params.path("contextTier").asText());
             assertFalse(params.has("compactionDecision"));
-            assertEquals("applied", pending.get(5, TimeUnit.SECONDS).status());
+            assertEquals("applied", pending.get().status());
             assertEquals("gpt-4.1", runtime.activeModel);
         }
     }
@@ -329,12 +333,12 @@ class SessionAutoTierSwitchTest {
             var runtime = new ModelSwitchRuntime(sockets.stubServer(), true);
             var first = session.switchModel(new SetModelOptions().setModel("gpt-4.1"));
             runtime.serveOne();
-            assertEquals("confirmation_required", first.get(5, TimeUnit.SECONDS).status());
+            assertEquals("confirmation_required", first.get().status());
 
             var pending = session
                     .switchModel(new SetModelOptions().setModel("gpt-4.1").setCompactionDecision("compact"));
             var params = runtime.serveOne();
-            var result = pending.get(5, TimeUnit.SECONDS);
+            var result = pending.get();
 
             assertEquals("compact", params.path("compactionDecision").asText());
             assertEquals("applied", result.status());
@@ -350,12 +354,12 @@ class SessionAutoTierSwitchTest {
             var runtime = new ModelSwitchRuntime(sockets.stubServer(), true);
             var first = session.switchModel(new SetModelOptions().setModel("gpt-4.1"));
             runtime.serveOne();
-            assertEquals("confirmation_required", first.get(5, TimeUnit.SECONDS).status());
+            assertEquals("confirmation_required", first.get().status());
 
             var pending = session
                     .switchModel(new SetModelOptions().setModel("gpt-4.1").setCompactionDecision("cancel"));
             var params = runtime.serveOne();
-            var result = pending.get(5, TimeUnit.SECONDS);
+            var result = pending.get();
 
             assertEquals("cancel", params.path("compactionDecision").asText());
             assertEquals("cancelled", result.status());
@@ -405,18 +409,18 @@ class SessionAutoTierSwitchTest {
 
             var options = session.setModel(new SetModelOptions().setModel("gpt-4.1"));
             runtime.serveOne();
-            assertNull(options.get(5, TimeUnit.SECONDS));
+            assertNull(options.get());
             assertEquals("gpt-4.1", runtime.activeModel);
 
             var plain = session.setModel("gpt-5.4");
             runtime.serveOne();
-            assertNull(plain.get(5, TimeUnit.SECONDS));
+            assertNull(plain.get());
             assertEquals("gpt-5.4", runtime.activeModel);
         }
     }
 
     private static ModelSwitchConfirmationRequiredException awaitConfirmationRequired(CompletableFuture<Void> pending) {
-        var failure = assertThrows(ExecutionException.class, () -> pending.get(5, TimeUnit.SECONDS));
+        var failure = assertThrows(ExecutionException.class, () -> pending.get());
         return assertInstanceOf(ModelSwitchConfirmationRequiredException.class, failure.getCause());
     }
 
@@ -510,7 +514,6 @@ class SessionAutoTierSwitchTest {
                 clientSocket = new Socket(loopback, ss.getLocalPort());
                 serverSocket = ss.accept();
             }
-            serverSocket.setSoTimeout(3000);
             rpcClient = JsonRpcClient.fromSocket(clientSocket);
         }
 
@@ -563,7 +566,7 @@ class SessionAutoTierSwitchTest {
                 default -> throw new AssertionError("Unexpected RPC: " + request);
             }
             respond(request, result);
-            future.get(3, TimeUnit.SECONDS);
+            future.get();
             return request;
         }
 

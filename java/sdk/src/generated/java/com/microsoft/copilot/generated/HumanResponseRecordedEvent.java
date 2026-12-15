@@ -10,6 +10,7 @@ package com.microsoft.copilot.generated;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
@@ -41,7 +42,10 @@ public final class HumanResponseRecordedEvent extends SessionEvent {
         /** Controlled actor provenance established at response ingress. */
         @JsonProperty("actor") HumanResponseActor actor,
         /** Typed request and response payload. */
-        @JsonProperty("response") HumanResponseRecordedResponse response
+        @JsonProperty("response") HumanResponseRecordedResponse response,
+        /** True when Next Action Prediction answered for the user in autopilot mode, so a client can show the answer as its assistant's. */
+        @CopilotExperimental
+        @JsonProperty("predicted") Boolean predicted
     ) {
 
         /**
@@ -67,6 +71,7 @@ public final class HumanResponseRecordedEvent extends SessionEvent {
             private String toolCallId;
             private HumanResponseActor actor;
             private HumanResponseRecordedResponse response;
+            private Boolean predicted;
 
             /**
              * Sets the {@code requestId} property.
@@ -113,6 +118,18 @@ public final class HumanResponseRecordedEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code predicted} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            @com.microsoft.copilot.CopilotExperimental
+            public Builder predicted(Boolean value) {
+                this.predicted = value;
+                return this;
+            }
+
+            /**
              * Builds a record after checking required property presence.
              * @return a new record
              * @throws IllegalStateException if a required property is missing
@@ -122,7 +139,7 @@ public final class HumanResponseRecordedEvent extends SessionEvent {
                 if (requestId == null) throw new IllegalStateException("Missing required property: requestId");
                 if (actor == null) throw new IllegalStateException("Missing required property: actor");
                 if (response == null) throw new IllegalStateException("Missing required property: response");
-                return new HumanResponseRecordedEventData(requestId, toolCallId, actor, response);
+                return new HumanResponseRecordedEventData(requestId, toolCallId, actor, response, predicted);
             }
         }
     }

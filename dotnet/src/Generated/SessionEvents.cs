@@ -9101,6 +9101,12 @@ public sealed partial class HumanResponseRecordedData
     [JsonPropertyName("actor")]
     public required HumanResponseActor Actor { get; set; }
 
+    /// <summary>True when Next Action Prediction answered for the user in autopilot mode, so a client can show the answer as its assistant's.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("predicted")]
+    public bool? Predicted { get; set; }
+
     /// <summary>Request ID of the runtime-owned question or plan review.</summary>
     [JsonPropertyName("requestId")]
     public required string RequestId { get; set; }
