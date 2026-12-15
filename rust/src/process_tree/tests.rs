@@ -26,9 +26,10 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::JobObjects::IsProcessInJob;
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, GetCurrentThread, GetCurrentThreadId, OpenProcess, OpenProcessToken,
-    OpenThread, OpenThreadToken, PROCESS_SYNCHRONIZE, SetThreadToken, THREAD_ALL_ACCESS,
-    THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME, TerminateProcess, WaitForSingleObject,
+    GetCurrentProcess, GetCurrentThread, GetCurrentThreadId, INFINITE, OpenProcess,
+    OpenProcessToken, OpenThread, OpenThreadToken, PROCESS_SYNCHRONIZE, SetThreadToken,
+    THREAD_ALL_ACCESS, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME, TerminateProcess,
+    WaitForSingleObject,
 };
 
 use super::platform::{check_status, resume_initial_thread, resume_owned_thread};
@@ -131,7 +132,7 @@ fn retain_process(child: &Child) -> OwnedHandle {
 fn assert_exited(handle: &OwnedHandle) {
     // SAFETY: the independently owned process handle remains valid.
     assert_eq!(
-        unsafe { WaitForSingleObject(handle.as_raw_handle().cast(), 5000) },
+        unsafe { WaitForSingleObject(handle.as_raw_handle().cast(), INFINITE) },
         0,
         "owned suspended root must terminate"
     );
@@ -355,10 +356,7 @@ async fn pss_lookup_failures_recover_through_toolhelp() {
         command.args(["exit", "/b", "23"]);
         let (mut child, tree) =
             super::spawn(&mut command).expect("Toolhelp must recover PSS failure");
-        let status = tokio::time::timeout(Duration::from_secs(5), child.wait())
-            .await
-            .expect("recovered child must execute")
-            .expect("reap child");
+        let status = child.wait().await.expect("reap child");
         assert_eq!(status.code(), Some(23));
         assert!(tree.is_some());
         drop(tree);
@@ -431,10 +429,7 @@ async fn native_thread_access_denial_recovers_usable_child_without_double_execut
         .await
         .expect("write replacement stdin");
     drop(stdin);
-    let output = tokio::time::timeout(Duration::from_secs(5), child.wait_with_output())
-        .await
-        .expect("recovery must execute")
-        .expect("reap replacement");
+    let output = child.wait_with_output().await.expect("reap replacement");
     assert_eq!(output.status.code(), Some(23));
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(

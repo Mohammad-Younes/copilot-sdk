@@ -45,8 +45,6 @@ record McpResolveGitHubConfigParams(
     @JsonProperty("authInfo") Object authInfo,
     /** Existing host auth context for an explicit session credential. */
     @JsonProperty("authContextId") String authContextId,
-    /** Opaque selector for an existing host credential owner, admitted on this connection. */
-    @JsonProperty("authOwnerId") String authOwnerId,
     @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> $explicitNulls
 ) {
 
@@ -85,7 +83,6 @@ record McpResolveGitHubConfigParams(
         private Object authInfo;
         private boolean $presence8;
         private String authContextId;
-        private String authOwnerId;
 
         /**
          * Sets the {@code flags} property.
@@ -204,17 +201,6 @@ record McpResolveGitHubConfigParams(
         }
 
         /**
-         * Sets the {@code authOwnerId} property.
-         * @param value the property value
-         * @return this builder
-         * @since 2.0.0
-         */
-        public Builder authOwnerId(String value) {
-            this.authOwnerId = value;
-            return this;
-        }
-
-        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -228,7 +214,7 @@ record McpResolveGitHubConfigParams(
             if ($presence5 && workspace == null) $explicitNulls.add("workspace");
             if ($presence7 && options == null) $explicitNulls.add("options");
             if ($presence8 && authInfo == null) $explicitNulls.add("authInfo");
-            return new McpResolveGitHubConfigParams(flags, settings, session, fidesIfcEnabled, excludeGhReplaceableTools, workspace, buildConfig, options, authInfo, authContextId, authOwnerId, $explicitNulls);
+            return new McpResolveGitHubConfigParams(flags, settings, session, fidesIfcEnabled, excludeGhReplaceableTools, workspace, buildConfig, options, authInfo, authContextId, $explicitNulls);
         }
     }
 
@@ -258,7 +244,7 @@ record McpResolveGitHubConfigParams(
             if (tree.has("workspace") && tree.get("workspace").isNull()) $explicitNulls.add("workspace");
             if (tree.has("options") && tree.get("options").isNull()) $explicitNulls.add("options");
             if (tree.has("authInfo") && tree.get("authInfo").isNull()) $explicitNulls.add("authInfo");
-            return new McpResolveGitHubConfigParams(readProperty(context, tree, "flags", new com.fasterxml.jackson.core.type.TypeReference<GitHubMcpOptions>() {}), readProperty(context, tree, "settings", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "session", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "fidesIfcEnabled", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "excludeGhReplaceableTools", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "workspace", new com.fasterxml.jackson.core.type.TypeReference<McpGitHubWorkspace>() {}), readProperty(context, tree, "buildConfig", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "options", new com.fasterxml.jackson.core.type.TypeReference<GitHubMcpOptions>() {}), readProperty(context, tree, "authInfo", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "authContextId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "authOwnerId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), $explicitNulls);
+            return new McpResolveGitHubConfigParams(readProperty(context, tree, "flags", new com.fasterxml.jackson.core.type.TypeReference<GitHubMcpOptions>() {}), readProperty(context, tree, "settings", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "session", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "fidesIfcEnabled", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "excludeGhReplaceableTools", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "workspace", new com.fasterxml.jackson.core.type.TypeReference<McpGitHubWorkspace>() {}), readProperty(context, tree, "buildConfig", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "options", new com.fasterxml.jackson.core.type.TypeReference<GitHubMcpOptions>() {}), readProperty(context, tree, "authInfo", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "authContextId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), $explicitNulls);
         }
 
         private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

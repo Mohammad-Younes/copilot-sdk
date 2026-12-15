@@ -29,8 +29,6 @@ record GitHubFetchRequestParams(
     @JsonProperty("requestId") Long requestId,
     /** Session whose auth manager to use. Omission selects the process manager. */
     @JsonProperty("sessionId") String sessionId,
-    /** Opaque selector for a live host-owned credential binding. Only the owning host connection may use it. */
-    @JsonProperty("authOwnerId") String authOwnerId,
     /** HTTP method. */
     @JsonProperty("method") String method,
     /** Absolute URL on the resolved GitHub API origin. */
@@ -88,7 +86,6 @@ record GitHubFetchRequestParams(
         private Builder() {}
         private Long requestId;
         private String sessionId;
-        private String authOwnerId;
         private String method;
         private String url;
         private List<GitHubFetchHeader> headers;
@@ -127,18 +124,6 @@ record GitHubFetchRequestParams(
         @com.microsoft.copilot.CopilotExperimental
         public Builder sessionId(String value) {
             this.sessionId = value;
-            return this;
-        }
-
-        /**
-         * Sets the {@code authOwnerId} property.
-         * @param value the property value
-         * @return this builder
-         * @since 2.0.0
-         */
-        @com.microsoft.copilot.CopilotExperimental
-        public Builder authOwnerId(String value) {
-            this.authOwnerId = value;
             return this;
         }
 
@@ -346,7 +331,7 @@ record GitHubFetchRequestParams(
             if (url == null) throw new IllegalStateException("Missing required property: url");
             if (headers == null) throw new IllegalStateException("Missing required property: headers");
             if (apiName == null) throw new IllegalStateException("Missing required property: apiName");
-            return new GitHubFetchRequestParams(requestId, sessionId, authOwnerId, method, url, headers, bodyBase64, apiName, retryOptions, redirect, timeoutMs, readTimeoutMs, bodyLimitBytes, disableConnectionReuse, proxyEnv, pinnedAddresses, allowLocalhost, proxyNegotiateAuth, proxyNegotiateSpn);
+            return new GitHubFetchRequestParams(requestId, sessionId, method, url, headers, bodyBase64, apiName, retryOptions, redirect, timeoutMs, readTimeoutMs, bodyLimitBytes, disableConnectionReuse, proxyEnv, pinnedAddresses, allowLocalhost, proxyNegotiateAuth, proxyNegotiateSpn);
         }
     }
 }

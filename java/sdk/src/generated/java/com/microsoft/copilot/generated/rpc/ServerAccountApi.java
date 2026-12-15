@@ -198,7 +198,7 @@ public final class ServerAccountApi {
     }
 
     /**
-     * Resolves a path on the identity's GitHub host into an absolute URL. A bound host can instead select its live credential owner with authOwnerId; this form rejects extensions, foreign owners, and a simultaneous identity. Falls back to the public host only when neither identity nor authOwnerId is supplied.
+     * Resolves a path on the identity's GitHub host into an absolute URL. Falls back to the public host when identity is omitted.
      *
      * @apiNote This method is experimental and may change in a future version.
      * @since 1.0.0

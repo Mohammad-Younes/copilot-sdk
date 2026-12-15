@@ -29,8 +29,6 @@ import javax.annotation.processing.Generated;
 record FeatureFlagsResolveStartupGatesParams(
     /** Repository directory whose team membership the runtime resolves. */
     @JsonProperty("workingDirectory") String workingDirectory,
-    /** Existing host owner authorized for this connection. Omit to use its bound owner. */
-    @JsonProperty("authOwnerId") String authOwnerId,
     /** Explicit static overrides applied after environment and configuration. */
     @JsonProperty("flagOverrides") Map<String, Boolean> flagOverrides,
     /** Explicit experiment overrides applied after cached assignments. */
@@ -82,10 +80,9 @@ record FeatureFlagsResolveStartupGatesParams(
     public static final class Builder {
         private Builder() {}
         private String workingDirectory;
-        private String authOwnerId;
         private Map<String, Boolean> flagOverrides;
         private Object expFlagOverrides;
-        private boolean $presence3;
+        private boolean $presence2;
         private List<String> flags;
         private Boolean isStaff;
         private Boolean isExperimental;
@@ -94,7 +91,7 @@ record FeatureFlagsResolveStartupGatesParams(
         private Boolean isStaffMicrosoft;
         private Map<String, String> environment;
         private Object config;
-        private boolean $presence11;
+        private boolean $presence10;
         private Boolean streamerMode;
         private Double firstLaunchAtMillis;
         private Boolean refreshWithoutSession;
@@ -108,17 +105,6 @@ record FeatureFlagsResolveStartupGatesParams(
          */
         public Builder workingDirectory(String value) {
             this.workingDirectory = value;
-            return this;
-        }
-
-        /**
-         * Sets the {@code authOwnerId} property.
-         * @param value the property value
-         * @return this builder
-         * @since 2.0.0
-         */
-        public Builder authOwnerId(String value) {
-            this.authOwnerId = value;
             return this;
         }
 
@@ -141,7 +127,7 @@ record FeatureFlagsResolveStartupGatesParams(
          */
         public Builder expFlagOverrides(Object value) {
             this.expFlagOverrides = value;
-            this.$presence3 = true;
+            this.$presence2 = true;
             return this;
         }
 
@@ -230,7 +216,7 @@ record FeatureFlagsResolveStartupGatesParams(
          */
         public Builder config(Object value) {
             this.config = value;
-            this.$presence11 = true;
+            this.$presence10 = true;
             return this;
         }
 
@@ -292,9 +278,9 @@ record FeatureFlagsResolveStartupGatesParams(
             if (streamerMode == null) throw new IllegalStateException("Missing required property: streamerMode");
             if (refreshWithoutSession == null) throw new IllegalStateException("Missing required property: refreshWithoutSession");
             java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
-            if ($presence3 && expFlagOverrides == null) $explicitNulls.add("expFlagOverrides");
-            if ($presence11 && config == null) $explicitNulls.add("config");
-            return new FeatureFlagsResolveStartupGatesParams(workingDirectory, authOwnerId, flagOverrides, expFlagOverrides, flags, isStaff, isExperimental, isTeam, isStaffGitHub, isStaffMicrosoft, environment, config, streamerMode, firstLaunchAtMillis, refreshWithoutSession, includeTeamMembership, $explicitNulls);
+            if ($presence2 && expFlagOverrides == null) $explicitNulls.add("expFlagOverrides");
+            if ($presence10 && config == null) $explicitNulls.add("config");
+            return new FeatureFlagsResolveStartupGatesParams(workingDirectory, flagOverrides, expFlagOverrides, flags, isStaff, isExperimental, isTeam, isStaffGitHub, isStaffMicrosoft, environment, config, streamerMode, firstLaunchAtMillis, refreshWithoutSession, includeTeamMembership, $explicitNulls);
         }
     }
 
@@ -316,7 +302,7 @@ record FeatureFlagsResolveStartupGatesParams(
             java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
             if (tree.has("expFlagOverrides") && tree.get("expFlagOverrides").isNull()) $explicitNulls.add("expFlagOverrides");
             if (tree.has("config") && tree.get("config").isNull()) $explicitNulls.add("config");
-            return new FeatureFlagsResolveStartupGatesParams(readProperty(context, tree, "workingDirectory", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "authOwnerId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "flagOverrides", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Boolean>>() {}), readProperty(context, tree, "expFlagOverrides", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "flags", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "isStaff", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isExperimental", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isTeam", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isStaffGithub", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isStaffMicrosoft", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "environment", new com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {}), readProperty(context, tree, "config", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "streamerMode", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "firstLaunchAtMillis", new com.fasterxml.jackson.core.type.TypeReference<Double>() {}), readProperty(context, tree, "refreshWithoutSession", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "includeTeamMembership", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), $explicitNulls);
+            return new FeatureFlagsResolveStartupGatesParams(readProperty(context, tree, "workingDirectory", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "flagOverrides", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Boolean>>() {}), readProperty(context, tree, "expFlagOverrides", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "flags", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "isStaff", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isExperimental", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isTeam", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isStaffGithub", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isStaffMicrosoft", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "environment", new com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {}), readProperty(context, tree, "config", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "streamerMode", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "firstLaunchAtMillis", new com.fasterxml.jackson.core.type.TypeReference<Double>() {}), readProperty(context, tree, "refreshWithoutSession", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "includeTeamMembership", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), $explicitNulls);
         }
 
         private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

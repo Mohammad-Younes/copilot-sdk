@@ -425,11 +425,8 @@ type AccountGetTokenEnvVarResult struct {
 // Internal: AccountGetWebURLRequest is an internal SDK API and is not part of the public
 // surface.
 type AccountGetWebURLRequest struct {
-	// Opaque selector for a live host-owned credential binding. Cannot be combined with
-	// identity.
-	AuthOwnerID *string `json:"authOwnerId,omitempty"`
-	// Identity whose host the path resolves against. Omit both identity and authOwnerId to use
-	// the public github.com host.
+	// Identity whose host the path resolves against. Omit identity to use the public github.com
+	// host.
 	Identity *AuthIdentity `json:"identity,omitempty"`
 	// Host-relative path, without a leading slash, for example `settings/copilot/features`.
 	Path string `json:"path"`
@@ -10209,8 +10206,6 @@ type FeatureFlagsResolveResult map[string]bool
 // Internal: FeatureFlagsResolveStartupGatesRequest is an internal SDK API and is not part
 // of the public surface.
 type FeatureFlagsResolveStartupGatesRequest struct {
-	// Existing host owner authorized for this connection. Omit to use its bound owner.
-	AuthOwnerID *string `json:"authOwnerId,omitempty"`
 	// User settings document whose `featureFlags` block is layered on top of the resolved set.
 	Config any `json:"config,omitempty"`
 	// Environment to read flag overrides from. Defaults to this runtime process's own
@@ -11437,9 +11432,6 @@ type GitHubFetchHTTPError struct {
 // Internal: GitHubFetchOperationRequest is an internal SDK API and is not part of the
 // public surface.
 type GitHubFetchOperationRequest struct {
-	// Opaque selector for a live host-owned credential binding. Only the owning host connection
-	// may use it.
-	AuthOwnerID *string `json:"authOwnerId,omitempty"`
 	// JSON request body, preserved as supplied.
 	BodyJSON *string `json:"bodyJson,omitempty"`
 	// The operation to execute.
@@ -11483,9 +11475,6 @@ type GitHubFetchRequest struct {
 	AllowLocalhost *bool `json:"allowLocalhost,omitempty"`
 	// API label used in runtime diagnostics.
 	APIName string `json:"apiName"`
-	// Opaque selector for a live host-owned credential binding. Only the owning host connection
-	// may use it.
-	AuthOwnerID *string `json:"authOwnerId,omitempty"`
 	// Request bytes encoded as base64. Absent for a request without a body.
 	BodyBase64 *string `json:"bodyBase64,omitempty"`
 	// Maximum response body size in bytes.
@@ -21848,8 +21837,6 @@ type MCPResolveGitHubConfigRequest struct {
 	AuthContextID *string `json:"authContextId,omitempty"`
 	// Pinned identity metadata for a host-owned registration.
 	AuthInfo any `json:"authInfo,omitempty"`
-	// Opaque selector for an existing host credential owner, admitted on this connection.
-	AuthOwnerID *string `json:"authOwnerId,omitempty"`
 	// Build a descriptor using the caller's current account.
 	BuildConfig *bool `json:"buildConfig,omitempty"`
 	// The runtime's shell and gh availability decision.
@@ -62434,10 +62421,8 @@ func (a *InternalServerAccountAPI) GetTokenEnvVar(ctx context.Context) (*Account
 	return &result, nil
 }
 
-// GetWebUrl resolves a path on the identity's GitHub host into an absolute URL. A bound
-// host can instead select its live credential owner with authOwnerId; this form rejects
-// extensions, foreign owners, and a simultaneous identity. Falls back to the public host
-// only when neither identity nor authOwnerId is supplied.
+// GetWebUrl resolves a path on the identity's GitHub host into an absolute URL. Falls back
+// to the public host when identity is omitted.
 //
 // RPC method: account.getWebUrl.
 //
@@ -64969,9 +64954,8 @@ func (a *InternalServerGitHubFetchAPI) Cancel(ctx context.Context, params *GitHu
 
 // ExecuteOperation executes a named GitHub or Copilot job operation. The runtime derives
 // its URL, headers, retry policy, and credential. sessionId selects session auth; omission
-// selects process auth. A bound host connection can select its existing auth handle with
-// authOwnerId. Retries and eligible redirects resolve the current credential again.
-// Cross-origin redirects discard credentials without restoring them on later hops.
+// selects process auth. Retries and eligible redirects resolve the current credential
+// again. Cross-origin redirects discard credentials without restoring them on later hops.
 // Non-success HTTP responses include the formatted error for the host. Extensions cannot
 // use this method.
 //
@@ -64995,13 +64979,13 @@ func (a *InternalServerGitHubFetchAPI) ExecuteOperation(ctx context.Context, par
 }
 
 // Request calls the GitHub API with session credentials, or process credentials when
-// sessionId is absent. A bound host can select its existing auth handle with authOwnerId.
-// The URL must match that identity's API origin or the runtime's explicit debug API origin.
-// Retries and eligible redirects resolve the current credential again. Explicit caller
-// Authorization remains unchanged; cross-origin redirects discard credentials without
-// restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset.
-// JSON asset metadata and other response bodies remain supported. The runtime supplies a
-// default User-Agent and records request diagnostics. Extensions cannot use this method.
+// sessionId is absent. The URL must match that identity's API origin or the runtime's
+// explicit debug API origin. Retries and eligible redirects resolve the current credential
+// again. Explicit caller Authorization remains unchanged; cross-origin redirects discard
+// credentials without restoring them on later hops. Release asset bodies require
+// gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain
+// supported. The runtime supplies a default User-Agent and records request diagnostics.
+// Extensions cannot use this method.
 //
 // RPC method: gitHubFetch.request.
 //

@@ -29,8 +29,6 @@ record GitHubFetchExecuteOperationParams(
     @JsonProperty("requestId") Long requestId,
     /** Session whose auth manager to use. Omission selects the process manager. */
     @JsonProperty("sessionId") String sessionId,
-    /** Opaque selector for a live host-owned credential binding. Only the owning host connection may use it. */
-    @JsonProperty("authOwnerId") String authOwnerId,
     /** The operation to execute. */
     @JsonProperty("operation") GitHubFetchOperation operation,
     /** Named operation arguments, such as owner, repo, or jobId. */
@@ -62,7 +60,6 @@ record GitHubFetchExecuteOperationParams(
         private Builder() {}
         private Long requestId;
         private String sessionId;
-        private String authOwnerId;
         private GitHubFetchOperation operation;
         private Map<String, String> params;
         private String bodyJson;
@@ -88,18 +85,6 @@ record GitHubFetchExecuteOperationParams(
         @com.microsoft.copilot.CopilotExperimental
         public Builder sessionId(String value) {
             this.sessionId = value;
-            return this;
-        }
-
-        /**
-         * Sets the {@code authOwnerId} property.
-         * @param value the property value
-         * @return this builder
-         * @since 2.0.0
-         */
-        @com.microsoft.copilot.CopilotExperimental
-        public Builder authOwnerId(String value) {
-            this.authOwnerId = value;
             return this;
         }
 
@@ -149,7 +134,7 @@ record GitHubFetchExecuteOperationParams(
             if (requestId == null) throw new IllegalStateException("Missing required property: requestId");
             if (operation == null) throw new IllegalStateException("Missing required property: operation");
             if (params == null) throw new IllegalStateException("Missing required property: params");
-            return new GitHubFetchExecuteOperationParams(requestId, sessionId, authOwnerId, operation, params, bodyJson);
+            return new GitHubFetchExecuteOperationParams(requestId, sessionId, operation, params, bodyJson);
         }
     }
 }

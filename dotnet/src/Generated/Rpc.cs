@@ -7682,12 +7682,7 @@ internal sealed class AccountGetWebUrlResult
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class AccountGetWebUrlRequest
 {
-    /// <summary>Opaque selector for a live host-owned credential binding. Cannot be combined with identity.</summary>
-    [JsonPropertyName("authOwnerId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? AuthOwnerId { get; set; }
-
-    /// <summary>Identity whose host the path resolves against. Omit both identity and authOwnerId to use the public github.com host.</summary>
+    /// <summary>Identity whose host the path resolves against. Omit identity to use the public github.com host.</summary>
     [JsonPropertyName("identity")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AuthIdentity? Identity { get; set; }
@@ -17938,11 +17933,6 @@ internal sealed class RepoSettingsWriteAllRequest
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class FeatureFlagsResolveStartupGatesRequest
 {
-    /// <summary>Existing host owner authorized for this connection. Omit to use its bound owner.</summary>
-    [JsonPropertyName("authOwnerId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? AuthOwnerId { get; set; }
-
     /// <summary>User settings document whose `featureFlags` block is layered on top of the resolved set.</summary>
     [JsonPropertyName("config")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -22247,11 +22237,6 @@ internal sealed class McpResolveGitHubConfigRequest
     [JsonPropertyName("authInfo")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? AuthInfo { get; set; }
-
-    /// <summary>Opaque selector for an existing host credential owner, admitted on this connection.</summary>
-    [JsonPropertyName("authOwnerId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? AuthOwnerId { get; set; }
 
     /// <summary>Build a descriptor using the caller's current account.</summary>
     [JsonPropertyName("buildConfig")]
@@ -30524,11 +30509,6 @@ internal sealed class GitHubFetchRequest
     [JsonPropertyName("apiName")]
     public string ApiName { get; set; } = string.Empty;
 
-    /// <summary>Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.</summary>
-    [JsonPropertyName("authOwnerId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? AuthOwnerId { get; set; }
-
     /// <summary>Request bytes encoded as base64. Absent for a request without a body.</summary>
     [JsonPropertyName("bodyBase64")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -30610,11 +30590,6 @@ internal sealed class GitHubFetchRequest
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class GitHubFetchOperationRequest
 {
-    /// <summary>Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.</summary>
-    [JsonPropertyName("authOwnerId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? AuthOwnerId { get; set; }
-
     /// <summary>JSON request body, preserved as supplied.</summary>
     [JsonPropertyName("bodyJson")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -86952,17 +86927,16 @@ public sealed class ServerAccountApi
         return await CopilotClient.InvokeRpcAsync<AccountGetGistSupportResult>(_rpc, "account.getGistSupport", [request], cancellationToken);
     }
 
-    /// <summary>Resolves a path on the identity's GitHub host into an absolute URL. A bound host can instead select its live credential owner with authOwnerId; this form rejects extensions, foreign owners, and a simultaneous identity. Falls back to the public host only when neither identity nor authOwnerId is supplied.</summary>
+    /// <summary>Resolves a path on the identity's GitHub host into an absolute URL. Falls back to the public host when identity is omitted.</summary>
     /// <param name="path">Host-relative path, without a leading slash, for example `settings/copilot/features`.</param>
-    /// <param name="identity">Identity whose host the path resolves against. Omit both identity and authOwnerId to use the public github.com host.</param>
-    /// <param name="authOwnerId">Opaque selector for a live host-owned credential binding. Cannot be combined with identity.</param>
+    /// <param name="identity">Identity whose host the path resolves against. Omit identity to use the public github.com host.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>An absolute URL on the selected GitHub host.</returns>
-    internal async Task<AccountGetWebUrlResult> GetWebUrlAsync(string path, AuthIdentity? identity = null, string? authOwnerId = null, CancellationToken cancellationToken = default)
+    internal async Task<AccountGetWebUrlResult> GetWebUrlAsync(string path, AuthIdentity? identity = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var request = new AccountGetWebUrlRequest { Path = path, Identity = identity, AuthOwnerId = authOwnerId };
+        var request = new AccountGetWebUrlRequest { Path = path, Identity = identity };
         return await CopilotClient.InvokeRpcAsync<AccountGetWebUrlResult>(_rpc, "account.getWebUrl", [request], cancellationToken);
     }
 
@@ -90540,7 +90514,6 @@ public sealed class ServerFeatureFlagsApi
     /// <param name="streamerMode">Whether streamer mode is on, which withholds the populations an experiment would otherwise segment on.</param>
     /// <param name="refreshWithoutSession">Whether the runtime may refresh the cached assignment over the network without an active session. The refresh never blocks this call: the answer comes from the cache either way, so a refresh only affects a later launch.</param>
     /// <param name="workingDirectory">Repository directory whose team membership the runtime resolves.</param>
-    /// <param name="authOwnerId">Existing host owner authorized for this connection. Omit to use its bound owner.</param>
     /// <param name="flagOverrides">Explicit static overrides applied after environment and configuration.</param>
     /// <param name="expFlagOverrides">Explicit experiment overrides applied after cached assignments.</param>
     /// <param name="isStaffGithub">GitHub-staff membership. Omit when it was never recorded: a legacy staff account then counts as both staff populations and keeps every staff feature.</param>
@@ -90551,11 +90524,11 @@ public sealed class ServerFeatureFlagsApi
     /// <param name="includeTeamMembership">Include isTeamRepository beside the requested gates. One launch can then share its fresh audience with static resolution. An empty flags list reads no authentication or experiment assignments.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>The resolved gates, keyed by flag name.</returns>
-    internal async Task<IDictionary<string, bool>> ResolveStartupGatesAsync(IList<string> flags, bool isStaff, bool isExperimental, bool isTeam, bool streamerMode, bool refreshWithoutSession, string? workingDirectory = null, string? authOwnerId = null, IDictionary<string, bool>? flagOverrides = null, object? expFlagOverrides = null, bool? isStaffGithub = null, bool? isStaffMicrosoft = null, IDictionary<string, string>? environment = null, object? config = null, double? firstLaunchAtMillis = null, bool? includeTeamMembership = null, CancellationToken cancellationToken = default)
+    internal async Task<IDictionary<string, bool>> ResolveStartupGatesAsync(IList<string> flags, bool isStaff, bool isExperimental, bool isTeam, bool streamerMode, bool refreshWithoutSession, string? workingDirectory = null, IDictionary<string, bool>? flagOverrides = null, object? expFlagOverrides = null, bool? isStaffGithub = null, bool? isStaffMicrosoft = null, IDictionary<string, string>? environment = null, object? config = null, double? firstLaunchAtMillis = null, bool? includeTeamMembership = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(flags);
 
-        var request = new FeatureFlagsResolveStartupGatesRequest { Flags = flags, IsStaff = isStaff, IsExperimental = isExperimental, IsTeam = isTeam, StreamerMode = streamerMode, RefreshWithoutSession = refreshWithoutSession, WorkingDirectory = workingDirectory, AuthOwnerId = authOwnerId, FlagOverrides = flagOverrides, ExpFlagOverrides = CopilotClient.ToJsonElementForWire(expFlagOverrides), IsStaffGitHub = isStaffGithub, IsStaffMicrosoft = isStaffMicrosoft, Environment = environment, Config = CopilotClient.ToJsonElementForWire(config), FirstLaunchAtMillis = firstLaunchAtMillis, IncludeTeamMembership = includeTeamMembership };
+        var request = new FeatureFlagsResolveStartupGatesRequest { Flags = flags, IsStaff = isStaff, IsExperimental = isExperimental, IsTeam = isTeam, StreamerMode = streamerMode, RefreshWithoutSession = refreshWithoutSession, WorkingDirectory = workingDirectory, FlagOverrides = flagOverrides, ExpFlagOverrides = CopilotClient.ToJsonElementForWire(expFlagOverrides), IsStaffGitHub = isStaffGithub, IsStaffMicrosoft = isStaffMicrosoft, Environment = environment, Config = CopilotClient.ToJsonElementForWire(config), FirstLaunchAtMillis = firstLaunchAtMillis, IncludeTeamMembership = includeTeamMembership };
         return await CopilotClient.InvokeRpcAsync<IDictionary<string, bool>>(_rpc, "featureFlags.resolveStartupGates", [request], cancellationToken);
     }
 
@@ -91510,12 +91483,11 @@ public sealed class ServerMcpApi
     /// <param name="options">Explicit descriptor options, when the host already resolved exposure.</param>
     /// <param name="authInfo">Pinned identity metadata for a host-owned registration.</param>
     /// <param name="authContextId">Existing host auth context for an explicit session credential.</param>
-    /// <param name="authOwnerId">Opaque selector for an existing host credential owner, admitted on this connection.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Effective GitHub MCP configuration and override attribution.</returns>
-    internal async Task<McpResolveGitHubConfigResult> ResolveGitHubConfigAsync(GitHubMcpOptions? flags = null, object? settings = null, object? session = null, bool? fidesIfcEnabled = null, bool? excludeGhReplaceableTools = null, McpGitHubWorkspace? workspace = null, bool? buildConfig = null, GitHubMcpOptions? options = null, object? authInfo = null, string? authContextId = null, string? authOwnerId = null, CancellationToken cancellationToken = default)
+    internal async Task<McpResolveGitHubConfigResult> ResolveGitHubConfigAsync(GitHubMcpOptions? flags = null, object? settings = null, object? session = null, bool? fidesIfcEnabled = null, bool? excludeGhReplaceableTools = null, McpGitHubWorkspace? workspace = null, bool? buildConfig = null, GitHubMcpOptions? options = null, object? authInfo = null, string? authContextId = null, CancellationToken cancellationToken = default)
     {
-        var request = new McpResolveGitHubConfigRequest { Flags = flags, Settings = CopilotClient.ToJsonElementForWire(settings), Session = CopilotClient.ToJsonElementForWire(session), FidesIfcEnabled = fidesIfcEnabled, ExcludeGhReplaceableTools = excludeGhReplaceableTools, Workspace = workspace, BuildConfig = buildConfig, Options = options, AuthInfo = CopilotClient.ToJsonElementForWire(authInfo), AuthContextId = authContextId, AuthOwnerId = authOwnerId };
+        var request = new McpResolveGitHubConfigRequest { Flags = flags, Settings = CopilotClient.ToJsonElementForWire(settings), Session = CopilotClient.ToJsonElementForWire(session), FidesIfcEnabled = fidesIfcEnabled, ExcludeGhReplaceableTools = excludeGhReplaceableTools, Workspace = workspace, BuildConfig = buildConfig, Options = options, AuthInfo = CopilotClient.ToJsonElementForWire(authInfo), AuthContextId = authContextId };
         return await CopilotClient.InvokeRpcAsync<McpResolveGitHubConfigResult>(_rpc, "mcp.resolveGitHubConfig", [request], cancellationToken);
     }
 
@@ -93413,14 +93385,13 @@ public sealed class ServerGitHubFetchApi
         return await CopilotClient.InvokeRpcAsync<GitHubFetchRequestId>(_rpc, "gitHubFetch.allocateRequestId", [], cancellationToken);
     }
 
-    /// <summary>Calls the GitHub API with session credentials, or process credentials when sessionId is absent. A bound host can select its existing auth handle with authOwnerId. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.</summary>
+    /// <summary>Calls the GitHub API with session credentials, or process credentials when sessionId is absent. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.</summary>
     /// <param name="requestId">A fresh request id.</param>
     /// <param name="method">HTTP method.</param>
     /// <param name="url">Absolute URL on the resolved GitHub API origin.</param>
     /// <param name="headers">Caller-supplied HTTP headers.</param>
     /// <param name="apiName">API label used in runtime diagnostics.</param>
     /// <param name="sessionId">Session whose auth manager to use. Omission selects the process manager.</param>
-    /// <param name="authOwnerId">Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.</param>
     /// <param name="bodyBase64">Request bytes encoded as base64. Absent for a request without a body.</param>
     /// <param name="retryOptions">Optional retry overrides.</param>
     /// <param name="redirect">Redirect behavior. Defaults to following redirects.</param>
@@ -93435,31 +93406,30 @@ public sealed class ServerGitHubFetchApi
     /// <param name="proxyNegotiateSpn">Optional service principal for proxy Negotiate authentication.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>The HTTP response or a classified request failure.</returns>
-    internal async Task<GitHubFetchResult> RequestAsync(long requestId, string method, string url, IList<GitHubFetchHeader> headers, string apiName, string? sessionId = null, string? authOwnerId = null, string? bodyBase64 = null, GitHubFetchRetryConfig? retryOptions = null, string? redirect = null, long? timeoutMs = null, long? readTimeoutMs = null, long? bodyLimitBytes = null, bool? disableConnectionReuse = null, GitHubFetchProxyEnvironment? proxyEnv = null, IList<GitHubFetchPinnedAddress>? pinnedAddresses = null, bool? allowLocalhost = null, bool? proxyNegotiateAuth = null, string? proxyNegotiateSpn = null, CancellationToken cancellationToken = default)
+    internal async Task<GitHubFetchResult> RequestAsync(long requestId, string method, string url, IList<GitHubFetchHeader> headers, string apiName, string? sessionId = null, string? bodyBase64 = null, GitHubFetchRetryConfig? retryOptions = null, string? redirect = null, long? timeoutMs = null, long? readTimeoutMs = null, long? bodyLimitBytes = null, bool? disableConnectionReuse = null, GitHubFetchProxyEnvironment? proxyEnv = null, IList<GitHubFetchPinnedAddress>? pinnedAddresses = null, bool? allowLocalhost = null, bool? proxyNegotiateAuth = null, string? proxyNegotiateSpn = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(method);
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(headers);
         ArgumentNullException.ThrowIfNull(apiName);
 
-        var request = new GitHubFetchRequest { RequestId = requestId, Method = method, Url = url, Headers = headers, ApiName = apiName, SessionId = sessionId, AuthOwnerId = authOwnerId, BodyBase64 = bodyBase64, RetryOptions = retryOptions, Redirect = redirect, TimeoutMs = timeoutMs, ReadTimeoutMs = readTimeoutMs, BodyLimitBytes = bodyLimitBytes, DisableConnectionReuse = disableConnectionReuse, ProxyEnv = proxyEnv, PinnedAddresses = pinnedAddresses, AllowLocalhost = allowLocalhost, ProxyNegotiateAuth = proxyNegotiateAuth, ProxyNegotiateSpn = proxyNegotiateSpn };
+        var request = new GitHubFetchRequest { RequestId = requestId, Method = method, Url = url, Headers = headers, ApiName = apiName, SessionId = sessionId, BodyBase64 = bodyBase64, RetryOptions = retryOptions, Redirect = redirect, TimeoutMs = timeoutMs, ReadTimeoutMs = readTimeoutMs, BodyLimitBytes = bodyLimitBytes, DisableConnectionReuse = disableConnectionReuse, ProxyEnv = proxyEnv, PinnedAddresses = pinnedAddresses, AllowLocalhost = allowLocalhost, ProxyNegotiateAuth = proxyNegotiateAuth, ProxyNegotiateSpn = proxyNegotiateSpn };
         return await CopilotClient.InvokeRpcAsync<GitHubFetchResult>(_rpc, "gitHubFetch.request", [request], cancellationToken);
     }
 
-    /// <summary>Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. A bound host connection can select its existing auth handle with authOwnerId. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.</summary>
+    /// <summary>Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.</summary>
     /// <param name="requestId">A fresh request id.</param>
     /// <param name="operation">The operation to execute.</param>
     /// <param name="params">Named operation arguments, such as owner, repo, or jobId.</param>
     /// <param name="sessionId">Session whose auth manager to use. Omission selects the process manager.</param>
-    /// <param name="authOwnerId">Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.</param>
     /// <param name="bodyJson">JSON request body, preserved as supplied.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>The HTTP response or a classified request failure.</returns>
-    internal async Task<GitHubFetchResult> ExecuteOperationAsync(long requestId, GitHubFetchOperation operation, IDictionary<string, string> @params, string? sessionId = null, string? authOwnerId = null, string? bodyJson = null, CancellationToken cancellationToken = default)
+    internal async Task<GitHubFetchResult> ExecuteOperationAsync(long requestId, GitHubFetchOperation operation, IDictionary<string, string> @params, string? sessionId = null, string? bodyJson = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(@params);
 
-        var request = new GitHubFetchOperationRequest { RequestId = requestId, Operation = operation, Params = @params, SessionId = sessionId, AuthOwnerId = authOwnerId, BodyJson = bodyJson };
+        var request = new GitHubFetchOperationRequest { RequestId = requestId, Operation = operation, Params = @params, SessionId = sessionId, BodyJson = bodyJson };
         return await CopilotClient.InvokeRpcAsync<GitHubFetchResult>(_rpc, "gitHubFetch.executeOperation", [request], cancellationToken);
     }
 

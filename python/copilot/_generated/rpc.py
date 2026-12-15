@@ -9644,9 +9644,6 @@ class _FeatureFlagsResolveStartupGatesRequest:
     """Whether streamer mode is on, which withholds the populations an experiment would
     otherwise segment on.
     """
-    auth_owner_id: str | None = None
-    """Existing host owner authorized for this connection. Omit to use its bound owner."""
-
     config: Any = None
     """User settings document whose `featureFlags` block is layered on top of the resolved set."""
 
@@ -9688,7 +9685,6 @@ class _FeatureFlagsResolveStartupGatesRequest:
         is_team = from_bool(obj.get("isTeam"))
         refresh_without_session = from_bool(obj.get("refreshWithoutSession"))
         streamer_mode = from_bool(obj.get("streamerMode"))
-        auth_owner_id = from_union([from_str, from_none], obj.get("authOwnerId"))
         config = obj.get("config")
         environment = from_union([lambda x: from_dict(from_str, x), from_none], obj.get("environment"))
         exp_flag_overrides = obj.get("expFlagOverrides")
@@ -9698,7 +9694,7 @@ class _FeatureFlagsResolveStartupGatesRequest:
         is_staff_github = from_union([from_bool, from_none], obj.get("isStaffGithub"))
         is_staff_microsoft = from_union([from_bool, from_none], obj.get("isStaffMicrosoft"))
         working_directory = from_union([from_str, from_none], obj.get("workingDirectory"))
-        return _FeatureFlagsResolveStartupGatesRequest(flags, is_experimental, is_staff, is_team, refresh_without_session, streamer_mode, auth_owner_id, config, environment, exp_flag_overrides, first_launch_at_millis, flag_overrides, include_team_membership, is_staff_github, is_staff_microsoft, working_directory)
+        return _FeatureFlagsResolveStartupGatesRequest(flags, is_experimental, is_staff, is_team, refresh_without_session, streamer_mode, config, environment, exp_flag_overrides, first_launch_at_millis, flag_overrides, include_team_membership, is_staff_github, is_staff_microsoft, working_directory)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -9708,8 +9704,6 @@ class _FeatureFlagsResolveStartupGatesRequest:
         result["isTeam"] = from_bool(self.is_team)
         result["refreshWithoutSession"] = from_bool(self.refresh_without_session)
         result["streamerMode"] = from_bool(self.streamer_mode)
-        if self.auth_owner_id is not None:
-            result["authOwnerId"] = from_union([from_str, from_none], self.auth_owner_id)
         if self.config is not None:
             result["config"] = self.config
         if self.environment is not None:
@@ -49864,10 +49858,6 @@ class _GitHubFetchOperationRequest:
     request_id: int
     """A fresh request id."""
 
-    auth_owner_id: str | None = None
-    """Opaque selector for a live host-owned credential binding. Only the owning host connection
-    may use it.
-    """
     body_json: str | None = None
     """JSON request body, preserved as supplied."""
 
@@ -49880,18 +49870,15 @@ class _GitHubFetchOperationRequest:
         operation = _GitHubFetchOperation(obj.get("operation"))
         params = from_dict(from_str, obj.get("params"))
         request_id = from_int(obj.get("requestId"))
-        auth_owner_id = from_union([from_str, from_none], obj.get("authOwnerId"))
         body_json = from_union([from_str, from_none], obj.get("bodyJson"))
         session_id = from_union([from_str, from_none], obj.get("sessionId"))
-        return _GitHubFetchOperationRequest(operation, params, request_id, auth_owner_id, body_json, session_id)
+        return _GitHubFetchOperationRequest(operation, params, request_id, body_json, session_id)
 
     def to_dict(self) -> dict:
         result: dict = {}
         result["operation"] = to_enum(_GitHubFetchOperation, self.operation)
         result["params"] = from_dict(from_str, self.params)
         result["requestId"] = from_int(self.request_id)
-        if self.auth_owner_id is not None:
-            result["authOwnerId"] = from_union([from_str, from_none], self.auth_owner_id)
         if self.body_json is not None:
             result["bodyJson"] = from_union([from_str, from_none], self.body_json)
         if self.session_id is not None:
@@ -49922,10 +49909,6 @@ class _GitHubFetchRequest:
     allow_localhost: bool | None = None
     """Whether the request permits loopback addresses. Defaults to true."""
 
-    auth_owner_id: str | None = None
-    """Opaque selector for a live host-owned credential binding. Only the owning host connection
-    may use it.
-    """
     body_base64: str | None = None
     """Request bytes encoded as base64. Absent for a request without a body."""
 
@@ -49971,7 +49954,6 @@ class _GitHubFetchRequest:
         request_id = from_int(obj.get("requestId"))
         url = from_str(obj.get("url"))
         allow_localhost = from_union([from_bool, from_none], obj.get("allowLocalhost"))
-        auth_owner_id = from_union([from_str, from_none], obj.get("authOwnerId"))
         body_base64 = from_union([from_str, from_none], obj.get("bodyBase64"))
         body_limit_bytes = from_union([from_int, from_none], obj.get("bodyLimitBytes"))
         disable_connection_reuse = from_union([from_bool, from_none], obj.get("disableConnectionReuse"))
@@ -49984,7 +49966,7 @@ class _GitHubFetchRequest:
         retry_options = from_union([_GitHubFetchRetryConfig.from_dict, from_none], obj.get("retryOptions"))
         session_id = from_union([from_str, from_none], obj.get("sessionId"))
         timeout_ms = from_union([from_int, from_none], obj.get("timeoutMs"))
-        return _GitHubFetchRequest(api_name, headers, method, request_id, url, allow_localhost, auth_owner_id, body_base64, body_limit_bytes, disable_connection_reuse, pinned_addresses, proxy_env, proxy_negotiate_auth, proxy_negotiate_spn, read_timeout_ms, redirect, retry_options, session_id, timeout_ms)
+        return _GitHubFetchRequest(api_name, headers, method, request_id, url, allow_localhost, body_base64, body_limit_bytes, disable_connection_reuse, pinned_addresses, proxy_env, proxy_negotiate_auth, proxy_negotiate_spn, read_timeout_ms, redirect, retry_options, session_id, timeout_ms)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -49995,8 +49977,6 @@ class _GitHubFetchRequest:
         result["url"] = from_str(self.url)
         if self.allow_localhost is not None:
             result["allowLocalhost"] = from_union([from_bool, from_none], self.allow_localhost)
-        if self.auth_owner_id is not None:
-            result["authOwnerId"] = from_union([from_str, from_none], self.auth_owner_id)
         if self.body_base64 is not None:
             result["bodyBase64"] = from_union([from_str, from_none], self.body_base64)
         if self.body_limit_bytes is not None:
@@ -78918,9 +78898,6 @@ class _MCPResolveGitHubConfigRequest:
     auth_info: Any = None
     """Pinned identity metadata for a host-owned registration."""
 
-    auth_owner_id: str | None = None
-    """Opaque selector for an existing host credential owner, admitted on this connection."""
-
     build_config: bool | None = None
     """Build a descriptor using the caller's current account."""
 
@@ -78950,7 +78927,6 @@ class _MCPResolveGitHubConfigRequest:
         assert isinstance(obj, dict)
         auth_context_id = from_union([from_str, from_none], obj.get("authContextId"))
         auth_info = obj.get("authInfo")
-        auth_owner_id = from_union([from_str, from_none], obj.get("authOwnerId"))
         build_config = from_union([from_bool, from_none], obj.get("buildConfig"))
         exclude_gh_replaceable_tools = from_union([from_bool, from_none], obj.get("excludeGhReplaceableTools"))
         fides_ifc_enabled = from_union([from_bool, from_none], obj.get("fidesIfcEnabled"))
@@ -78959,7 +78935,7 @@ class _MCPResolveGitHubConfigRequest:
         session = obj.get("session")
         settings = obj.get("settings")
         workspace = from_union([_MCPGitHubWorkspace.from_dict, from_none], obj.get("workspace"))
-        return _MCPResolveGitHubConfigRequest(auth_context_id, auth_info, auth_owner_id, build_config, exclude_gh_replaceable_tools, fides_ifc_enabled, flags, options, session, settings, workspace)
+        return _MCPResolveGitHubConfigRequest(auth_context_id, auth_info, build_config, exclude_gh_replaceable_tools, fides_ifc_enabled, flags, options, session, settings, workspace)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -78967,8 +78943,6 @@ class _MCPResolveGitHubConfigRequest:
             result["authContextId"] = from_union([from_str, from_none], self.auth_context_id)
         if self.auth_info is not None:
             result["authInfo"] = self.auth_info
-        if self.auth_owner_id is not None:
-            result["authOwnerId"] = from_union([from_str, from_none], self.auth_owner_id)
         if self.build_config is not None:
             result["buildConfig"] = from_union([from_bool, from_none], self.build_config)
         if self.exclude_gh_replaceable_tools is not None:
@@ -87335,28 +87309,21 @@ class _AccountGetWebURLRequest:
     path: str
     """Host-relative path, without a leading slash, for example `settings/copilot/features`."""
 
-    auth_owner_id: str | None = None
-    """Opaque selector for a live host-owned credential binding. Cannot be combined with
-    identity.
-    """
     identity: AuthIdentity | None = None
-    """Identity whose host the path resolves against. Omit both identity and authOwnerId to use
-    the public github.com host.
+    """Identity whose host the path resolves against. Omit identity to use the public github.com
+    host.
     """
 
     @staticmethod
     def from_dict(obj: Any) -> '_AccountGetWebURLRequest':
         assert isinstance(obj, dict)
         path = from_str(obj.get("path"))
-        auth_owner_id = from_union([from_str, from_none], obj.get("authOwnerId"))
         identity = from_union([AuthIdentity.from_dict, from_none], obj.get("identity"))
-        return _AccountGetWebURLRequest(path, auth_owner_id, identity)
+        return _AccountGetWebURLRequest(path, identity)
 
     def to_dict(self) -> dict:
         result: dict = {}
         result["path"] = from_str(self.path)
-        if self.auth_owner_id is not None:
-            result["authOwnerId"] = from_union([from_str, from_none], self.auth_owner_id)
         if self.identity is not None:
             result["identity"] = from_union([lambda x: to_class(AuthIdentity, x), from_none], self.identity)
         return result
@@ -109432,7 +109399,7 @@ class _InternalServerAccountApi:
         return _AccountGetGistSupportResult.from_dict(await self._client.request("account.getGistSupport", params_dict, **_timeout_kwargs(timeout)))
 
     async def _get_web_url(self, params: _AccountGetWebURLRequest, *, timeout: float | None = None) -> _AccountGetWebURLResult:
-        "Resolves a path on the identity's GitHub host into an absolute URL. A bound host can instead select its live credential owner with authOwnerId; this form rejects extensions, foreign owners, and a simultaneous identity. Falls back to the public host only when neither identity nor authOwnerId is supplied.\n\nArgs:\n    params: A path to resolve against the selected GitHub host.\n\nReturns:\n    An absolute URL on the selected GitHub host.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        "Resolves a path on the identity's GitHub host into an absolute URL. Falls back to the public host when identity is omitted.\n\nArgs:\n    params: A path to resolve against the selected GitHub host.\n\nReturns:\n    An absolute URL on the selected GitHub host.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
         params_dict = {k: v for k, v in params.to_dict().items() if v is not None or k in ["path"]}
         return _AccountGetWebURLResult.from_dict(await self._client.request("account.getWebUrl", params_dict, **_timeout_kwargs(timeout)))
 
@@ -110858,12 +110825,12 @@ class _InternalServerGitHubFetchApi:
         return _GitHubFetchRequestID.from_dict(await self._client.request("gitHubFetch.allocateRequestId", {}, **_timeout_kwargs(timeout)))
 
     async def _request(self, params: _GitHubFetchRequest, *, timeout: float | None = None) -> _GitHubFetchResult:
-        "Calls the GitHub API with session credentials, or process credentials when sessionId is absent. A bound host can select its existing auth handle with authOwnerId. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.\n\nArgs:\n    params: A GitHub API request without caller-supplied auth identity or credential fields.\n\nReturns:\n    The HTTP response or a classified request failure.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        "Calls the GitHub API with session credentials, or process credentials when sessionId is absent. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.\n\nArgs:\n    params: A GitHub API request without caller-supplied auth identity or credential fields.\n\nReturns:\n    The HTTP response or a classified request failure.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
         params_dict = {k: v for k, v in params.to_dict().items() if v is not None or k in ["requestId","method","url","headers","apiName"]}
         return _GitHubFetchResult.from_dict(await self._client.request("gitHubFetch.request", params_dict, **_timeout_kwargs(timeout)))
 
     async def _execute_operation(self, params: _GitHubFetchOperationRequest, *, timeout: float | None = None) -> _GitHubFetchResult:
-        "Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. A bound host connection can select its existing auth handle with authOwnerId. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.\n\nArgs:\n    params: Arguments for a named authenticated operation.\n\nReturns:\n    The HTTP response or a classified request failure.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
+        "Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.\n\nArgs:\n    params: Arguments for a named authenticated operation.\n\nReturns:\n    The HTTP response or a classified request failure.\n\n:meta private:\n\nInternal SDK API; not part of the public surface."
         params_dict = {k: v for k, v in params.to_dict().items() if v is not None or k in ["requestId","operation","params"]}
         return _GitHubFetchResult.from_dict(await self._client.request("gitHubFetch.executeOperation", params_dict, **_timeout_kwargs(timeout)))
 

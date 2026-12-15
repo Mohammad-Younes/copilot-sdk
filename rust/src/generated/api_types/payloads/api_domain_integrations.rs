@@ -4518,8 +4518,6 @@ pub(crate) struct McpResolveGitHubConfigRequest {
     pub auth_context_id: Option<String>,
     /// Pinned identity metadata for a host-owned registration.
     pub auth_info: Option<serde_json::Value>,
-    /// Opaque selector for an existing host credential owner, admitted on this connection.
-    pub auth_owner_id: Option<String>,
     /// Build a descriptor using the caller's current account.
     pub build_config: Option<bool>,
     /// The runtime's shell and gh availability decision.
@@ -4537,7 +4535,7 @@ pub(crate) struct McpResolveGitHubConfigRequest {
     /// Workspace state for automatic ADO restriction.
     pub workspace: Option<McpGitHubWorkspace>,
 }
-crate::record_serde::wire_record!(McpResolveGitHubConfigRequest { auth_context_id: "authContextId" if is_none, auth_info: "authInfo" if is_none, auth_owner_id: "authOwnerId" if is_none, build_config: "buildConfig" if is_none, exclude_gh_replaceable_tools: "excludeGhReplaceableTools" if is_none, fides_ifc_enabled: "fidesIfcEnabled" if is_none, flags: "flags" if is_none, options: "options" if is_none, session: "session" if is_none, settings: "settings" if is_none, workspace: "workspace" if is_none });
+crate::record_serde::wire_record!(McpResolveGitHubConfigRequest { auth_context_id: "authContextId" if is_none, auth_info: "authInfo" if is_none, build_config: "buildConfig" if is_none, exclude_gh_replaceable_tools: "excludeGhReplaceableTools" if is_none, fides_ifc_enabled: "fidesIfcEnabled" if is_none, flags: "flags" if is_none, options: "options" if is_none, session: "session" if is_none, settings: "settings" if is_none, workspace: "workspace" if is_none });
 
 /// Effective GitHub MCP configuration and override attribution.
 ///

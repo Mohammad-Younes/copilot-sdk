@@ -543,14 +543,12 @@ crate::record_serde::wire_record!(AccountGetTokenEnvVarResult { name: "name" if 
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AccountGetWebUrlRequest {
-    /// Opaque selector for a live host-owned credential binding. Cannot be combined with identity.
-    pub auth_owner_id: Option<String>,
-    /// Identity whose host the path resolves against. Omit both identity and authOwnerId to use the public github.com host.
+    /// Identity whose host the path resolves against. Omit identity to use the public github.com host.
     pub identity: Option<AuthIdentity>,
     /// Host-relative path, without a leading slash, for example `settings/copilot/features`.
     pub path: String,
 }
-crate::record_serde::wire_record!(AccountGetWebUrlRequest { auth_owner_id: "authOwnerId" if is_none, identity: "identity" if is_none, path: "path" });
+crate::record_serde::wire_record!(AccountGetWebUrlRequest { identity: "identity" if is_none, path: "path" });
 
 /// An absolute URL on the selected GitHub host.
 ///
@@ -2168,8 +2166,6 @@ crate::record_serde::wire_record!(GitHubFetchHttpError { message: "message", res
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub(crate) struct GitHubFetchOperationRequest {
-    /// Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.
-    pub auth_owner_id: Option<String>,
     /// JSON request body, preserved as supplied.
     pub body_json: Option<String>,
     /// The operation to execute.
@@ -2182,7 +2178,7 @@ pub(crate) struct GitHubFetchOperationRequest {
     /// Session whose auth manager to use. Omission selects the process manager.
     pub session_id: Option<SessionId>,
 }
-crate::record_serde::wire_record!(GitHubFetchOperationRequest { auth_owner_id: "authOwnerId" if is_none, body_json: "bodyJson" if is_none, operation: "operation", params: "params", request_id: "requestId", session_id: "sessionId" if is_none });
+crate::record_serde::wire_record!(GitHubFetchOperationRequest { body_json: "bodyJson" if is_none, operation: "operation", params: "params", request_id: "requestId", session_id: "sessionId" if is_none });
 
 /// A pre-resolved address for a GitHub request.
 ///
@@ -2253,8 +2249,6 @@ pub(crate) struct GitHubFetchRequest {
     pub allow_localhost: Option<bool>,
     /// API label used in runtime diagnostics.
     pub api_name: String,
-    /// Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.
-    pub auth_owner_id: Option<String>,
     /// Request bytes encoded as base64. Absent for a request without a body.
     pub body_base64: Option<String>,
     /// Maximum response body size in bytes.
@@ -2290,7 +2284,7 @@ pub(crate) struct GitHubFetchRequest {
     /// Absolute URL on the resolved GitHub API origin.
     pub url: String,
 }
-crate::record_serde::wire_record!(GitHubFetchRequest { allow_localhost: "allowLocalhost" if is_none, api_name: "apiName", auth_owner_id: "authOwnerId" if is_none, body_base64: "bodyBase64" if is_none, body_limit_bytes: "bodyLimitBytes" if is_none, disable_connection_reuse: "disableConnectionReuse" if is_none, headers: "headers", method: "method", pinned_addresses: "pinnedAddresses" if is_none, proxy_env: "proxyEnv" if is_none, proxy_negotiate_auth: "proxyNegotiateAuth" if is_none, proxy_negotiate_spn: "proxyNegotiateSpn" if is_none, read_timeout_ms: "readTimeoutMs" if is_none, redirect: "redirect" if is_none, request_id: "requestId", retry_options: "retryOptions" if is_none, session_id: "sessionId" if is_none, timeout_ms: "timeoutMs" if is_none, url: "url" });
+crate::record_serde::wire_record!(GitHubFetchRequest { allow_localhost: "allowLocalhost" if is_none, api_name: "apiName", body_base64: "bodyBase64" if is_none, body_limit_bytes: "bodyLimitBytes" if is_none, disable_connection_reuse: "disableConnectionReuse" if is_none, headers: "headers", method: "method", pinned_addresses: "pinnedAddresses" if is_none, proxy_env: "proxyEnv" if is_none, proxy_negotiate_auth: "proxyNegotiateAuth" if is_none, proxy_negotiate_spn: "proxyNegotiateSpn" if is_none, read_timeout_ms: "readTimeoutMs" if is_none, redirect: "redirect" if is_none, request_id: "requestId", retry_options: "retryOptions" if is_none, session_id: "sessionId" if is_none, timeout_ms: "timeoutMs" if is_none, url: "url" });
 
 /// One registered GitHub request, shared by execution and cancellation.
 ///

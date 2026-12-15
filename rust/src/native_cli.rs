@@ -8,6 +8,7 @@ use parking_lot::Mutex;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
+pub use crate::ffi::resolve_library_path;
 use crate::{Client, ClientOptions, Error, ErrorKind, RuntimeConnection};
 
 /// A runtime notification from the CLI's existing SDK connection.

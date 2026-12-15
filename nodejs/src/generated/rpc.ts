@@ -12783,13 +12783,9 @@ export interface AccountGetWebUrlRequest {
    */
   path: string;
   /**
-   * Identity whose host the path resolves against. Omit both identity and authOwnerId to use the public github.com host.
+   * Identity whose host the path resolves against. Omit identity to use the public github.com host.
    */
   identity?: AuthIdentity;
-  /**
-   * Opaque selector for a live host-owned credential binding. Cannot be combined with identity.
-   */
-  authOwnerId?: string;
 }
 /**
  * An absolute URL on the selected GitHub host.
@@ -25613,10 +25609,6 @@ export interface FeatureFlagsResolveStartupGatesRequest {
    */
   workingDirectory?: string;
   /**
-   * Existing host owner authorized for this connection. Omit to use its bound owner.
-   */
-  authOwnerId?: string;
-  /**
    * Explicit static overrides applied after environment and configuration.
    */
   flagOverrides?: {
@@ -27316,10 +27308,6 @@ export interface GitHubFetchOperationRequest {
    */
   sessionId?: string;
   /**
-   * Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.
-   */
-  authOwnerId?: string;
-  /**
    * The operation to execute.
    */
   operation: GitHubFetchOperation;
@@ -27385,10 +27373,6 @@ export interface GitHubFetchRequest {
    * Session whose auth manager to use. Omission selects the process manager.
    */
   sessionId?: string;
-  /**
-   * Opaque selector for a live host-owned credential binding. Only the owning host connection may use it.
-   */
-  authOwnerId?: string;
   /**
    * HTTP method.
    */
@@ -38302,10 +38286,6 @@ export interface McpResolveGitHubConfigRequest {
    * Existing host auth context for an explicit session credential.
    */
   authContextId?: string;
-  /**
-   * Opaque selector for an existing host credential owner, admitted on this connection.
-   */
-  authOwnerId?: string;
 }
 /**
  * Effective GitHub MCP configuration and override attribution.
@@ -75333,7 +75313,7 @@ export function createInternalServerRpc(connection: MessageConnection) {
             getGistSupport: async (params: AccountGetGistSupportRequest): Promise<AccountGetGistSupportResult> =>
                 connection.sendRequest("account.getGistSupport", params),
             /**
-             * Resolves a path on the identity's GitHub host into an absolute URL. A bound host can instead select its live credential owner with authOwnerId; this form rejects extensions, foreign owners, and a simultaneous identity. Falls back to the public host only when neither identity nor authOwnerId is supplied.
+             * Resolves a path on the identity's GitHub host into an absolute URL. Falls back to the public host when identity is omitted.
              *
              * @param params A path to resolve against the selected GitHub host.
              *
@@ -77481,7 +77461,7 @@ export function createInternalServerRpc(connection: MessageConnection) {
             allocateRequestId: async (): Promise<GitHubFetchRequestId> =>
                 connection.sendRequest("gitHubFetch.allocateRequestId", {}),
             /**
-             * Calls the GitHub API with session credentials, or process credentials when sessionId is absent. A bound host can select its existing auth handle with authOwnerId. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.
+             * Calls the GitHub API with session credentials, or process credentials when sessionId is absent. The URL must match that identity's API origin or the runtime's explicit debug API origin. Retries and eligible redirects resolve the current credential again. Explicit caller Authorization remains unchanged; cross-origin redirects discard credentials without restoring them on later hops. Release asset bodies require gitHubRelease.downloadAsset. JSON asset metadata and other response bodies remain supported. The runtime supplies a default User-Agent and records request diagnostics. Extensions cannot use this method.
              *
              * @param params A GitHub API request without caller-supplied auth identity or credential fields.
              *
@@ -77490,7 +77470,7 @@ export function createInternalServerRpc(connection: MessageConnection) {
             request: async (params: GitHubFetchRequest): Promise<GitHubFetchResult> =>
                 connection.sendRequest("gitHubFetch.request", params),
             /**
-             * Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. A bound host connection can select its existing auth handle with authOwnerId. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.
+             * Executes a named GitHub or Copilot job operation. The runtime derives its URL, headers, retry policy, and credential. sessionId selects session auth; omission selects process auth. Retries and eligible redirects resolve the current credential again. Cross-origin redirects discard credentials without restoring them on later hops. Non-success HTTP responses include the formatted error for the host. Extensions cannot use this method.
              *
              * @param params Arguments for a named authenticated operation.
              *

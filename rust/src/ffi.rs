@@ -1884,7 +1884,8 @@ pub(crate) fn prebuilds_folder() -> Option<String> {
     Some(format!("{platform}-{arch}"))
 }
 
-fn resolve_library_path(entrypoint: &Path) -> Result<PathBuf, Error> {
+/// Locate the runtime library next to a CLI package entrypoint.
+pub fn resolve_library_path(entrypoint: &Path) -> Result<PathBuf, Error> {
     let dir = entrypoint.parent().ok_or_else(|| {
         Error::with_message(
             ErrorKind::InvalidConfig,

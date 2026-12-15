@@ -248,8 +248,6 @@ crate::record_serde::wire_record!(FeatureFlagsResolveRequest { base_flags: "base
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FeatureFlagsResolveStartupGatesRequest {
-    /// Existing host owner authorized for this connection. Omit to use its bound owner.
-    pub auth_owner_id: Option<String>,
     /// User settings document whose `featureFlags` block is layered on top of the resolved set.
     pub config: Option<serde_json::Value>,
     /// Environment to read flag overrides from. Defaults to this runtime process's own environment.
@@ -281,7 +279,7 @@ pub(crate) struct FeatureFlagsResolveStartupGatesRequest {
     /// Repository directory whose team membership the runtime resolves.
     pub working_directory: Option<String>,
 }
-crate::record_serde::wire_record!(FeatureFlagsResolveStartupGatesRequest { auth_owner_id: "authOwnerId" if is_none, config: "config" if is_none, environment: "environment" if is_none, exp_flag_overrides: "expFlagOverrides" if is_none, first_launch_at_millis: "firstLaunchAtMillis" if is_none, flag_overrides: "flagOverrides" if is_none, flags: "flags", include_team_membership: "includeTeamMembership" if is_none, is_experimental: "isExperimental", is_staff: "isStaff", is_staff_github: "isStaffGithub" if is_none, is_staff_microsoft: "isStaffMicrosoft" if is_none, is_team: "isTeam", refresh_without_session: "refreshWithoutSession", streamer_mode: "streamerMode", working_directory: "workingDirectory" if is_none });
+crate::record_serde::wire_record!(FeatureFlagsResolveStartupGatesRequest { config: "config" if is_none, environment: "environment" if is_none, exp_flag_overrides: "expFlagOverrides" if is_none, first_launch_at_millis: "firstLaunchAtMillis" if is_none, flag_overrides: "flagOverrides" if is_none, flags: "flags", include_team_membership: "includeTeamMembership" if is_none, is_experimental: "isExperimental", is_staff: "isStaff", is_staff_github: "isStaffGithub" if is_none, is_staff_microsoft: "isStaffMicrosoft" if is_none, is_team: "isTeam", refresh_without_session: "refreshWithoutSession", streamer_mode: "streamerMode", working_directory: "workingDirectory" if is_none });
 
 /// Organization support information for end users.
 ///
