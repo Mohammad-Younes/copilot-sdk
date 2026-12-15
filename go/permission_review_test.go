@@ -612,13 +612,15 @@ func TestPermissionEnvelopeHandlerSelection(t *testing.T) {
 			envelope := &PermissionRequestEnvelope{Request: &PermissionRequestRead{Path: "/workspace/file.txt"}}
 			promptRequest := &rpc.PermissionPromptRequestRead{}
 			assessment := &rpc.AssistedApprovalAssessmentCompleted{}
+			commandSummary := String("Runs 2 steps: rm, curl.")
 			invocation := PermissionInvocation{SessionID: "context-session", ManagedSettingsEnabled: true}
-			_, err = session.getPermissionHandler()(envelope.Request, invocation, promptRequest, assessment, envelope)
+			_, err = session.getPermissionHandler()(envelope.Request, invocation, promptRequest, assessment, commandSummary, envelope)
 			if err != nil || observed != envelope {
 				t.Fatalf("envelope handler not selected: observed=%p want=%p err=%v", observed, envelope, err)
 			}
 			if observedInvocation.PermissionInvocation != invocation || observedInvocation.PromptRequest != promptRequest ||
-				observedInvocation.AssistedApprovalAssessment != assessment {
+				observedInvocation.AssistedApprovalAssessment != assessment ||
+				observedInvocation.CommandSummary != commandSummary {
 				t.Fatalf("envelope handler lost invocation context: %#v", observedInvocation)
 			}
 		})
@@ -807,7 +809,7 @@ func TestPermissionEnvelopeAndMCPAuthRuntimeRefreshComposition(t *testing.T) {
 				if err := json.Unmarshal(original, &envelope); err != nil {
 					t.Fatal(err)
 				}
-				_, err = session.getPermissionHandler()(envelope.Request, PermissionInvocation{SessionID: session.SessionID}, nil, nil, &envelope)
+				_, err = session.getPermissionHandler()(envelope.Request, PermissionInvocation{SessionID: session.SessionID}, nil, nil, nil, &envelope)
 				if err != nil {
 					t.Fatal(err)
 				}

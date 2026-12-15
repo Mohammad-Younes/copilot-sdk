@@ -20,6 +20,10 @@ public class SessionStateRequestOptions {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean enableCrossSessionStore;
 
+    @JsonProperty("maxImagesRetained")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer maxImagesRetained;
+
     @JsonProperty("hasMemoryStore")
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean hasMemoryStore;
@@ -74,6 +78,17 @@ public class SessionStateRequestOptions {
     /** Sets enable session store flag. @param enableCrossSessionStore the flag */
     public SessionStateRequestOptions setEnableCrossSessionStore(boolean enableCrossSessionStore) {
         this.enableCrossSessionStore = enableCrossSessionStore;
+        return this;
+    }
+
+    /** Gets the retained-image cap. @return the cap */
+    public Integer getMaxImagesRetained() {
+        return maxImagesRetained;
+    }
+
+    /** Sets the retained-image cap. @param maxImagesRetained the cap */
+    public SessionStateRequestOptions setMaxImagesRetained(int maxImagesRetained) {
+        this.maxImagesRetained = maxImagesRetained;
         return this;
     }
 

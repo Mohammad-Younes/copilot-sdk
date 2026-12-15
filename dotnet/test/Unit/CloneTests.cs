@@ -110,7 +110,7 @@ public class CloneTests
                 ReasoningEffort = "high",
                 ReasoningSummary = ReasoningSummary.Detailed,
                 ContextTier = ContextTier.LongContext,
-                ServiceTier = new ServiceTierOptions { Tier = ServiceTier.Flex, TimeoutSeconds = 120 },
+                ServiceTier = new ServiceTierOptions { Tier = ServiceTier.Flex, TimeoutSeconds = 120, FallbackTier = ServiceTier.Default },
                 EnableCitations = true
             },
             Interaction = new SessionInteractionOptions
@@ -240,6 +240,7 @@ public class CloneTests
         Assert.NotSame(original.Inference.ServiceTier, clone.Inference.ServiceTier);
         Assert.Equal(ServiceTier.Flex, clone.Inference.ServiceTier!.Tier);
         Assert.Equal(120, clone.Inference.ServiceTier.TimeoutSeconds);
+        Assert.Equal(ServiceTier.Default, clone.Inference.ServiceTier.FallbackTier);
         Assert.Equal(original.Interaction.AskUserVariant, clone.Interaction.AskUserVariant);
         Assert.Equal(original.ConfigDirectory, clone.ConfigDirectory);
         Assert.NotSame(original.ExtensionSources, clone.ExtensionSources);

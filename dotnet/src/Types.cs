@@ -1087,6 +1087,14 @@ public sealed class PermissionInvocation
     public AssistedApprovalAssessment? AssistedApprovalAssessment { get; set; }
 
     /// <summary>
+    /// Runtime-generated plain-language summary of detected shell command effects
+    /// for interactive prompts. Display-only and heuristic; may be incomplete and
+    /// is not a safety verdict or part of approval identity.
+    /// </summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    public string? CommandSummary { get; set; }
+
+    /// <summary>
     /// Derived user-facing permission prompt supplied by newer runtimes.
     /// </summary>
     /// <remarks>
@@ -5860,7 +5868,7 @@ public class SessionInferenceOptions
         copy.ReasoningSummary = this.ReasoningSummary;
         copy.ContextTier = this.ContextTier;
         copy.ServiceTier = this.ServiceTier is not null
-            ? new ServiceTierOptions { Tier = this.ServiceTier.Tier, TimeoutSeconds = this.ServiceTier.TimeoutSeconds }
+            ? new ServiceTierOptions { Tier = this.ServiceTier.Tier, TimeoutSeconds = this.ServiceTier.TimeoutSeconds, FallbackTier = this.ServiceTier.FallbackTier }
             : null;
         copy.Capabilities = this.Capabilities;
         copy.EnableCitations = this.EnableCitations;
@@ -5927,6 +5935,18 @@ public class SessionStateOptions
     public bool? EnableCrossSessionStore { get; set; }
 
     /// <summary>
+    /// Caps how many images (user attachments and image tool results) the session keeps
+    /// in memory and sends to the model. When a newer image would exceed the cap, the
+    /// oldest images are dropped from memory and the model sees a short text note in
+    /// their place. The cap also applies when a session is resumed from its journal.
+    /// Must be at least 1. <see langword="null"/> sets no cap on a new session; on resume it
+    /// does not remove a cap already in effect.
+    /// </summary>
+    [Experimental(Diagnostics.Experimental)]
+    [JsonPropertyName("maxImagesRetained")]
+    public int? MaxImagesRetained { get; set; }
+
+    /// <summary>
     /// Infinite session configuration for persistent workspaces and automatic compaction.
     /// When enabled (default), sessions automatically manage context limits and persist state.
     /// </summary>
@@ -5953,6 +5973,7 @@ public class SessionStateOptions
         copy.SkipEmbeddingRetrieval = this.SkipEmbeddingRetrieval;
         copy.EmbeddingCacheStorage = this.EmbeddingCacheStorage;
         copy.EnableCrossSessionStore = this.EnableCrossSessionStore;
+        copy.MaxImagesRetained = this.MaxImagesRetained;
         copy.InfiniteSessions = this.InfiniteSessions;
         copy.Memory = this.Memory;
         copy.CreateSessionFsProvider = this.CreateSessionFsProvider;

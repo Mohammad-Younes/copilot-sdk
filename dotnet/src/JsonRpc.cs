@@ -894,12 +894,15 @@ internal sealed partial class JsonRpc : IDisposable
                 // Materialize arguments before the first possible suspension so none of
                 // them borrow from the JsonDocument owned by the read loop.
                 var requestCancellationToken = requestCancellation?.Token ?? _connectionClosedCts.Token;
-                var handlerTask = InvokeHandlerAsync(registration, paramsProp, requestCancellationToken).AsTask();
+                var invocation = InvokeHandlerAsync(registration, paramsProp, requestCancellationToken);
 
-                if (requestId.HasValue && requestCancellation is not null)
+                object? result;
+                if (!invocation.IsCompleted && requestId.HasValue && requestCancellation is not null)
                 {
-                    var completed = await Task.WhenAny(handlerTask, requestCancellation.RequestCancelled).ConfigureAwait(false);
-                    if (ReferenceEquals(completed, requestCancellation.RequestCancelled))
+                    var handlerTask = invocation.AsTask();
+                    var cancelled = requestCancellation.RequestCancelled;
+                    var completed = await Task.WhenAny(handlerTask, cancelled).ConfigureAwait(false);
+                    if (ReferenceEquals(completed, cancelled))
                     {
                         await SendErrorResponseAsync(
                             requestId.Value,
@@ -910,9 +913,12 @@ internal sealed partial class JsonRpc : IDisposable
                         requestCancellationRetired = true;
                         return;
                     }
+                    result = await handlerTask.ConfigureAwait(false);
                 }
-
-                var result = await handlerTask.ConfigureAwait(false);
+                else
+                {
+                    result = await invocation.ConfigureAwait(false);
+                }
 
                 if (requestId.HasValue)
                 {
@@ -1368,17 +1374,11 @@ internal sealed partial class JsonRpc : IDisposable
     {
         private readonly CancellationTokenSource _requestSource = new();
         private readonly CancellationTokenSource _combinedSource;
-        private readonly TaskCompletionSource _requestCancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly CancellationTokenRegistration _registration;
+        private TaskCompletionSource? _requestCancelled;
 
         public IncomingRequestCancellation(long id, CancellationToken connectionClosedToken)
         {
             Id = id;
-            _registration = _requestSource.Token.Register(static state =>
-            {
-                ((TaskCompletionSource)state!).TrySetResult();
-            }, _requestCancelled);
-            // Cancellation callbacks run in reverse registration order: propagate to handlers before replying.
             _combinedSource = CancellationTokenSource.CreateLinkedTokenSource(_requestSource.Token, connectionClosedToken);
         }
 
@@ -1386,7 +1386,10 @@ internal sealed partial class JsonRpc : IDisposable
 
         public CancellationToken Token => _combinedSource.Token;
 
-        public Task RequestCancelled => _requestCancelled.Task;
+        // Both this wait and $/cancelRequest run on the read loop. A synchronous
+        // handler finishes before the loop can read a cancellation frame.
+        public Task RequestCancelled =>
+            (_requestCancelled ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
 
         public bool IsRequestCancellationRequested => _requestSource.IsCancellationRequested;
 
@@ -1400,11 +1403,15 @@ internal sealed partial class JsonRpc : IDisposable
             {
                 Debug.WriteLine("JSON-RPC incoming request cancellation raced with request disposal.");
             }
+            finally
+            {
+                // Propagate cancellation to handlers before replying.
+                _requestCancelled?.TrySetResult();
+            }
         }
 
         public void Dispose()
         {
-            _registration.Dispose();
             _combinedSource.Dispose();
             _requestSource.Dispose();
         }

@@ -6050,6 +6050,76 @@ pub struct ModelResolveSelectionSettings {
 }
 crate::record_serde::wire_record!(ModelResolveSelectionSettings { effort_level: "effortLevel" if is_none, model: "model" if is_none, model_provider_id: "modelProviderId" if is_none });
 
+/// Runtime policy for one cached catalog entry.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelSelectionCatalogEntry {
+    /// Whether this entry survives selection exclusions and runtime allowed-model policy before categorization.
+    pub admitted: bool,
+    /// Default reasoning effort, when a reasoning choice exists.
+    pub default_reasoning_effort: Option<String>,
+    /// Whether this identity executes a Fusion workflow.
+    pub fusion: bool,
+    /// Whether this source participates after catalog exclusions and registered-model deduplication.
+    /// This precedes selection exclusions and allowed-model policy.
+    pub included_in_catalog: bool,
+    /// Raw model metadata, using the catalog's capability and billing field names.
+    /// This contains catalog data only, never authentication or session state.
+    pub metadata: serde_json::Value,
+    /// Model identity.
+    pub model_id: String,
+    /// Premium-request multiplier for this exact catalog entry.
+    pub multiplier: f64,
+    /// Whether runtime policy requires user enablement for this catalog entry.
+    pub needs_enablement: bool,
+    /// Provider identity, when the catalog qualifies the model.
+    pub provider_id: Option<String>,
+    /// Entitled reasoning choices, empty when the runtime controls reasoning per turn.
+    pub reasoning_efforts: Vec<String>,
+    /// Runtime reasoning control kind: reasoning or effort.
+    pub reasoning_picker_type: String,
+    /// Whether this identity routes to a concrete model per turn.
+    pub routing: bool,
+    /// Whether default-context pricing may include the one-hour cache write price.
+    pub show_one_hour_cache_write_price_default: bool,
+    /// Whether long-context pricing may include the one-hour cache write price.
+    pub show_one_hour_cache_write_price_long: bool,
+}
+crate::record_serde::wire_record!(ModelSelectionCatalogEntry { admitted: "admitted", default_reasoning_effort: "defaultReasoningEffort" if is_none, fusion: "fusion", included_in_catalog: "includedInCatalog", metadata: "metadata", model_id: "modelId", multiplier: "multiplier", needs_enablement: "needsEnablement", provider_id: "providerId" if is_none, reasoning_efforts: "reasoningEfforts", reasoning_picker_type: "reasoningPickerType", routing: "routing", show_one_hour_cache_write_price_default: "showOneHourCacheWritePriceDefault", show_one_hour_cache_write_price_long: "showOneHourCacheWritePriceLong" });
+
+/// Runtime categorization for an unavailable model, including absent catalog identities.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelSelectionCatalogUnavailable {
+    /// Source index into models, omitted for synthetic subscription entries.
+    pub catalog_index: Option<i64>,
+    /// Model identity.
+    pub id: String,
+    /// Premium-request multiplier.
+    pub multiplier: f64,
+    /// Catalog name, or the built-in identity when no catalog entry exists.
+    pub name: String,
+    /// Token billing price category, when known.
+    pub price_category: Option<String>,
+    /// Runtime availability reason.
+    pub reason: String,
+    /// Runtime policy reason description.
+    pub reason_label: String,
+}
+crate::record_serde::wire_record!(ModelSelectionCatalogUnavailable { catalog_index: "catalogIndex" if is_none, id: "id", multiplier: "multiplier", name: "name", price_category: "priceCategory" if is_none, reason: "reason", reason_label: "reasonLabel" });
+
 ///
 /// <div class="warning">
 ///
@@ -6149,6 +6219,16 @@ pub struct PendingPermissionRequest {
     /// </div>
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assisted_approval_assessment: Option<AssistedApprovalAssessment>,
+    /// Runtime-generated plain-language summary of detected shell command effects captured on the originating permission request. Display-only and heuristic; absent when not applicable or for historical events.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command_summary: Option<String>,
     /// Permission-recovery episode that authorized this request to surface for interactive attention
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_episode_id: Option<String>,
@@ -14387,6 +14467,47 @@ impl<'de> Deserialize<'de> for ProviderEndpointWireApi {
         Ok(match index {
             0 => Self::Completions,
             1 => Self::Responses,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Account identity against which catalog costs apply.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) enum ModelSelectionBillingIdentity {
+    /// No online Copilot billing account is available.
+    #[serde(rename = "unknown")]
+    UnknownValue,
+    /// The Copilot account uses token billing.
+    #[serde(rename = "token-based")]
+    TokenBased,
+    /// The Copilot account uses premium-request billing.
+    #[serde(rename = "premium-requests")]
+    PremiumRequests,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for ModelSelectionBillingIdentity {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ModelSelectionBillingIdentity",
+            &["unknown", "token-based", "premium-requests", "Unknown"],
+            Some(3),
+        )?;
+        Ok(match index {
+            0 => Self::UnknownValue,
+            1 => Self::TokenBased,
+            2 => Self::PremiumRequests,
             _ => Self::Unknown,
         })
     }

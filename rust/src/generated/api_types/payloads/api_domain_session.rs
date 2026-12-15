@@ -272,6 +272,245 @@ pub struct GhCliAuthInfo {
 }
 crate::record_serde::wire_record!(GhCliAuthInfo { copilot_user: "copilotUser" if is_none, host: "host", login: "login", token: "token", r#type: "type" });
 
+/// Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantCaveats {
+    /// Required RFC 3339 expiry timestamp strictly in the future and at most 24 hours from configure time.
+    pub expires_at: String,
+    /// When true (unconditionally enforced for `allow`; defaults to false when omitted for `attest`), invalidates the grant on any pending, in-flight, or admitted user steering or newer root human message after mint/turn-latch.
+    pub invalidate_on_steering: Option<bool>,
+    /// Optional in-memory atomic maximum number of uses (`>= 1`). Slots are reserved at permission check, committed at pre-dispatch receipt redemption for `allow` grants or at permission settlement for `attest` grants (subsequent pre-dispatch failure or cancellation does not refund an `attest` use), and released on denial or pre-settlement abort.
+    pub max_uses: Option<i64>,
+    /// Optional client turn identifier (`clientTurnId`) binding this grant to a single turn; enters a pending-turn state when configured before `session.send` and expires on turn exit.
+    pub turn_id: Option<String>,
+}
+crate::record_serde::wire_record!(GrantCaveats { expires_at: "expiresAt", invalidate_on_steering: "invalidateOnSteering" if is_none, max_uses: "maxUses" if is_none, turn_id: "turnId" if is_none });
+
+/// Settles closed-world, host-owned `tool_args` (exact key-set) calls without calling the judge, behind mandatory empty custom-instruction, steering/later-human, and runtime hard-check floors.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantEffectAllow {
+    /// Authority grant effect kind discriminator.
+    pub kind: GrantEffectAllowKind,
+}
+crate::record_serde::wire_record!(GrantEffectAllow { kind: "kind" });
+
+/// Injects a verified structured factual claim into the volatile tail of the Assisted Permissions judge prompt only when the call matches. At most 4 matching `attest` grants are included per call, selected deterministically in ascending `grantId` order.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantEffectAttest {
+    /// Concise single-line factual label describing the user's UI action (1..=160 characters, no control characters; data-only metadata, never policy directives).
+    pub action_label: String,
+    /// Authority grant effect kind discriminator.
+    pub kind: GrantEffectAttestKind,
+    /// Closed classification of how the user established this host-observed context.
+    pub origin: AttestationOrigin,
+    /// Optional flat data-only key/value scope metadata (at most 32 entries, nonempty trimmed keys of 1..=64 characters, at most 1 KiB serialized, no control characters; never untrusted external text).
+    pub scope_data: Option<HashMap<String, String>>,
+}
+crate::record_serde::wire_record!(GrantEffectAttest { action_label: "actionLabel", kind: "kind", origin: "origin", scope_data: "scopeData" if is_none });
+
+/// Exact UTF-8 string match.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ExactArgValueString {
+    /// Exact scalar argument value type discriminator.
+    pub kind: ExactArgValueStringKind,
+    /// Expected string argument value.
+    pub value: String,
+}
+crate::record_serde::wire_record!(ExactArgValueString {
+    kind: "kind",
+    value: "value"
+});
+
+/// Exact boolean match.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ExactArgValueBool {
+    /// Exact scalar argument value type discriminator.
+    pub kind: ExactArgValueBoolKind,
+    /// Expected boolean argument value.
+    pub value: bool,
+}
+crate::record_serde::wire_record!(ExactArgValueBool {
+    kind: "kind",
+    value: "value"
+});
+
+/// Exact safe integer match in `[-(2^53 - 1), 2^53 - 1]`. Rejects floats and out-of-range integers.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ExactArgValueInteger {
+    /// Exact scalar argument value type discriminator.
+    pub kind: ExactArgValueIntegerKind,
+    /// Expected integer argument value within JavaScript's exact safe-integer range `[-(2^53 - 1), 2^53 - 1]`.
+    pub value: i64,
+}
+crate::record_serde::wire_record!(ExactArgValueInteger {
+    kind: "kind",
+    value: "value"
+});
+
+/// Matches a custom tool by exact tool name and optional exact scalar arguments. For `allow`, `exactArgs` is required with exact key-set equality.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantMatcherToolArgs {
+    /// Exact typed scalar argument matches. Required with exact key-set equality for `allow`; optional subset match for `attest`.
+    pub exact_args: Option<HashMap<String, ExactArgValue>>,
+    /// Authority grant matcher kind discriminator.
+    pub kind: GrantMatcherToolArgsKind,
+    /// Exact custom tool name to match.
+    pub tool_name: String,
+}
+crate::record_serde::wire_record!(GrantMatcherToolArgs { exact_args: "exactArgs" if is_none, kind: "kind", tool_name: "toolName" });
+
+/// Matches any host-owned custom tool whose bound target resolved to the session's bound target (`none` or `same`). Strictly `attest`-only.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantMatcherBoundTarget {
+    /// Authority grant matcher kind discriminator.
+    pub kind: GrantMatcherBoundTargetKind,
+    /// Host-bound session target kind that the call must act on.
+    pub target_kind: ProtocolExternalToolBoundTarget,
+    /// Optional allowlist of custom tool names to narrow this matcher; omit to cover all bound tools of `targetKind`.
+    pub tool_names: Option<Vec<String>>,
+}
+crate::record_serde::wire_record!(GrantMatcherBoundTarget { kind: "kind", target_kind: "targetKind", tool_names: "toolNames" if is_none });
+
+/// Matches an `invoke_canvas_action` call on a live, ready canvas instance. Strictly `attest`-only.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantMatcherResourceHandle {
+    /// Optional allowlist of declared canvas action names; omit to cover all declared actions on the instance.
+    pub actions: Option<Vec<String>>,
+    /// Live open canvas instance identifier (`instanceId`).
+    pub instance_id: String,
+    /// Authority grant matcher kind discriminator.
+    pub kind: GrantMatcherResourceHandleKind,
+    /// Owning canvas provider identifier (`extensionId`).
+    pub provider_id: String,
+    /// Provider-local canvas identifier (`canvasId`).
+    pub resource_id: String,
+}
+crate::record_serde::wire_record!(GrantMatcherResourceHandle { actions: "actions" if is_none, instance_id: "instanceId", kind: "kind", provider_id: "providerId", resource_id: "resourceId" });
+
+/// Matches a shell command on the `commands` boundary when any command reported by the runtime's advisory shell analyzer invokes one of `programs`. Strictly `attest`-only; does not verify flags, arguments, targets, or chained commands.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct GrantMatcherShellPrograms {
+    /// Authority grant matcher kind discriminator.
+    pub kind: GrantMatcherShellProgramsKind,
+    /// One to sixteen unique ASCII program names (`1..=64` chars in `[A-Za-z0-9._-]`, for example `["git", "gh"]`), matched case-insensitively against advisory command basenames (optional `.exe` stripped).
+    pub programs: Vec<String>,
+}
+crate::record_serde::wire_record!(GrantMatcherShellPrograms {
+    kind: "kind",
+    programs: "programs"
+});
+
+/// One typed, caveated, ephemeral authority grant minted out-of-band by the session's owning host.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorityGrant {
+    /// Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+    pub caveats: GrantCaveats,
+    /// Whether matching calls skip the judge (`allow`, closed-world host-owned actions only) or supply a verified factual claim to the judge (`attest`).
+    pub effect: GrantEffect,
+    /// Unique host-issued identifier for this grant within the set (1..=128 ASCII characters matching `[A-Za-z0-9._:-]`).
+    pub grant_id: String,
+    /// Structured lookup predicate selecting which tool calls this grant covers.
+    pub matcher: GrantMatcher,
+}
+
+/// Full replacement snapshot for the session's ephemeral typed authority grants. An empty `grants` array clears all active grants.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct AuthorityGrantsUpdate {
+    /// Full replacement list of active grants (at most 64 grants, at most 16 KiB serialized). Pass an empty array to clear all active grants.
+    pub grants: Vec<AuthorityGrant>,
+    /// Strictly monotonically increasing host-issued revision, from 1 through 2^53 - 1 so every SDK represents it exactly.
+    pub revision: i64,
+}
+crate::record_serde::wire_record!(AuthorityGrantsUpdate {
+    grants: "grants",
+    revision: "revision"
+});
+
 /// A repository, identified independently of the forge that hosts it.
 ///
 /// <div class="warning">
@@ -2209,6 +2448,9 @@ crate::record_serde::wire_record!(PermissionsAllowAllBaseline {
 pub struct PermissionsCapabilities {
     /// Whether LLM-assisted approval is enabled for this session.
     pub assisted_approval: bool,
+    /// Whether this local session accepts typed `authorityGrants` in
+    /// `session.permissions.configure`.
+    pub authority_grants: Option<bool>,
     /// Whether this local session accepts `boundTargets` in
     /// `session.permissions.configure` and honors tool `targetBinding`
     /// declarations.
@@ -2223,7 +2465,7 @@ pub struct PermissionsCapabilities {
     /// `hostPolicy.preCheck` capability.
     pub host_policy_pre_check: Option<bool>,
 }
-crate::record_serde::wire_record!(PermissionsCapabilities { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
+crate::record_serde::wire_record!(PermissionsCapabilities { assisted_approval: "assistedApproval", authority_grants: "authorityGrants" if is_none, bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
 
 /// MCP server whose standing sampling approval should be checked.
 ///
@@ -2434,9 +2676,11 @@ pub struct PermissionsConfigureParams {
     pub assisted_approval_instructions: Option<String>,
     /// Optional owner-authenticated per-source update to lifecycle-fenced session authority. Active grants from all sources are rendered together, in source order, to the Assisted Permissions judge, which alone interprets their statements and scope. Only the owning non-extension session connection, bound to the current session generation, may replace or revoke authority. Omit to leave unchanged. Hard runtime controls, mandatory policy, and later human restrictions still take precedence. Session-scoped only; hosts must reapply after resume.
     pub authenticated_authority: Option<AuthenticatedAuthorityUpdate>,
-    /// Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not supported.
+    /// Replaces the session's ephemeral typed authority grants. Only the owning non-extension connection, bound to the current session generation, may set it. Mutually exclusive with `authenticatedAuthority`, `rules`, `paths`, `urls`, `approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, and `assistedApprovalContext` on the same call. Omit to leave unchanged; null is invalid; an empty `grants` array clears all active grants. Session-scoped only; cleared on disconnect, restart, fork, or session replacement. Requires `session.permissions.getCapabilities()` to report `authorityGrants`.
+    pub authority_grants: Option<AuthorityGrantsUpdate>,
+    /// Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`.
     pub bound_targets: Option<BoundTargetsUpdate>,
-    /// Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. Remote sessions are not supported.
+    /// Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`.
     pub delegated_user_messages: Option<DelegatedUserMessagesUpdate>,
     /// Declares whether this connection's registered permission handler applies non-human host policy to the tools and canvases this connection registered, and to extension launches a remembered consent covers. When true, unattended Assisted Autopilot sends permission requests for those tools, `open_canvas` and `invoke_canvas_action` requests whose target canvas this connection registered, and extension launches whose remembered consent the runtime verified but did not apply because the session is unattended, to the handler before runtime Assisted Approval or unattended fallback can settle them. All other requests, including shell commands, file access, URLs, tools or canvases registered by other connections or extensions, and extension launches without a remembered consent, keep runtime settlement. Managed policy and other runtime enforcement still take precedence. Only the session's owning non-extension connection may set this field. The declaration ends when that connection detaches or the session is resumed, so hosts must reapply it after resume. Omit to leave unchanged; false clears it. Without a declaration, registered handlers are not consulted during unattended Assisted Autopilot. Remote sessions are not supported.
     pub host_policy_permission_handler: Option<bool>,
@@ -2449,7 +2693,7 @@ pub struct PermissionsConfigureParams {
     /// If specified, replaces the session's URL-permission policy. The runtime constructs a fresh DefaultUrlManager based on these inputs. Omit to leave the current URL policy unchanged.
     pub urls: Option<PermissionUrlsConfig>,
 }
-crate::record_serde::wire_record!(PermissionsConfigureParams { additional_content_exclusion_policies: "additionalContentExclusionPolicies" if is_none, approve_all_read_permission_requests: "approveAllReadPermissionRequests" if is_none, approve_all_tool_permission_requests: "approveAllToolPermissionRequests" if is_none, approve_read_only_shell_permission_requests: "approveReadOnlyShellPermissionRequests" if is_none, assisted_approval_context: "assistedApprovalContext" if is_none, assisted_approval_instructions: "assistedApprovalInstructions" if is_none, authenticated_authority: "authenticatedAuthority" if is_none, bound_targets: "boundTargets" if is_none, delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_permission_handler: "hostPolicyPermissionHandler" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none, paths: "paths" if is_none, rules: "rules" if is_none, urls: "urls" if is_none });
+crate::record_serde::wire_record!(PermissionsConfigureParams { additional_content_exclusion_policies: "additionalContentExclusionPolicies" if is_none, approve_all_read_permission_requests: "approveAllReadPermissionRequests" if is_none, approve_all_tool_permission_requests: "approveAllToolPermissionRequests" if is_none, approve_read_only_shell_permission_requests: "approveReadOnlyShellPermissionRequests" if is_none, assisted_approval_context: "assistedApprovalContext" if is_none, assisted_approval_instructions: "assistedApprovalInstructions" if is_none, authenticated_authority: "authenticatedAuthority" if is_none, authority_grants: "authorityGrants" if is_none, bound_targets: "boundTargets" if is_none, delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_permission_handler: "hostPolicyPermissionHandler" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none, paths: "paths" if is_none, rules: "rules" if is_none, urls: "urls" if is_none });
 
 /// Indicates whether the operation succeeded.
 ///
@@ -6124,12 +6368,21 @@ pub struct SessionOpenStateOptions {
     pub events_log_directory: Option<String>,
     /// Whether subagent callback events should be forwarded into the session event log sink.
     pub events_log_includes_subagents: Option<bool>,
+    /// Most images (user attachments and image tool results) the session keeps in memory and sends to the model. When a newer image would exceed the cap, the oldest images are dropped from memory and the model sees a short text note in their place. Applies while loading a resumed session too. The session journal on disk keeps the original images until journal rotation. Omitted means no cap.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub max_images_retained: Option<i64>,
     /// Memory configuration for this session.
     pub memory: Option<MemoryConfiguration>,
     /// Optional trajectory output file path.
     pub trajectory_file: Option<String>,
 }
-crate::record_serde::wire_record!(SessionOpenStateOptions { events_log_directory: "eventsLogDirectory" if is_none, events_log_includes_subagents: "eventsLogIncludesSubagents" if is_none, memory: "memory" if is_none, trajectory_file: "trajectoryFile" if is_none });
+crate::record_serde::wire_record!(SessionOpenStateOptions { events_log_directory: "eventsLogDirectory" if is_none, events_log_includes_subagents: "eventsLogIncludesSubagents" if is_none, max_images_retained: "maxImagesRetained" if is_none, memory: "memory" if is_none, trajectory_file: "trajectoryFile" if is_none });
 
 /// Tool declarations, exposure, and behavior.
 ///
@@ -9021,12 +9274,21 @@ pub struct SessionUpdateStateOptions {
     pub events_log_directory: Option<String>,
     /// Whether subagent callback events should be forwarded into the session event log sink.
     pub events_log_includes_subagents: Option<bool>,
+    /// Most images (user attachments and image tool results) the session keeps in memory and sends to the model. Lowering it drops the oldest images when the next image arrives. Omitted values preserve the current setting.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub max_images_retained: Option<i64>,
     /// Whether to skip embedding retrieval pipeline initialization and execution.
     pub skip_embedding_retrieval: Option<bool>,
     /// Optional path for trajectory output.
     pub trajectory_file: Option<String>,
 }
-crate::record_serde::wire_record!(SessionUpdateStateOptions { enable_cross_session_store: "enableCrossSessionStore" if is_none, events_log_directory: "eventsLogDirectory" if is_none, events_log_includes_subagents: "eventsLogIncludesSubagents" if is_none, skip_embedding_retrieval: "skipEmbeddingRetrieval" if is_none, trajectory_file: "trajectoryFile" if is_none });
+crate::record_serde::wire_record!(SessionUpdateStateOptions { enable_cross_session_store: "enableCrossSessionStore" if is_none, events_log_directory: "eventsLogDirectory" if is_none, events_log_includes_subagents: "eventsLogIncludesSubagents" if is_none, max_images_retained: "maxImagesRetained" if is_none, skip_embedding_retrieval: "skipEmbeddingRetrieval" if is_none, trajectory_file: "trajectoryFile" if is_none });
 
 /// Tool declarations, exposure, and behavior.
 ///
@@ -12022,6 +12284,9 @@ pub struct SessionModelResolveSelectionParams {
     /// Provider model IDs in discovery order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider_discovered_model_ids: Option<Vec<String>>,
+    /// Composed startup mode for a fresh session with a managed model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub managed_model_default_mode: Option<String>,
     /// The calling host's model environment snapshot.
     pub environment: ModelResolveSelectionEnvironment,
 }
@@ -12386,6 +12651,83 @@ pub(crate) struct SessionModelGetSelectionPolicyWireParams {
     pub(crate) snapshot: Option<ModelSelectionSnapshot>,
 }
 crate::record_serde::wire_record!(SessionModelGetSelectionPolicyWireParams { session_id: "sessionId", snapshot: "snapshot" if is_none });
+
+/// Exclusions applied to a cache-only selection catalog read.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelGetSelectionCatalogParams {
+    /// Selection exclusions after the cached/registered merge. Bare IDs match all providers.
+    /// JSON [providerId, modelId] keys match one provider; null matches no provider.
+    pub excluded_model_ids: Option<Vec<String>>,
+    /// Azure registry names excluded from each raw source before the cached/registered merge.
+    /// The predicate applies on every read, including newly cached or registered sources.
+    pub excluded_azure_registries: Option<Vec<String>>,
+    /// Model kinds excluded after merge: fusion and routing. Other values have no effect.
+    pub excluded_model_kinds: Option<Vec<String>>,
+    /// Excludes Fusion identities offered as enabled, visible tiers by dynamic Auto metadata.
+    pub exclude_auto_tier_models: Option<bool>,
+}
+crate::record_serde::wire_record!(SessionModelGetSelectionCatalogParams { excluded_model_ids: "excludedModelIds" if is_none, excluded_azure_registries: "excludedAzureRegistries" if is_none, excluded_model_kinds: "excludedModelKinds" if is_none, exclude_auto_tier_models: "excludeAutoTierModels" if is_none });
+
+/// Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionModelGetSelectionCatalogResult {
+    /// Whether Auto is available under the current cached account and catalog facts.
+    pub auto_available: bool,
+    /// Live resolved discount, or catalog hint only before live billing resolves.
+    pub auto_discount_percent: Option<f64>,
+    /// Cached service Auto tiers, when discovery supplied them.
+    pub auto_tier_metadata: Option<AutoTierMetadata>,
+    /// Available standard model indices into models, in runtime preference order.
+    pub available: Vec<i64>,
+    /// Authenticated billing identity, unknown for offline or provider-only sessions.
+    #[doc(hidden)]
+    pub(crate) billing_identity: ModelSelectionBillingIdentity,
+    /// Whether this account can upgrade its subscription.
+    pub can_upgrade_plan: bool,
+    /// Available custom model indices into models.
+    pub custom_models: Vec<i64>,
+    /// Runtime catalog default identity, independent of the current selection.
+    pub default_model_id: Option<String>,
+    /// Whether the runtime permits dynamic Auto tiers.
+    pub dynamic_auto_tiers: bool,
+    /// Invalid custom model indices into models.
+    pub invalid_custom_models: Vec<i64>,
+    /// Managed model identity after catalog alias resolution.
+    pub managed_model_id: Option<String>,
+    /// All cached source candidates followed by registered candidates, in stable source order.
+    /// Membership identifies merge survivors before selection policy; category indices identify admitted entries.
+    #[doc(hidden)]
+    pub(crate) models: Vec<ModelSelectionCatalogEntry>,
+    /// Normalized account plan tier.
+    pub plan_tier: String,
+    /// Models that require enablement or administrator policy changes.
+    #[doc(hidden)]
+    pub(crate) policy_blocked: Vec<ModelSelectionCatalogUnavailable>,
+    /// Whether discovery loaded a cache or a provider registered catalog models.
+    pub ready: bool,
+    /// Account settings URL, without credentials.
+    pub settings_link: Option<String>,
+    /// Models unavailable under the current subscription.
+    #[doc(hidden)]
+    pub(crate) subscription_unavailable: Vec<ModelSelectionCatalogUnavailable>,
+    /// Whether the account uses token billing.
+    pub token_based_billing: bool,
+}
+crate::record_serde::wire_record!(SessionModelGetSelectionCatalogResult { auto_available: "autoAvailable", auto_discount_percent: "autoDiscountPercent" if is_none, auto_tier_metadata: "autoTierMetadata" if is_none, available: "available", billing_identity: "billingIdentity", can_upgrade_plan: "canUpgradePlan", custom_models: "customModels", default_model_id: "defaultModelId" if is_none, dynamic_auto_tiers: "dynamicAutoTiers", invalid_custom_models: "invalidCustomModels", managed_model_id: "managedModelId" if is_none, models: "models", plan_tier: "planTier", policy_blocked: "policyBlocked", ready: "ready", settings_link: "settingsLink" if is_none, subscription_unavailable: "subscriptionUnavailable", token_based_billing: "tokenBasedBilling" });
 
 /// The service tier preference recorded on the session. The runtime applies it from the next model request, including tool continuations and retries in the current turn.
 ///
@@ -19856,6 +20198,9 @@ crate::record_serde::wire_record!(SessionPermissionsGetCapabilitiesParams {
 pub struct SessionPermissionsGetCapabilitiesResult {
     /// Whether LLM-assisted approval is enabled for this session.
     pub assisted_approval: bool,
+    /// Whether this local session accepts typed `authorityGrants` in
+    /// `session.permissions.configure`.
+    pub authority_grants: Option<bool>,
     /// Whether this local session accepts `boundTargets` in
     /// `session.permissions.configure` and honors tool `targetBinding`
     /// declarations.
@@ -19870,7 +20215,7 @@ pub struct SessionPermissionsGetCapabilitiesResult {
     /// `hostPolicy.preCheck` capability.
     pub host_policy_pre_check: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionPermissionsGetCapabilitiesResult { assisted_approval: "assistedApproval", bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
+crate::record_serde::wire_record!(SessionPermissionsGetCapabilitiesResult { assisted_approval: "assistedApproval", authority_grants: "authorityGrants" if is_none, bound_targets: "boundTargets" if is_none, bypass_permissions: "bypassPermissions", delegated_user_messages: "delegatedUserMessages" if is_none, host_policy_pre_check: "hostPolicyPreCheck" if is_none });
 
 /// Indicates whether the operation succeeded.
 ///
@@ -23104,6 +23449,52 @@ impl<'de> Deserialize<'de> for ApiKeyAuthInfoType {
     }
 }
 
+/// How the user established the host-observed action attested by an authority grant.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum AttestationOrigin {
+    /// The user explicitly triggered a specific host UI action such as a picker confirmation or button click.
+    #[serde(rename = "explicit_user_ui_action")]
+    ExplicitUserUiAction,
+    /// The user enabled a host-managed workflow such as an automated pull-request merge loop.
+    #[serde(rename = "user_enabled_workflow")]
+    UserEnabledWorkflow,
+    /// The user has an active host or extension companion panel open in the session.
+    #[serde(rename = "open_host_panel")]
+    OpenHostPanel,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for AttestationOrigin {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "AttestationOrigin",
+            &[
+                "explicit_user_ui_action",
+                "user_enabled_workflow",
+                "open_host_panel",
+                "Unknown",
+            ],
+            Some(3),
+        )?;
+        Ok(match index {
+            0 => Self::ExplicitUserUiAction,
+            1 => Self::UserEnabledWorkflow,
+            2 => Self::OpenHostPanel,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 /// Authentication host. HMAC auth always targets the public GitHub host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub enum HMACAuthInfoHost {
@@ -23280,6 +23671,258 @@ pub enum AuthInfo {
     Account(AccountAuthInfo),
     GhCli(GhCliAuthInfo),
     ApiKey(ApiKeyAuthInfo),
+}
+
+/// Authority grant effect kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantEffectAllowKind {
+    #[serde(rename = "allow")]
+    #[default]
+    Allow,
+}
+impl<'de> Deserialize<'de> for GrantEffectAllowKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantEffectAllowKind",
+            &["allow"],
+            None,
+        )?;
+        Ok(Self::Allow)
+    }
+}
+
+/// Authority grant effect kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantEffectAttestKind {
+    #[serde(rename = "attest")]
+    #[default]
+    Attest,
+}
+impl<'de> Deserialize<'de> for GrantEffectAttestKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantEffectAttestKind",
+            &["attest"],
+            None,
+        )?;
+        Ok(Self::Attest)
+    }
+}
+
+/// Effect applied when an authority grant matches a tool call and all caveats hold.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GrantEffect {
+    Allow(GrantEffectAllow),
+    Attest(GrantEffectAttest),
+}
+
+/// Exact scalar argument value type discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ExactArgValueStringKind {
+    #[serde(rename = "string")]
+    #[default]
+    String,
+}
+impl<'de> Deserialize<'de> for ExactArgValueStringKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ExactArgValueStringKind",
+            &["string"],
+            None,
+        )?;
+        Ok(Self::String)
+    }
+}
+
+/// Exact scalar argument value type discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ExactArgValueBoolKind {
+    #[serde(rename = "bool")]
+    #[default]
+    Bool,
+}
+impl<'de> Deserialize<'de> for ExactArgValueBoolKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ExactArgValueBoolKind",
+            &["bool"],
+            None,
+        )?;
+        Ok(Self::Bool)
+    }
+}
+
+/// Exact scalar argument value type discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ExactArgValueIntegerKind {
+    #[serde(rename = "integer")]
+    #[default]
+    Integer,
+}
+impl<'de> Deserialize<'de> for ExactArgValueIntegerKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ExactArgValueIntegerKind",
+            &["integer"],
+            None,
+        )?;
+        Ok(Self::Integer)
+    }
+}
+
+/// Exact typed scalar argument value for `GrantMatcher` tool-argument matching.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ExactArgValue {
+    String(ExactArgValueString),
+    Bool(ExactArgValueBool),
+    Integer(ExactArgValueInteger),
+}
+
+/// Authority grant matcher kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantMatcherToolArgsKind {
+    #[serde(rename = "tool_args")]
+    #[default]
+    ToolArgs,
+}
+impl<'de> Deserialize<'de> for GrantMatcherToolArgsKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantMatcherToolArgsKind",
+            &["tool_args"],
+            None,
+        )?;
+        Ok(Self::ToolArgs)
+    }
+}
+
+/// Authority grant matcher kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantMatcherBoundTargetKind {
+    #[serde(rename = "bound_target")]
+    #[default]
+    BoundTarget,
+}
+impl<'de> Deserialize<'de> for GrantMatcherBoundTargetKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantMatcherBoundTargetKind",
+            &["bound_target"],
+            None,
+        )?;
+        Ok(Self::BoundTarget)
+    }
+}
+
+/// A kind of host-bound session target a tool can act on.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ProtocolExternalToolBoundTarget {
+    /// The pull request the session's host binds to the session (`boundTargets.pullRequest`).
+    #[serde(rename = "pullRequest")]
+    PullRequest,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for ProtocolExternalToolBoundTarget {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ProtocolExternalToolBoundTarget",
+            &["pullRequest", "Unknown"],
+            Some(1),
+        )?;
+        Ok(match index {
+            0 => Self::PullRequest,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Authority grant matcher kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantMatcherResourceHandleKind {
+    #[serde(rename = "resource_handle")]
+    #[default]
+    ResourceHandle,
+}
+impl<'de> Deserialize<'de> for GrantMatcherResourceHandleKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantMatcherResourceHandleKind",
+            &["resource_handle"],
+            None,
+        )?;
+        Ok(Self::ResourceHandle)
+    }
+}
+
+/// Authority grant matcher kind discriminator.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum GrantMatcherShellProgramsKind {
+    #[serde(rename = "shell_programs")]
+    #[default]
+    ShellPrograms,
+}
+impl<'de> Deserialize<'de> for GrantMatcherShellProgramsKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "GrantMatcherShellProgramsKind",
+            &["shell_programs"],
+            None,
+        )?;
+        Ok(Self::ShellPrograms)
+    }
+}
+
+/// Structured lookup predicate selecting which tool calls an authority grant covers.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GrantMatcher {
+    ToolArgs(GrantMatcherToolArgs),
+    BoundTarget(GrantMatcherBoundTarget),
+    ResourceHandle(GrantMatcherResourceHandle),
+    ShellPrograms(GrantMatcherShellPrograms),
 }
 
 /// The forge that hosts a target.
@@ -24961,39 +25604,6 @@ impl<'de> Deserialize<'de> for PermissionsSetApproveAllSource {
             2 => Self::AutopilotConfirmation,
             3 => Self::UserSetting,
             4 => Self::Rpc,
-            _ => Self::Unknown,
-        })
-    }
-}
-
-/// A kind of host-bound session target a tool can act on.
-///
-/// <div class="warning">
-///
-/// **Experimental.** This type is part of an experimental wire-protocol surface
-/// and may change or be removed in future SDK or CLI releases.
-///
-/// </div>
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub enum ProtocolExternalToolBoundTarget {
-    /// The pull request the session's host binds to the session (`boundTargets.pullRequest`).
-    #[serde(rename = "pullRequest")]
-    PullRequest,
-    /// Unknown variant for forward compatibility.
-    #[default]
-    #[serde(other)]
-    Unknown,
-}
-impl<'de> Deserialize<'de> for ProtocolExternalToolBoundTarget {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let index = crate::enum_serde::deserialize_variant(
-            deserializer,
-            "ProtocolExternalToolBoundTarget",
-            &["pullRequest", "Unknown"],
-            Some(1),
-        )?;
-        Ok(match index {
-            0 => Self::PullRequest,
             _ => Self::Unknown,
         })
     }

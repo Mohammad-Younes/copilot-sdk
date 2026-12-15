@@ -3397,6 +3397,35 @@ func (AuthLoginStepOpenURL) Kind() AuthLoginStepKind {
 	return AuthLoginStepKindOpenURL
 }
 
+// One typed, caveated, ephemeral authority grant minted out-of-band by the session's owning
+// host.
+// Experimental: AuthorityGrant is part of an experimental API and may change or be removed.
+type AuthorityGrant struct {
+	// Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+	Caveats GrantCaveats `json:"caveats"`
+	// Whether matching calls skip the judge (`allow`, closed-world host-owned actions only) or
+	// supply a verified factual claim to the judge (`attest`).
+	Effect GrantEffect `json:"effect"`
+	// Unique host-issued identifier for this grant within the set (1..=128 ASCII characters
+	// matching `[A-Za-z0-9._:-]`).
+	GrantID string `json:"grantId"`
+	// Structured lookup predicate selecting which tool calls this grant covers.
+	Matcher GrantMatcher `json:"matcher"`
+}
+
+// Full replacement snapshot for the session's ephemeral typed authority grants. An empty
+// `grants` array clears all active grants.
+// Experimental: AuthorityGrantsUpdate is part of an experimental API and may change or be
+// removed.
+type AuthorityGrantsUpdate struct {
+	// Full replacement list of active grants (at most 64 grants, at most 16 KiB serialized).
+	// Pass an empty array to clear all active grants.
+	Grants []AuthorityGrant `json:"grants"`
+	// Strictly monotonically increasing host-issued revision, from 1 through 2^53 - 1 so every
+	// SDK represents it exactly.
+	Revision int64 `json:"revision"`
+}
+
 // An authentication provider offered for interactive login.
 // Experimental: AuthProviderDescriptor is part of an experimental API and may change or be
 // removed.
@@ -7677,6 +7706,9 @@ type ConnectResult struct {
 	// Reports support for typed SDK host configuration in the existing startup arguments.
 	// SDKs that supply host configuration must reject an absent or false acknowledgement.
 	RuntimeHostConfiguration *bool `json:"runtimeHostConfiguration,omitempty"`
+	// True when authenticated SDK peers can read session.model.getSelectionCatalog.
+	// If absent, probe older owners before using the local cached catalog.
+	SessionModelSelectionCatalog *bool `json:"sessionModelSelectionCatalog,omitempty"`
 	// Task kinds the server may return to this connection.
 	TaskKinds []TaskKind `json:"taskKinds,omitzero"`
 	// Server package version
@@ -9451,6 +9483,58 @@ type EventsReadResult struct {
 	// may contain fewer than `max` events because of its byte budget while still reporting
 	// hasMore true; continue according to this flag rather than the event count.
 	HasMore bool `json:"hasMore"`
+}
+
+// Exact typed scalar argument value for `GrantMatcher` tool-argument matching.
+// Experimental: ExactArgValue is part of an experimental API and may change or be removed.
+type ExactArgValue interface {
+	exactArgValue()
+	Kind() ExactArgValueKind
+}
+
+type RawExactArgValueData struct {
+	Discriminator ExactArgValueKind
+	Raw           json.RawMessage
+}
+
+func (RawExactArgValueData) exactArgValue() {}
+func (r RawExactArgValueData) Kind() ExactArgValueKind {
+	return r.Discriminator
+}
+
+// Exact boolean match.
+type ExactArgValueBool struct {
+	// Expected boolean argument value.
+	Value bool `json:"value"`
+}
+
+func (ExactArgValueBool) exactArgValue() {}
+func (ExactArgValueBool) Kind() ExactArgValueKind {
+	return ExactArgValueKindBool
+}
+
+// Exact safe integer match in `[-(2^53 - 1), 2^53 - 1]`. Rejects floats and out-of-range
+// integers.
+type ExactArgValueInteger struct {
+	// Expected integer argument value within JavaScript's exact safe-integer range `[-(2^53 -
+	// 1), 2^53 - 1]`.
+	Value int64 `json:"value"`
+}
+
+func (ExactArgValueInteger) exactArgValue() {}
+func (ExactArgValueInteger) Kind() ExactArgValueKind {
+	return ExactArgValueKindInteger
+}
+
+// Exact UTF-8 string match.
+type ExactArgValueString struct {
+	// Expected string argument value.
+	Value string `json:"value"`
+}
+
+func (ExactArgValueString) exactArgValue() {}
+func (ExactArgValueString) Kind() ExactArgValueKind {
+	return ExactArgValueKindString
 }
 
 // Slash command name and argument string to execute synchronously.
@@ -12724,6 +12808,157 @@ type GlobalStateWriteKeyRequest struct {
 // Internal: GlobalStateWriteKeyResult is an internal SDK API and is not part of the public
 // surface.
 type GlobalStateWriteKeyResult struct {
+}
+
+// Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+// Experimental: GrantCaveats is part of an experimental API and may change or be removed.
+type GrantCaveats struct {
+	// Required RFC 3339 expiry timestamp strictly in the future and at most 24 hours from
+	// configure time.
+	ExpiresAt string `json:"expiresAt"`
+	// When true (unconditionally enforced for `allow`; defaults to false when omitted for
+	// `attest`), invalidates the grant on any pending, in-flight, or admitted user steering or
+	// newer root human message after mint/turn-latch.
+	InvalidateOnSteering *bool `json:"invalidateOnSteering,omitempty"`
+	// Optional in-memory atomic maximum number of uses (`>= 1`). Slots are reserved at
+	// permission check, committed at pre-dispatch receipt redemption for `allow` grants or at
+	// permission settlement for `attest` grants (subsequent pre-dispatch failure or
+	// cancellation does not refund an `attest` use), and released on denial or pre-settlement
+	// abort.
+	MaxUses *int64 `json:"maxUses,omitempty"`
+	// Optional client turn identifier (`clientTurnId`) binding this grant to a single turn;
+	// enters a pending-turn state when configured before `session.send` and expires on turn
+	// exit.
+	TurnID *string `json:"turnId,omitempty"`
+}
+
+// Effect applied when an authority grant matches a tool call and all caveats hold.
+// Experimental: GrantEffect is part of an experimental API and may change or be removed.
+type GrantEffect interface {
+	grantEffect()
+	Kind() GrantEffectKind
+}
+
+type RawGrantEffectData struct {
+	Discriminator GrantEffectKind
+	Raw           json.RawMessage
+}
+
+func (RawGrantEffectData) grantEffect() {}
+func (r RawGrantEffectData) Kind() GrantEffectKind {
+	return r.Discriminator
+}
+
+// Settles closed-world, host-owned `tool_args` (exact key-set) calls without calling the
+// judge, behind mandatory empty custom-instruction, steering/later-human, and runtime
+// hard-check floors.
+type GrantEffectAllow struct {
+}
+
+func (GrantEffectAllow) grantEffect() {}
+func (GrantEffectAllow) Kind() GrantEffectKind {
+	return GrantEffectKindAllow
+}
+
+// Injects a verified structured factual claim into the volatile tail of the Assisted
+// Permissions judge prompt only when the call matches. At most 4 matching `attest` grants
+// are included per call, selected deterministically in ascending `grantId` order.
+type GrantEffectAttest struct {
+	// Concise single-line factual label describing the user's UI action (1..=160 characters, no
+	// control characters; data-only metadata, never policy directives).
+	ActionLabel string `json:"actionLabel"`
+	// Closed classification of how the user established this host-observed context.
+	Origin AttestationOrigin `json:"origin"`
+	// Optional flat data-only key/value scope metadata (at most 32 entries, nonempty trimmed
+	// keys of 1..=64 characters, at most 1 KiB serialized, no control characters; never
+	// untrusted external text).
+	ScopeData map[string]string `json:"scopeData,omitzero"`
+}
+
+func (GrantEffectAttest) grantEffect() {}
+func (GrantEffectAttest) Kind() GrantEffectKind {
+	return GrantEffectKindAttest
+}
+
+// Structured lookup predicate selecting which tool calls an authority grant covers.
+// Experimental: GrantMatcher is part of an experimental API and may change or be removed.
+type GrantMatcher interface {
+	grantMatcher()
+	Kind() GrantMatcherKind
+}
+
+type RawGrantMatcherData struct {
+	Discriminator GrantMatcherKind
+	Raw           json.RawMessage
+}
+
+func (RawGrantMatcherData) grantMatcher() {}
+func (r RawGrantMatcherData) Kind() GrantMatcherKind {
+	return r.Discriminator
+}
+
+// Matches any host-owned custom tool whose bound target resolved to the session's bound
+// target (`none` or `same`). Strictly `attest`-only.
+type GrantMatcherBoundTarget struct {
+	// Host-bound session target kind that the call must act on.
+	TargetKind ProtocolExternalToolBoundTarget `json:"targetKind"`
+	// Optional allowlist of custom tool names to narrow this matcher; omit to cover all bound
+	// tools of `targetKind`.
+	ToolNames []string `json:"toolNames,omitzero"`
+}
+
+func (GrantMatcherBoundTarget) grantMatcher() {}
+func (GrantMatcherBoundTarget) Kind() GrantMatcherKind {
+	return GrantMatcherKindBoundTarget
+}
+
+// Matches an `invoke_canvas_action` call on a live, ready canvas instance. Strictly
+// `attest`-only.
+type GrantMatcherResourceHandle struct {
+	// Optional allowlist of declared canvas action names; omit to cover all declared actions on
+	// the instance.
+	Actions []string `json:"actions,omitzero"`
+	// Live open canvas instance identifier (`instanceId`).
+	InstanceID string `json:"instanceId"`
+	// Owning canvas provider identifier (`extensionId`).
+	ProviderID string `json:"providerId"`
+	// Provider-local canvas identifier (`canvasId`).
+	ResourceID string `json:"resourceId"`
+}
+
+func (GrantMatcherResourceHandle) grantMatcher() {}
+func (GrantMatcherResourceHandle) Kind() GrantMatcherKind {
+	return GrantMatcherKindResourceHandle
+}
+
+// Matches a shell command on the `commands` boundary when any command reported by the
+// runtime's advisory shell analyzer invokes one of `programs`. Strictly `attest`-only; does
+// not verify flags, arguments, targets, or chained commands.
+type GrantMatcherShellPrograms struct {
+	// One to sixteen unique ASCII program names (`1..=64` chars in `[A-Za-z0-9._-]`, for
+	// example `["git", "gh"]`), matched case-insensitively against advisory command basenames
+	// (optional `.exe` stripped).
+	Programs []string `json:"programs"`
+}
+
+func (GrantMatcherShellPrograms) grantMatcher() {}
+func (GrantMatcherShellPrograms) Kind() GrantMatcherKind {
+	return GrantMatcherKindShellPrograms
+}
+
+// Matches a custom tool by exact tool name and optional exact scalar arguments. For
+// `allow`, `exactArgs` is required with exact key-set equality.
+type GrantMatcherToolArgs struct {
+	// Exact typed scalar argument matches. Required with exact key-set equality for `allow`;
+	// optional subset match for `attest`.
+	ExactArgs map[string]ExactArgValue `json:"exactArgs,omitzero"`
+	// Exact custom tool name to match.
+	ToolName string `json:"toolName"`
+}
+
+func (GrantMatcherToolArgs) grantMatcher() {}
+func (GrantMatcherToolArgs) Kind() GrantMatcherKind {
+	return GrantMatcherKindToolArgs
 }
 
 // Pending external tool call request ID, with the tool result or an error describing why it
@@ -17112,6 +17347,8 @@ type ManagedSettingsMeta struct {
 	FusionTier *ManagedSettingMeta `json:"fusionTier,omitempty"`
 	// Lock state and provenance of `values.model`.
 	Model *ManagedSettingMeta `json:"model,omitempty"`
+	// Lock state and provenance of `values.modelDefaultMode`, not of the session model.
+	ModelDefaultMode *ManagedSettingMeta `json:"modelDefaultMode,omitempty"`
 }
 
 // The client-supplied managed settings to validate and normalize. Omitting them is valid
@@ -17657,6 +17894,8 @@ type ManagedSettingsValues struct {
 	// family names are projected to a concrete available model ID; otherwise the configured
 	// value is returned.
 	Model *string `json:"model,omitempty"`
+	// Precedence of the managed startup model. Absent when policy does not set a mode.
+	ModelDefaultMode *ManagedModelDefaultMode `json:"modelDefaultMode,omitempty"`
 }
 
 // Result of registering a new marketplace.
@@ -23348,6 +23587,8 @@ type ModelApplyStartupOverlayRequest struct {
 	// that concrete managed model is selected; it is ignored for Auto and for CLI, resume, or
 	// user overrides.
 	ManagedReasoningEffort *string `json:"managedReasoningEffort,omitempty"`
+	// Composed managed startup mode. Used only when a managed model is present.
+	ModelDefaultMode *string `json:"modelDefaultMode,omitempty"`
 	// Startup default model from the enterprise policy helper, when configured. Weakest of the
 	// managed sources: it applies only when neither device nor server policy names a model, and
 	// an explicit user selection still wins.
@@ -23364,8 +23605,15 @@ type ModelApplyStartupOverlayRequest struct {
 	RepoModelProviderID *string `json:"repoModelProviderId,omitempty"`
 	// Reasoning effort selected by repository settings, when configured.
 	RepoReasoningEffort *string `json:"repoReasoningEffort,omitempty"`
+	// The CLI's explicitly saved personal default, not its current session model.
+	SavedModel *string `json:"savedModel,omitempty"`
+	// The provider of the saved personal default, if one was specified.
+	SavedModelProviderID *string `json:"savedModelProviderId,omitempty"`
 	// Model required by server-managed policy, when configured.
 	ServerManagedModel *string `json:"serverManagedModel,omitempty"`
+	// Whether the account's startup model policy is still pending. The overlay then seeds only
+	// the Auto routing preference and leaves the model decision to a later overlay.
+	StartupModelPolicyPending *bool `json:"startupModelPolicyPending,omitempty"`
 }
 
 // Provider-reported model artifact metadata.
@@ -24652,6 +24900,8 @@ type ModelResolveSelectionRequest struct {
 	GptDefaultEnabled bool `json:"gptDefaultEnabled"`
 	// The calling host's staff status.
 	IsStaff *bool `json:"isStaff,omitempty"`
+	// Composed startup mode for a fresh session with a managed model.
+	ManagedModelDefaultMode *string `json:"managedModelDefaultMode,omitempty"`
 	// The captured catalog, or absent when no catalog was loaded.
 	Models []ModelResolveSelectionCatalogEntry `json:"models,omitzero"`
 	// The calling host's provider context identity.
@@ -25825,6 +26075,11 @@ type PendingPermissionRequest struct {
 	// Experimental: AssistedApprovalAssessment is part of an experimental API and may change or
 	// be removed.
 	AssistedApprovalAssessment AssistedApprovalAssessment `json:"assistedApprovalAssessment,omitempty"`
+	// Runtime-generated plain-language summary of detected shell command effects captured on
+	// the originating permission request. Display-only and heuristic; absent when not
+	// applicable or for historical events.
+	// Experimental: CommandSummary is part of an experimental API and may change or be removed.
+	CommandSummary *string `json:"commandSummary,omitempty"`
 	// Permission-recovery episode that authorized this request to surface for interactive
 	// attention
 	RecoveryEpisodeID *string `json:"recoveryEpisodeId,omitempty"`
@@ -26863,6 +27118,9 @@ type PermissionSandboxPathGrant struct {
 type PermissionsCapabilities struct {
 	// Whether LLM-assisted approval is enabled for this session.
 	AssistedApproval bool `json:"assistedApproval"`
+	// Whether this local session accepts typed `authorityGrants` in
+	// `session.permissions.configure`.
+	AuthorityGrants *bool `json:"authorityGrants,omitempty"`
 	// Whether this local session accepts `boundTargets` in
 	// `session.permissions.configure` and honors tool `targetBinding`
 	// declarations.
@@ -27014,14 +27272,22 @@ type PermissionsConfigureParams struct {
 	// later human restrictions still take precedence. Session-scoped only; hosts must reapply
 	// after resume.
 	AuthenticatedAuthority *AuthenticatedAuthorityUpdate `json:"authenticatedAuthority,omitempty"`
+	// Replaces the session's ephemeral typed authority grants. Only the owning non-extension
+	// connection, bound to the current session generation, may set it. Mutually exclusive with
+	// `authenticatedAuthority`, `rules`, `paths`, `urls`, `approveAllToolPermissionRequests`,
+	// `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, and
+	// `assistedApprovalContext` on the same call. Omit to leave unchanged; null is invalid; an
+	// empty `grants` array clears all active grants. Session-scoped only; cleared on
+	// disconnect, restart, fork, or session replacement. Requires
+	// `session.permissions.getCapabilities()` to report `authorityGrants`.
+	AuthorityGrants *AuthorityGrantsUpdate `json:"authorityGrants,omitempty"`
 	// Replaces the session's host-bound targets: what a tool this connection registered with a
 	// `targetBinding` acts on when its call names no target. The runtime tells the Assisted
 	// Permissions judge which target such a call acts on; the binding authorizes nothing. Only
 	// the owning non-extension connection, bound to the current session generation, may set it,
 	// and only tools that connection registered use it. Omit to leave unchanged; null is
 	// invalid. Session-scoped only; hosts must reapply after resume. Requires
-	// `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not
-	// supported.
+	// `session.permissions.getCapabilities()` to report `boundTargets`.
 	BoundTargets *BoundTargetsUpdate `json:"boundTargets,omitempty"`
 	// Replaces or clears quoted user messages from a delegating session that the owning host
 	// authenticates as the user's own, verbatim and oldest first. The Assisted Permissions
@@ -27035,7 +27301,7 @@ type PermissionsConfigureParams struct {
 	// `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit
 	// to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after
 	// resume. Requires `session.permissions.getCapabilities()` to report
-	// `delegatedUserMessages`. Remote sessions are not supported.
+	// `delegatedUserMessages`.
 	DelegatedUserMessages *DelegatedUserMessagesUpdate `json:"delegatedUserMessages,omitempty"`
 	// Declares whether this connection's registered permission handler applies non-human host
 	// policy to the tools and canvases this connection registered, and to extension launches a
@@ -34310,6 +34576,13 @@ type ServerSkillList struct {
 // Experimental: ServiceTierOptions is part of an experimental API and may change or be
 // removed.
 type ServiceTierOptions struct {
+	// Tier to retry a request on when flex capacity stays unavailable past `timeoutSeconds`.
+	// Only `default` is accepted. The runtime retries just that request on the standard tier,
+	// emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in root
+	// sessions, and continues the run; the preference stays `flex`, so later requests use flex
+	// again. When omitted, the request fails with a `capacity` error instead. Ignored for the
+	// standard tier.
+	FallbackTier *ServiceTier `json:"fallbackTier,omitempty"`
 	// Requested service tier. `default` turns flex processing off.
 	Tier ServiceTier `json:"tier"`
 	// Maximum time, in seconds, a request may keep retrying while flex capacity is unavailable,
@@ -37777,6 +38050,8 @@ type SessionModelResolveSelectionRequest struct {
 	GptDefaultEnabled bool `json:"gptDefaultEnabled"`
 	// The calling host's staff status.
 	IsStaff *bool `json:"isStaff,omitempty"`
+	// Composed startup mode for a fresh session with a managed model.
+	ManagedModelDefaultMode *string `json:"managedModelDefaultMode,omitempty"`
 	// The captured catalog, or absent when no catalog was loaded.
 	Models []ModelResolveSelectionCatalogEntry `json:"models,omitzero"`
 	// The calling host's provider context identity.
@@ -38511,6 +38786,14 @@ type SessionOpenStateOptions struct {
 	EventsLogDirectory *string `json:"eventsLogDirectory,omitempty"`
 	// Whether subagent callback events should be forwarded into the session event log sink.
 	EventsLogIncludesSubagents *bool `json:"eventsLogIncludesSubagents,omitempty"`
+	// Most images (user attachments and image tool results) the session keeps in memory and
+	// sends to the model. When a newer image would exceed the cap, the oldest images are
+	// dropped from memory and the model sees a short text note in their place. Applies while
+	// loading a resumed session too. The session journal on disk keeps the original images
+	// until journal rotation. Omitted means no cap.
+	// Experimental: MaxImagesRetained is part of an experimental API and may change or be
+	// removed.
+	MaxImagesRetained *int64 `json:"maxImagesRetained,omitempty"`
 	// Memory configuration for this session.
 	Memory *MemoryConfiguration `json:"memory,omitempty"`
 	// Optional trajectory output file path.
@@ -41018,6 +41301,12 @@ type SessionUpdateStateOptions struct {
 	EventsLogDirectory *string `json:"eventsLogDirectory,omitempty"`
 	// Whether subagent callback events should be forwarded into the session event log sink.
 	EventsLogIncludesSubagents *bool `json:"eventsLogIncludesSubagents,omitempty"`
+	// Most images (user attachments and image tool results) the session keeps in memory and
+	// sends to the model. Lowering it drops the oldest images when the next image arrives.
+	// Omitted values preserve the current setting.
+	// Experimental: MaxImagesRetained is part of an experimental API and may change or be
+	// removed.
+	MaxImagesRetained *int64 `json:"maxImagesRetained,omitempty"`
 	// Whether to skip embedding retrieval pipeline initialization and execution.
 	SkipEmbeddingRetrieval *bool `json:"skipEmbeddingRetrieval,omitempty"`
 	// Optional path for trajectory output.
@@ -48237,6 +48526,21 @@ const (
 	AttachmentTypeSessionReference     AttachmentType = "session_reference"
 )
 
+// How the user established the host-observed action attested by an authority grant.
+// Experimental: AttestationOrigin is part of an experimental API and may change or be
+// removed.
+type AttestationOrigin string
+
+const (
+	// The user explicitly triggered a specific host UI action such as a picker confirmation or
+	// button click.
+	AttestationOriginExplicitUserUIAction AttestationOrigin = "explicit_user_ui_action"
+	// The user has an active host or extension companion panel open in the session.
+	AttestationOriginOpenHostPanel AttestationOrigin = "open_host_panel"
+	// The user enabled a host-managed workflow such as an automated pull-request merge loop.
+	AttestationOriginUserEnabledWorkflow AttestationOrigin = "user_enabled_workflow"
+)
+
 // When Microsoft authentication can interact with the user; defaults to
 // silentThenInteractive.
 // Experimental: AuthenticateInteraction is part of an experimental API and may change or be
@@ -50125,6 +50429,17 @@ const (
 	EventsReadViewReplay EventsReadView = "replay"
 )
 
+// Kind discriminator for ExactArgValue.
+// Experimental: ExactArgValueKind is part of an experimental API and may change or be
+// removed.
+type ExactArgValueKind string
+
+const (
+	ExactArgValueKindBool    ExactArgValueKind = "bool"
+	ExactArgValueKindInteger ExactArgValueKind = "integer"
+	ExactArgValueKindString  ExactArgValueKind = "string"
+)
+
 // Extension preference, independent of workspace readiness.
 // Experimental: ExtensionHostMode is part of an experimental API and may change or be
 // removed.
@@ -50712,6 +51027,27 @@ type GitHubTokenAcquireResultKind string
 const (
 	GitHubTokenAcquireResultKindCancelled GitHubTokenAcquireResultKind = "cancelled"
 	GitHubTokenAcquireResultKindToken     GitHubTokenAcquireResultKind = "token"
+)
+
+// Kind discriminator for GrantEffect.
+// Experimental: GrantEffectKind is part of an experimental API and may change or be removed.
+type GrantEffectKind string
+
+const (
+	GrantEffectKindAllow  GrantEffectKind = "allow"
+	GrantEffectKindAttest GrantEffectKind = "attest"
+)
+
+// Kind discriminator for GrantMatcher.
+// Experimental: GrantMatcherKind is part of an experimental API and may change or be
+// removed.
+type GrantMatcherKind string
+
+const (
+	GrantMatcherKindBoundTarget    GrantMatcherKind = "bound_target"
+	GrantMatcherKindResourceHandle GrantMatcherKind = "resource_handle"
+	GrantMatcherKindShellPrograms  GrantMatcherKind = "shell_programs"
+	GrantMatcherKindToolArgs       GrantMatcherKind = "tool_args"
 )
 
 // What initiated this compaction request, recorded as the `trigger` on the persisted
@@ -51370,6 +51706,20 @@ const (
 	ManagedFusionTierStandard ManagedFusionTier = "standard"
 	// Leave tier selection unmanaged without falling back to legacy Auto policy.
 	ManagedFusionTierUnmanaged ManagedFusionTier = "unmanaged"
+)
+
+// How the managed model is prioritized when choosing a new session's model.
+// Experimental: ManagedModelDefaultMode is part of an experimental API and may change or be
+// removed.
+type ManagedModelDefaultMode string
+
+const (
+	// Prefer the managed model.
+	ManagedModelDefaultModeEnforced ManagedModelDefaultMode = "enforced"
+	// Reserved in policy. The runtime treats this as enforced at startup.
+	ManagedModelDefaultModeLastUsed ManagedModelDefaultMode = "last-used"
+	// Prefer an eligible saved personal default, then the managed model.
+	ManagedModelDefaultModeSoft ManagedModelDefaultMode = "soft"
 )
 
 // Operation to evaluate. Currently only url is supported.
@@ -75393,7 +75743,8 @@ func (a *PermissionsAPI) ClearResumeEscalation(ctx context.Context) (*Permission
 // Configure replaces selected session permission fields, including rules, paths, URLs,
 // exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied
 // advisory judge context, owner-authenticated session authority, host-bound targets,
-// delegated user messages, and the owner's host-policy declaration for its own tools.
+// delegated user messages, typed ephemeral authority grants, and the owner's host-policy
+// declaration for its own tools.
 //
 // RPC method: session.permissions.configure.
 //
@@ -75425,6 +75776,9 @@ func (a *PermissionsAPI) Configure(ctx context.Context, params *PermissionsConfi
 		}
 		if params.AuthenticatedAuthority != nil {
 			req["authenticatedAuthority"] = withEmptyRequiredListsAuthenticatedAuthorityUpdate(*params.AuthenticatedAuthority)
+		}
+		if params.AuthorityGrants != nil {
+			req["authorityGrants"] = withEmptyRequiredListsAuthorityGrantsUpdate(*params.AuthorityGrants)
 		}
 		if params.BoundTargets != nil {
 			req["boundTargets"] = *params.BoundTargets
@@ -82886,6 +83240,9 @@ func (a *InternalModelAPI) ApplyStartupOverlay(ctx context.Context, params *Mode
 		if params.ManagedReasoningEffort != nil {
 			req["managedReasoningEffort"] = *params.ManagedReasoningEffort
 		}
+		if params.ModelDefaultMode != nil {
+			req["modelDefaultMode"] = *params.ModelDefaultMode
+		}
 		if params.PolicyHelperModel != nil {
 			req["policyHelperModel"] = *params.PolicyHelperModel
 		}
@@ -82904,8 +83261,17 @@ func (a *InternalModelAPI) ApplyStartupOverlay(ctx context.Context, params *Mode
 		if params.RepoReasoningEffort != nil {
 			req["repoReasoningEffort"] = *params.RepoReasoningEffort
 		}
+		if params.SavedModel != nil {
+			req["savedModel"] = *params.SavedModel
+		}
+		if params.SavedModelProviderID != nil {
+			req["savedModelProviderId"] = *params.SavedModelProviderID
+		}
 		if params.ServerManagedModel != nil {
 			req["serverManagedModel"] = *params.ServerManagedModel
+		}
+		if params.StartupModelPolicyPending != nil {
+			req["startupModelPolicyPending"] = *params.StartupModelPolicyPending
 		}
 	}
 	raw, err := a.client.Request(ctx, "session.model.applyStartupOverlay", req)
@@ -83383,6 +83749,9 @@ func (a *InternalModelAPI) ResolveSelection(ctx context.Context, params *Session
 		req["gptDefaultEnabled"] = params.GptDefaultEnabled
 		if params.IsStaff != nil {
 			req["isStaff"] = *params.IsStaff
+		}
+		if params.ManagedModelDefaultMode != nil {
+			req["managedModelDefaultMode"] = *params.ManagedModelDefaultMode
 		}
 		if params.Models != nil {
 			req["models"] = params.Models
@@ -85466,6 +85835,19 @@ func withEmptyRequiredListsAuthenticatedAuthorityUpdate(value AuthenticatedAutho
 	return value
 }
 
+func withEmptyRequiredListsAuthorityGrant(value AuthorityGrant) AuthorityGrant {
+	value.Matcher = withEmptyRequiredListsGrantMatcher(value.Matcher)
+	return value
+}
+
+func withEmptyRequiredListsAuthorityGrantsUpdate(value AuthorityGrantsUpdate) AuthorityGrantsUpdate {
+	if value.Grants == nil {
+		value.Grants = []AuthorityGrant{}
+	}
+	value.Grants = withEmptyRequiredListsInSlice(value.Grants, withEmptyRequiredListsAuthorityGrant)
+	return value
+}
+
 func withEmptyRequiredListsCatalogClientContract(value CatalogClientContract) CatalogClientContract {
 	if value.RequiredCapabilities == nil {
 		value.RequiredCapabilities = []string{}
@@ -85531,6 +85913,23 @@ func withEmptyRequiredListsExtensionLaunchProviderResolveResult(value ExtensionL
 func withEmptyRequiredListsFeatureFlagConfigPatch(value FeatureFlagConfigPatch) FeatureFlagConfigPatch {
 	if value.UndefinedKeys == nil {
 		value.UndefinedKeys = []string{}
+	}
+	return value
+}
+
+func withEmptyRequiredListsGrantMatcher(value GrantMatcher) GrantMatcher {
+	switch variant := value.(type) {
+	case GrantMatcherShellPrograms:
+		return withEmptyRequiredListsGrantMatcherShellPrograms(variant)
+	case *GrantMatcherShellPrograms:
+		return withEmptyRequiredListsInPointer(variant, withEmptyRequiredListsGrantMatcherShellPrograms)
+	}
+	return value
+}
+
+func withEmptyRequiredListsGrantMatcherShellPrograms(value GrantMatcherShellPrograms) GrantMatcherShellPrograms {
+	if value.Programs == nil {
+		value.Programs = []string{}
 	}
 	return value
 }

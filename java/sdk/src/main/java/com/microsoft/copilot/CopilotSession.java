@@ -1767,7 +1767,7 @@ public final class CopilotSession implements AutoCloseable {
             executePermissionAndRespondAsync(data.requestId(),
                     MAPPER.convertValue(data.permissionRequest(), PermissionRequest.class),
                     data.promptRequest() == null ? null : PermissionRequest.fromJsonValue(data.promptRequest()),
-                    data.assistedApprovalAssessment(), data.programToolCallId(), handler);
+                    data.assistedApprovalAssessment(), data.commandSummary(), data.programToolCallId(), handler);
         } else if (event instanceof McpOauthRequiredEvent authEvent) {
             var data = authEvent.getData();
             if (data == null || data.requestId() == null) {
@@ -2114,7 +2114,7 @@ public final class CopilotSession implements AutoCloseable {
     private void executePermissionAndRespondAsync(String requestId, PermissionRequest permissionRequest,
             PermissionRequest promptRequest,
             com.microsoft.copilot.generated.AssistedApprovalAssessment assistedApprovalAssessment,
-            String programToolCallId, PermissionHandler handler) {
+            String commandSummary, String programToolCallId, PermissionHandler handler) {
         Runnable task = () -> {
             try {
                 var invocation = new PermissionInvocation();
@@ -2122,6 +2122,7 @@ public final class CopilotSession implements AutoCloseable {
                 invocation.setRequestId(requestId);
                 invocation.setManagedSettingsEnabled(managedSettingsEnabled);
                 invocation.setAssistedApprovalAssessment(assistedApprovalAssessment);
+                invocation.setCommandSummary(commandSummary);
                 invocation.setPromptRequest(promptRequest);
                 invocation.setProgramToolCallId(programToolCallId);
                 handler.handle(permissionRequest, invocation).thenAccept(result -> {

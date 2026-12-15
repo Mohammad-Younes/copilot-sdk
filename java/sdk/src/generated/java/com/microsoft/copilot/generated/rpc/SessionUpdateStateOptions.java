@@ -10,6 +10,7 @@ package com.microsoft.copilot.generated.rpc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
@@ -30,7 +31,10 @@ public record SessionUpdateStateOptions(
     /** Whether to skip embedding retrieval pipeline initialization and execution. */
     @JsonProperty("skipEmbeddingRetrieval") Boolean skipEmbeddingRetrieval,
     /** Whether to enable cross-session store writes and reads. */
-    @JsonProperty("enableCrossSessionStore") Boolean enableCrossSessionStore
+    @JsonProperty("enableCrossSessionStore") Boolean enableCrossSessionStore,
+    /** Most images (user attachments and image tool results) the session keeps in memory and sends to the model. Lowering it drops the oldest images when the next image arrives. Omitted values preserve the current setting. */
+    @CopilotExperimental
+    @JsonProperty("maxImagesRetained") Long maxImagesRetained
 ) {
 
     /**
@@ -57,6 +61,7 @@ public record SessionUpdateStateOptions(
         private Boolean eventsLogIncludesSubagents;
         private Boolean skipEmbeddingRetrieval;
         private Boolean enableCrossSessionStore;
+        private Long maxImagesRetained;
 
         /**
          * Sets the {@code trajectoryFile} property.
@@ -114,13 +119,25 @@ public record SessionUpdateStateOptions(
         }
 
         /**
+         * Sets the {@code maxImagesRetained} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder maxImagesRetained(Long value) {
+            this.maxImagesRetained = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public SessionUpdateStateOptions build() {
-            return new SessionUpdateStateOptions(trajectoryFile, eventsLogDirectory, eventsLogIncludesSubagents, skipEmbeddingRetrieval, enableCrossSessionStore);
+            return new SessionUpdateStateOptions(trajectoryFile, eventsLogDirectory, eventsLogIncludesSubagents, skipEmbeddingRetrieval, enableCrossSessionStore, maxImagesRetained);
         }
     }
 }

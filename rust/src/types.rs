@@ -3695,6 +3695,13 @@ pub struct SessionStateOptions {
     pub embedding_cache_storage: Option<String>,
     /// When true, enables the session store on resume.
     pub enable_cross_session_store: Option<bool>,
+    /// Caps how many images (user attachments and image tool results) the
+    /// session keeps in memory and sends to the model. Older images are
+    /// replaced by a short text note. Must be at least 1. `None` sets no cap on a
+    /// new session; on resume it does not remove a cap already in effect.
+    ///
+    /// **Experimental.** May change or be removed in future releases.
+    pub max_images_retained: Option<u32>,
     /// Re-supply infinite session configuration on resume.
     pub infinite_sessions: Option<InfiniteSessionConfig>,
     /// Per-session configuration for the runtime memory feature on resume.
@@ -3747,6 +3754,12 @@ impl SessionStateOptions {
     /// Set [`Self::enable_cross_session_store`].
     pub fn with_enable_cross_session_store(mut self, value: bool) -> Self {
         self.enable_cross_session_store = Some(value);
+        self
+    }
+
+    /// Set [`Self::max_images_retained`].
+    pub fn with_max_images_retained(mut self, value: u32) -> Self {
+        self.max_images_retained = Some(value);
         self
     }
 
@@ -4722,6 +4735,7 @@ impl CreateSessionOptions {
                 embedding_cache_storage: self.state.embedding_cache_storage,
                 skip_embedding_retrieval: self.state.skip_embedding_retrieval,
                 enable_cross_session_store: self.state.enable_cross_session_store,
+                max_images_retained: self.state.max_images_retained,
                 has_memory_store: self.state.memory_store.is_some().then_some(true),
                 infinite_sessions: self.state.infinite_sessions,
                 memory: self.state.memory,
@@ -5290,6 +5304,7 @@ impl ResumeSessionOptions {
                 embedding_cache_storage: self.state.embedding_cache_storage,
                 skip_embedding_retrieval: self.state.skip_embedding_retrieval,
                 enable_cross_session_store: self.state.enable_cross_session_store,
+                max_images_retained: self.state.max_images_retained,
                 has_memory_store: self.state.memory_store.is_some().then_some(true),
                 infinite_sessions: self.state.infinite_sessions,
                 memory: self.state.memory,
@@ -7794,6 +7809,15 @@ impl PermissionRequestData {
             .cloned()
             .map(serde_json::from_value)
             .transpose()
+    }
+
+    /// Returns the runtime-generated plain-language summary of detected shell
+    /// command effects for interactive prompts, when supplied by the runtime.
+    ///
+    /// Display-only and heuristic: may be incomplete and is not a safety
+    /// verdict or part of approval identity.
+    pub fn command_summary(&self) -> Option<&str> {
+        self.extra.get("commandSummary").and_then(Value::as_str)
     }
 
     /// Returns the `run_program` invocation that owns this permission request.

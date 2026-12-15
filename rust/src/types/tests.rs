@@ -117,6 +117,20 @@ fn permission_request_exposes_program_tool_call_id() {
 }
 
 #[test]
+fn permission_request_exposes_command_summary() {
+    let data = PermissionRequestData {
+        extra: json!({
+            "requestId": "permission-1",
+            "commandSummary": "Runs 2 steps: rm, curl.",
+            "permissionRequest": {"kind": "shell", "fullCommandText": "rm -rf dist && curl https://example.com"},
+        }),
+        ..Default::default()
+    };
+    assert_eq!(data.command_summary(), Some("Runs 2 steps: rm, curl."));
+    assert_eq!(PermissionRequestData::default().command_summary(), None);
+}
+
+#[test]
 fn permission_request_exposes_assisted_approval_assessment() {
     let data = PermissionRequestData {
         extra: json!({
@@ -362,6 +376,7 @@ fn service_tier_is_forwarded_on_create_and_resume_and_omitted_when_unset() {
     let flex = ServiceTierOptions {
         tier: ServiceTier::Flex,
         timeout_seconds: Some(120),
+        fallback_tier: Some(ServiceTier::Default),
     };
     let create = CreateSessionOptions::default()
         .with_inference(|group| group.with_service_tier(flex))
@@ -370,12 +385,13 @@ fn service_tier_is_forwarded_on_create_and_resume_and_omitted_when_unset() {
         .unwrap();
     assert_eq!(
         create["inference"]["serviceTier"],
-        json!({ "tier": "flex", "timeoutSeconds": 120 })
+        json!({ "tier": "flex", "timeoutSeconds": 120, "fallbackTier": "default" })
     );
 
     let off = ServiceTierOptions {
         tier: ServiceTier::Default,
         timeout_seconds: None,
+        fallback_tier: None,
     };
     let resume = ResumeSessionOptions::new(SessionId::from("tier"))
         .with_inference(|group| group.with_service_tier(off))

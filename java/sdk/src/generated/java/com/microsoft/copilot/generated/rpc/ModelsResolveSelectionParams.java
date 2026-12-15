@@ -45,6 +45,8 @@ record ModelsResolveSelectionParams(
     @JsonProperty("sessionModelOverride") String sessionModelOverride,
     /** Provider model IDs in discovery order. */
     @JsonProperty("providerDiscoveredModelIds") List<String> providerDiscoveredModelIds,
+    /** Composed startup mode for a fresh session with a managed model. */
+    @JsonProperty("managedModelDefaultMode") String managedModelDefaultMode,
     /** The calling host's model environment snapshot. */
     @JsonProperty("environment") ModelResolveSelectionEnvironment environment
 ) {
@@ -80,6 +82,7 @@ record ModelsResolveSelectionParams(
         private Boolean gptDefaultEnabled;
         private String sessionModelOverride;
         private List<String> providerDiscoveredModelIds;
+        private String managedModelDefaultMode;
         private ModelResolveSelectionEnvironment environment;
 
         /**
@@ -203,6 +206,18 @@ record ModelsResolveSelectionParams(
         }
 
         /**
+         * Sets the {@code managedModelDefaultMode} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder managedModelDefaultMode(String value) {
+            this.managedModelDefaultMode = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code environment} property.
          * @param value the property value
          * @return this builder
@@ -226,7 +241,7 @@ record ModelsResolveSelectionParams(
             if (settings == null) throw new IllegalStateException("Missing required property: settings");
             if (gptDefaultEnabled == null) throw new IllegalStateException("Missing required property: gptDefaultEnabled");
             if (environment == null) throw new IllegalStateException("Missing required property: environment");
-            return new ModelsResolveSelectionParams(cliModel, models, providerContextId, isStaff, autoAvailable, current, settings, gptDefaultEnabled, sessionModelOverride, providerDiscoveredModelIds, environment);
+            return new ModelsResolveSelectionParams(cliModel, models, providerContextId, isStaff, autoAvailable, current, settings, gptDefaultEnabled, sessionModelOverride, providerDiscoveredModelIds, managedModelDefaultMode, environment);
         }
     }
 }

@@ -5214,6 +5214,7 @@ func TestSessionRequests_FieldWireFormat(t *testing.T) {
 			IsExperimentalMode:                 Bool(false),
 			EnableSessionTelemetry:             Bool(false),
 			EnableOnDemandInstructionDiscovery: Bool(false),
+			MaxImagesRetained:                  Int(4),
 		}, createSessionRequest{}, []wireField{
 			{[]string{"clientName"}, "my-app"},
 			{[]string{"name"}, "named at create"},
@@ -5232,6 +5233,7 @@ func TestSessionRequests_FieldWireFormat(t *testing.T) {
 			{[]string{"experiments", "enableExperimentalMode"}, false},
 			{[]string{"github", "telemetryEnabled"}, false},
 			{[]string{"instructions", "onDemandDiscovery"}, false},
+			{[]string{"state", "maxImagesRetained"}, float64(4)},
 		})
 	})
 
@@ -5255,6 +5257,7 @@ func TestSessionRequests_FieldWireFormat(t *testing.T) {
 			ContinuePendingWork:                Bool(false),
 			EnableSessionTelemetry:             Bool(false),
 			EnableOnDemandInstructionDiscovery: Bool(true),
+			MaxImagesRetained:                  Int(4),
 		}, resumeSessionRequest{SessionID: "s1"}, []wireField{
 			{[]string{"clientName"}, "my-app"},
 			{[]string{"inference", "reasoningSummary"}, "none"},
@@ -5273,6 +5276,7 @@ func TestSessionRequests_FieldWireFormat(t *testing.T) {
 			{[]string{"continuePendingWork"}, false},
 			{[]string{"github", "telemetryEnabled"}, false},
 			{[]string{"instructions", "onDemandDiscovery"}, true},
+			{[]string{"state", "maxImagesRetained"}, float64(4)},
 		})
 	})
 }

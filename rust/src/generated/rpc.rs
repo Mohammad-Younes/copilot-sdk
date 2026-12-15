@@ -158,6 +158,10 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         "session.model.getSelectionPolicy",
         &["model", "getSelectionPolicy"],
     ),
+    (
+        "session.model.getSelectionCatalog",
+        &["model", "getSelectionCatalog"],
+    ),
     ("session.model.setServiceTier", &["model", "setServiceTier"]),
     (
         "session.model.getRepositoryPolicy",
@@ -27717,6 +27721,40 @@ impl<'a> SessionRpcModel<'a> {
             .await
     }
 
+    /// Reads allowed cached model metadata and runtime selection, account, and Auto policy without discovery, credential resolution, or mutation.
+    ///
+    /// Wire method: `session.model.getSelectionCatalog`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Exclusions applied to a cache-only selection catalog read.
+    ///
+    /// # Returns
+    ///
+    /// Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn get_selection_catalog(
+        &self,
+        params: SessionModelGetSelectionCatalogParams,
+    ) -> Result<ModelSelectionCatalog, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_MODEL_GETSELECTIONCATALOG,
+                Some(wire_params),
+            )
+            .await
+    }
+
     /// Updates the session's service tier preference without changing the selected model or its other settings.
     ///
     /// Wire method: `session.model.setServiceTier`.
@@ -28619,7 +28657,7 @@ impl<'a> SessionRpcPermissions<'a> {
         }
     }
 
-    /// Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, and the owner's host-policy declaration for its own tools.
+    /// Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, typed ephemeral authority grants, and the owner's host-policy declaration for its own tools.
     ///
     /// Wire method: `session.permissions.configure`.
     ///

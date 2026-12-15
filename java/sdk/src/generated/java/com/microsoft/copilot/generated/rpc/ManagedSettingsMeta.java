@@ -27,6 +27,8 @@ import javax.annotation.processing.Generated;
 public record ManagedSettingsMeta(
     /** Lock state and provenance of `values.model`. */
     @JsonProperty("model") ManagedSettingMeta model,
+    /** Lock state and provenance of `values.modelDefaultMode`, not of the session model. */
+    @JsonProperty("modelDefaultMode") ManagedSettingMeta modelDefaultMode,
     /** Lock state and provenance of `values.autoTier`. */
     @JsonProperty("autoTier") ManagedSettingMeta autoTier,
     /** Lock state and provenance of values.fusionTier, including a legacy alias's original source. An unmanaged value imposes no tier lock. */
@@ -61,6 +63,7 @@ public record ManagedSettingsMeta(
     public static final class Builder {
         private Builder() {}
         private ManagedSettingMeta model;
+        private ManagedSettingMeta modelDefaultMode;
         private ManagedSettingMeta autoTier;
         private ManagedSettingMeta fusionTier;
         private ManagedSettingMeta effortLevel;
@@ -76,6 +79,18 @@ public record ManagedSettingsMeta(
         @com.microsoft.copilot.CopilotExperimental
         public Builder model(ManagedSettingMeta value) {
             this.model = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code modelDefaultMode} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder modelDefaultMode(ManagedSettingMeta value) {
+            this.modelDefaultMode = value;
             return this;
         }
 
@@ -146,7 +161,7 @@ public record ManagedSettingsMeta(
          * @since 2.0.0
          */
         public ManagedSettingsMeta build() {
-            return new ManagedSettingsMeta(model, autoTier, fusionTier, effortLevel, contextTier, communication);
+            return new ManagedSettingsMeta(model, modelDefaultMode, autoTier, fusionTier, effortLevel, contextTier, communication);
         }
     }
 }

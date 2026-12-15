@@ -222,8 +222,15 @@ The threshold counts bytes appended after the checkpoint prefix, not the
 complete head size. Rotation is deferred when state cannot be reconstructed
 losslessly, or when the replacement cannot pay for its copied prefix from the
 preceding append interval. Deferred attempts wait for further journal growth
-rather than rebuilding on every write. Necessary replay state may grow, so
-this is not a constant-size file or disk-usage limit.
+rather than rebuilding on every write; a compaction also ends the wait, since it
+can shrink the checkpoint. Necessary replay state may grow, so this is not a
+constant-size file or disk-usage limit.
+
+With rotation enabled, the runtime keeps only the first 50 and the newest 50
+user messages (within 4 MiB) for compaction summaries and model routing, along
+with the oldest and newest 20 that a person rather than an agent wrote, while
+still counting every turn. Checkpoints keep user messages from before the latest
+compaction only when replay state still needs them, without their attachments.
 
 History reads exclude `checkpoint: true` prefixes and stop at deleted predecessors.
 Missing heads and malformed data remain errors.
@@ -500,7 +507,7 @@ const fusionTiers = new Set(
 
 Some models accept the `flex` service tier for lower-priority, best-effort processing. Copilot pilot pricing is unchanged. Models that support it list `flex` in `supportedServiceTiers` from `listModels`.
 
-Pass `inference.serviceTier` on create or resume, or change it on a live session with the service tier setter. The option is `{ tier, timeoutSeconds? }`; `tier` is `default` or `flex`. Omitting the option on resume keeps the session's current preference, and `{ tier: "default" }` turns flex off. `model.getCurrent` reports the preference as `serviceTier`, and the session persists it across model switches and resume.
+Pass `inference.serviceTier` on create or resume, or change it on a live session with the service tier setter. The option is `{ tier, timeoutSeconds?, fallbackTier? }`; `tier` is `default` or `flex`. Omitting the option on resume keeps the session's current preference, and `{ tier: "default" }` turns flex off. The setter replaces the whole preference, including `fallbackTier`. `model.getCurrent` reports the preference as `serviceTier`, and the session persists it across model switches and resume.
 
 <!-- docs-validate: strict -->
 ```typescript
@@ -525,7 +532,24 @@ The setter records the preference; it applies from the session's next model requ
 | Rust | `SessionInferenceOptions::default().with_service_tier(options)` | `session.set_service_tier(options)` |
 | Java | `new SessionInferenceOptions().setServiceTier(ServiceTierOptions.builder().tier(ServiceTier.FLEX).build())` | `session.setServiceTier(options)` |
 
-When flex has no capacity, the provider refuses the request with `flex_capacity_unavailable`, before or during the response, and suggests a delay. The runtime waits that delay and retries the request on flex, until `timeoutSeconds` (default 300) of waiting is used up. These waits don't count against the rate-limit retry limit and don't trigger an Auto model switch. Each wait emits an ephemeral `assistant.turn_retry` event with `reason: "flex_capacity"`, followed by the experimental, ephemeral `assistant.service_tier_wait` event with `serviceTier`, `retryAfterSeconds`, `remainingBudgetSeconds` and `attempt`. If the refused attempt had already streamed output, `assistant.service_tier_wait` lists it in `discardedMessageIds` and `discardedReasoningIds`; discard that output, because the retry replaces it. Turning flex off with `{ tier: "default" }` during a wait ends the wait and retries at once on the standard tier, and aborting the session ends the wait. When the next suggested delay would exceed the remaining budget, the turn fails with a `session.error` whose `errorType` is `capacity`, `errorCode` is `flex_capacity_unavailable` and `retryAfterSeconds` is the last suggested delay; the flex preference stays on.
+When flex has no capacity, the provider refuses the request with `flex_capacity_unavailable`, before or during the response, and suggests a delay. The runtime waits that delay and retries the request on flex, until `timeoutSeconds` (default 300) of waiting is used up. These waits don't count against the rate-limit retry limit and don't trigger an Auto model switch. Each wait emits an ephemeral `assistant.turn_retry` event with `reason: "flex_capacity"`, followed by the experimental, ephemeral `assistant.service_tier_wait` event with `serviceTier`, `retryAfterSeconds`, `remainingBudgetSeconds` and `attempt`. If the refused attempt had already streamed output, `assistant.service_tier_wait` lists it in `discardedMessageIds` and `discardedReasoningIds`; discard that output, because the retry replaces it. Turning flex off with `{ tier: "default" }` during a wait, or while a refused request is in flight, retries at once on the standard tier, and aborting the session ends the wait. When the next suggested delay would exceed the remaining budget, the turn fails with a `session.error` whose `errorType` is `capacity`, `errorCode` is `flex_capacity_unavailable` and `retryAfterSeconds` is the last suggested delay; the flex preference stays on.
+
+To continue instead of failing, set `fallbackTier: "default"`. When the wait budget runs out, that request switches to the standard tier and the turn continues. A root session emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in place of the usual retry notice; like any retry, the new attempt streams under new message IDs. The flex preference stays on, so later requests use flex again. A fallback doesn't count against the rate-limit retry limit. If the request then fails on the standard tier, the turn fails as usual. The runtime checks `fallbackTier` when the budget runs out, so a setter call made while the request is in flight applies. Once a request falls back, its remaining retries stay on the standard tier; a preference change made after that applies from the next request.
+
+```typescript
+import { approveAll } from "@microsoft/copilot-sdk";
+
+const session = await client.createSession({
+    model: "gpt-6.1-sol",
+    inference: { serviceTier: { tier: "flex", timeoutSeconds: 120, fallbackTier: "default" } },
+    permissions: { onRequest: approveAll },
+});
+session.on("session.info", (event) => {
+    if (event.data.infoType === "service_tier_fallback") {
+        console.log("Flex capacity unavailable; retried on the standard tier");
+    }
+});
+```
 
 > [!IMPORTANT]
 > A flex turn can take much longer than a standard one: up to `timeoutSeconds` of capacity waits plus slower responses. `sendAndWait` gives up after 60 seconds by default, and its timeout only stops waiting; it doesn't abort the turn, which keeps running. Pass a longer timeout to `sendAndWait` for flex sessions, or use `send` and listen for `session.idle` and `session.error`. Call `abort` to stop the turn.

@@ -2696,6 +2696,7 @@ func (r *PermissionRequestedData) UnmarshalJSON(data []byte) error {
 	type rawPermissionRequestedData struct {
 		AgentMode                  *SessionMode       `json:"agentMode,omitempty"`
 		AssistedApprovalAssessment json.RawMessage    `json:"assistedApprovalAssessment,omitempty"`
+		CommandSummary             *string            `json:"commandSummary,omitempty"`
 		Fusion                     *FusionAttribution `json:"fusion,omitempty"`
 		OwnerAgentID               *string            `json:"ownerAgentId,omitempty"`
 		OwnerSessionID             *string            `json:"ownerSessionId,omitempty"`
@@ -2720,6 +2721,7 @@ func (r *PermissionRequestedData) UnmarshalJSON(data []byte) error {
 		}
 		r.AssistedApprovalAssessment = value
 	}
+	r.CommandSummary = raw.CommandSummary
 	r.Fusion = raw.Fusion
 	r.OwnerAgentID = raw.OwnerAgentID
 	r.OwnerSessionID = raw.OwnerSessionID

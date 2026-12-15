@@ -32,6 +32,12 @@ record SessionModelApplyStartupOverlayParams(
     @JsonProperty("serverManagedModel") String serverManagedModel,
     /** Startup default model from the enterprise policy helper, when configured. Weakest of the managed sources: it applies only when neither device nor server policy names a model, and an explicit user selection still wins. */
     @JsonProperty("policyHelperModel") String policyHelperModel,
+    /** Composed managed startup mode. Used only when a managed model is present. */
+    @JsonProperty("modelDefaultMode") String modelDefaultMode,
+    /** The CLI's explicitly saved personal default, not its current session model. */
+    @JsonProperty("savedModel") String savedModel,
+    /** The provider of the saved personal default, if one was specified. */
+    @JsonProperty("savedModelProviderId") String savedModelProviderId,
     /** Effective default Auto routing preference from user and managed settings. Applies only to fresh sessions and never replaces a per-session selection. */
     @JsonProperty("autoTier") AutoTier autoTier,
     /** Model selected by repository settings, when configured. */
@@ -48,6 +54,8 @@ record SessionModelApplyStartupOverlayParams(
     @JsonProperty("cliModel") String cliModel,
     /** Whether the overlay is being applied while resuming a deferred session. */
     @JsonProperty("deferredResume") Boolean deferredResume,
+    /** Whether the account's startup model policy is still pending. The overlay then seeds only the Auto routing preference and leaves the model decision to a later overlay. */
+    @JsonProperty("startupModelPolicyPending") Boolean startupModelPolicyPending,
     /** Reasoning effort paired with the effective organization-managed model. Applies only when that concrete managed model is selected; it is ignored for Auto and for CLI, resume, or user overrides. */
     @JsonProperty("managedReasoningEffort") String managedReasoningEffort,
     /** Context tier paired with the effective organization-managed model. Applies only when that concrete managed model is selected; it is ignored for Auto and for CLI, resume, or user overrides. */
@@ -79,6 +87,9 @@ record SessionModelApplyStartupOverlayParams(
         private String deviceManagedModel;
         private String serverManagedModel;
         private String policyHelperModel;
+        private String modelDefaultMode;
+        private String savedModel;
+        private String savedModelProviderId;
         private AutoTier autoTier;
         private String repoModel;
         private String repoModelProviderId;
@@ -87,6 +98,7 @@ record SessionModelApplyStartupOverlayParams(
         private String repoAutoTier;
         private String cliModel;
         private Boolean deferredResume;
+        private Boolean startupModelPolicyPending;
         private String managedReasoningEffort;
         private String managedContextTier;
 
@@ -135,6 +147,42 @@ record SessionModelApplyStartupOverlayParams(
         @com.microsoft.copilot.CopilotExperimental
         public Builder policyHelperModel(String value) {
             this.policyHelperModel = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code modelDefaultMode} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder modelDefaultMode(String value) {
+            this.modelDefaultMode = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code savedModel} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder savedModel(String value) {
+            this.savedModel = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code savedModelProviderId} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder savedModelProviderId(String value) {
+            this.savedModelProviderId = value;
             return this;
         }
 
@@ -235,6 +283,18 @@ record SessionModelApplyStartupOverlayParams(
         }
 
         /**
+         * Sets the {@code startupModelPolicyPending} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder startupModelPolicyPending(Boolean value) {
+            this.startupModelPolicyPending = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code managedReasoningEffort} property.
          * @param value the property value
          * @return this builder
@@ -265,7 +325,7 @@ record SessionModelApplyStartupOverlayParams(
          * @since 2.0.0
          */
         public SessionModelApplyStartupOverlayParams build() {
-            return new SessionModelApplyStartupOverlayParams(sessionId, deviceManagedModel, serverManagedModel, policyHelperModel, autoTier, repoModel, repoModelProviderId, repoReasoningEffort, repoContextTier, repoAutoTier, cliModel, deferredResume, managedReasoningEffort, managedContextTier);
+            return new SessionModelApplyStartupOverlayParams(sessionId, deviceManagedModel, serverManagedModel, policyHelperModel, modelDefaultMode, savedModel, savedModelProviderId, autoTier, repoModel, repoModelProviderId, repoReasoningEffort, repoContextTier, repoAutoTier, cliModel, deferredResume, startupModelPolicyPending, managedReasoningEffort, managedContextTier);
         }
     }
 }

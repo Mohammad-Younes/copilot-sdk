@@ -1937,6 +1937,7 @@ _SESSION_WIRE_GROUPS: dict[str, tuple[str, ...]] = {
     "enableHostHooks": ("hooks", "enableHostHooks"),
     "enableHostGitOperations": ("git", "enableHostGitOperations"),
     "enableSessionStore": ("state", "enableCrossSessionStore"),
+    "maxImagesRetained": ("state", "maxImagesRetained"),
     "enableSkills": ("skills", "enabled"),
     "onEvent": ("events", "onEvent"),
     "createSessionFsProvider": ("state", "createSessionFsProvider"),
@@ -2222,6 +2223,7 @@ class SessionStateOptions(TypedDict, total=False):
     embedding_cache_storage: Literal["persistent", "in-memory"] | None
     skip_embedding_retrieval: bool | None
     enable_cross_session_store: bool | None
+    max_images_retained: int | None
     infinite_sessions: InfiniteSessionConfig | None
     memory: MemoryConfiguration | None
     create_session_fs_provider: CreateSessionFsHandler | None
@@ -3762,6 +3764,10 @@ class CopilotClient:
                 use git, and organization policy lookups such as content exclusion can
                 still identify the repository.
             state.enable_cross_session_store: Enables the cross-session store.
+            state.max_images_retained: Caps how many images the session keeps in memory
+                and sends to the model; older images are replaced by a short text note.
+                Must be at least 1. None sets no cap on a new session; on resume it
+                does not remove a cap already in effect. **Experimental.**
             skills.enabled: Enables skill loading.
             skills.directories: Explicit discovery-only skill roots. No general filesystem
                 grant. Available without enable_config_discovery, subject to skill/managed
@@ -3993,6 +3999,7 @@ class CopilotClient:
         enable_host_hooks = (hooks or {}).get("enable_host_hooks", None)
         enable_host_git_operations = (git or {}).get("enable_host_git_operations", None)
         enable_session_store = (state or {}).get("enable_cross_session_store", None)
+        max_images_retained = (state or {}).get("max_images_retained", None)
         enable_skills = (skills or {}).get("enabled", None)
         included_builtin_skills = (skills or {}).get("included_builtin_skills", None)
         skill_directories = (skills or {}).get("directories", None)
@@ -4301,6 +4308,8 @@ class CopilotClient:
             payload["enableHostGitOperations"] = enable_host_git_operations
         if enable_session_store is not None:
             payload["enableSessionStore"] = enable_session_store
+        if max_images_retained is not None:
+            payload["maxImagesRetained"] = max_images_retained
         if enable_skills is not None:
             payload["enableSkills"] = enable_skills
         if skill_provider is not None:
@@ -4931,6 +4940,10 @@ class CopilotClient:
                 use git, and organization policy lookups such as content exclusion can
                 still identify the repository.
             state.enable_cross_session_store: Enables the cross-session store.
+            state.max_images_retained: Caps how many images the session keeps in memory
+                and sends to the model; older images are replaced by a short text note.
+                Must be at least 1. None sets no cap on a new session; on resume it
+                does not remove a cap already in effect. **Experimental.**
             skills.enabled: Enables skill loading.
             skills.directories: Explicit discovery-only skill roots. No general filesystem
                 grant. Available without enable_config_discovery, subject to skill/managed
@@ -5167,6 +5180,7 @@ class CopilotClient:
         enable_host_hooks = (hooks or {}).get("enable_host_hooks", None)
         enable_host_git_operations = (git or {}).get("enable_host_git_operations", None)
         enable_session_store = (state or {}).get("enable_cross_session_store", None)
+        max_images_retained = (state or {}).get("max_images_retained", None)
         enable_skills = (skills or {}).get("enabled", None)
         included_builtin_skills = (skills or {}).get("included_builtin_skills", None)
         skill_directories = (skills or {}).get("directories", None)
@@ -5415,6 +5429,8 @@ class CopilotClient:
             payload["enableHostGitOperations"] = enable_host_git_operations
         if enable_session_store is not None:
             payload["enableSessionStore"] = enable_session_store
+        if max_images_retained is not None:
+            payload["maxImagesRetained"] = max_images_retained
         if enable_skills is not None:
             payload["enableSkills"] = enable_skills
         if skill_provider is not None:

@@ -574,6 +574,13 @@ type PermissionHandlerInvocation struct {
 	// Experimental: AssistedApprovalAssessment is part of an experimental API
 	// and may change or be removed.
 	AssistedApprovalAssessment rpc.AssistedApprovalAssessment
+	// CommandSummary is a runtime-generated plain-language summary of detected
+	// shell command effects for interactive prompts. Display-only and heuristic:
+	// may be incomplete and is not a safety verdict or part of approval identity.
+	//
+	// Experimental: CommandSummary is part of an experimental API and may change
+	// or be removed.
+	CommandSummary *string
 	// PromptRequest is the derived user-facing prompt supplied by newer runtimes.
 	// Only commands, read, write, url, and workflow prompts can clear a raw
 	// managed-approval requirement after Assisted approval. Missing and other
@@ -2097,6 +2104,8 @@ type sessionOptions struct {
 	// and retrieval. When false, session content is not written to or read from the
 	// shared session store.
 	EnableSessionStore *bool
+	// MaxImagesRetained caps how many images the session keeps in memory. Nil keeps every image.
+	MaxImagesRetained *int
 	// EnableSkills, when non-nil, controls skill loading (including builtin skills
 	// and discovered skill directories). When false, no skills are loaded regardless
 	// of SkillDirectories or EnableConfigDiscovery settings.
@@ -3236,6 +3245,8 @@ type resumeOptions struct {
 	// EnableSessionStore, when non-nil, controls the cross-session store for search
 	// and retrieval across sessions.
 	EnableSessionStore *bool
+	// MaxImagesRetained caps how many images the session keeps in memory. Nil keeps every image.
+	MaxImagesRetained *int
 	// EnableSkills, when non-nil, controls skill loading.
 	EnableSkills *bool
 	// Streaming enables streaming of assistant message and reasoning chunks.
@@ -4042,6 +4053,7 @@ type createSessionRequest struct {
 	SessionLifecycleMode               SessionLifecycleMode           `json:"sessionLifecycleMode,omitempty"`
 	EnableHostGitOperations            *bool                          `json:"enableHostGitOperations,omitempty"`
 	EnableSessionStore                 *bool                          `json:"enableSessionStore,omitempty"`
+	MaxImagesRetained                  *int                           `json:"maxImagesRetained,omitempty"`
 	EnableSkills                       *bool                          `json:"enableSkills,omitempty"`
 	HasSkillProvider                   *bool                          `json:"hasSkillProvider,omitempty"`
 	HasMemoryStore                     *bool                          `json:"hasMemoryStore,omitempty"`
@@ -4156,6 +4168,7 @@ type resumeSessionRequest struct {
 	SessionLifecycleMode               SessionLifecycleMode           `json:"sessionLifecycleMode,omitempty"`
 	EnableHostGitOperations            *bool                          `json:"enableHostGitOperations,omitempty"`
 	EnableSessionStore                 *bool                          `json:"enableSessionStore,omitempty"`
+	MaxImagesRetained                  *int                           `json:"maxImagesRetained,omitempty"`
 	EnableSkills                       *bool                          `json:"enableSkills,omitempty"`
 	HasSkillProvider                   *bool                          `json:"hasSkillProvider,omitempty"`
 	HasMemoryStore                     *bool                          `json:"hasMemoryStore,omitempty"`

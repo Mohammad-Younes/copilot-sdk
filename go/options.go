@@ -216,6 +216,16 @@ type SessionStateOptions struct {
 	// and retrieval. When false, session content is not written to or read from the
 	// shared session store.
 	EnableCrossSessionStore *bool
+	// MaxImagesRetained, when non-nil, caps how many images (user attachments and
+	// image tool results) the session keeps in memory and sends to the model. When a
+	// newer image would exceed the cap, the oldest images are dropped from memory and
+	// the model sees a short text note in their place. The cap also applies when a
+	// session is resumed from its journal. Must be at least 1. Nil sets no cap on a new
+	// session; on resume it does not remove a cap already in effect.
+	//
+	// Experimental: MaxImagesRetained is part of an experimental API and may change or
+	// be removed.
+	MaxImagesRetained *int
 	// InfiniteSessions configures infinite sessions for persistent workspaces and automatic compaction.
 	// When enabled (default), sessions automatically manage context limits and persist state.
 	InfiniteSessions *InfiniteSessionConfig
@@ -938,6 +948,7 @@ func (options *CreateSessionOptions) normalize() *sessionOptions {
 		EnableHostHooks:                    options.Hooks.EnableHostHooks,
 		EnableHostGitOperations:            options.Git.EnableHostGitOperations,
 		EnableSessionStore:                 options.State.EnableCrossSessionStore,
+		MaxImagesRetained:                  options.State.MaxImagesRetained,
 		EnableSkills:                       options.Skills.Enabled,
 		IncludedBuiltinSkills:              options.Skills.IncludedBuiltinSkills,
 		Tools:                              options.Tools.Definitions,
@@ -1166,6 +1177,7 @@ func (options *ResumeSessionOptions) normalize() *resumeOptions {
 		EnableHostHooks:                    options.Hooks.EnableHostHooks,
 		EnableHostGitOperations:            options.Git.EnableHostGitOperations,
 		EnableSessionStore:                 options.State.EnableCrossSessionStore,
+		MaxImagesRetained:                  options.State.MaxImagesRetained,
 		EnableSkills:                       options.Skills.Enabled,
 		Streaming:                          options.Events.Streaming,
 		IncludeSubAgentStreamingEvents:     options.Events.IncludeSubAgentStreamingEvents,
@@ -1344,6 +1356,7 @@ var sessionWireGroups = map[string][]string{
 	"enableHostHooks":                    {"hooks", "enableHostHooks"},
 	"enableHostGitOperations":            {"git", "enableHostGitOperations"},
 	"enableSessionStore":                 {"state", "enableCrossSessionStore"},
+	"maxImagesRetained":                  {"state", "maxImagesRetained"},
 	"enableSkills":                       {"skills", "enabled"},
 	"onEvent":                            {"events", "onEvent"},
 	"createSessionFsProvider":            {"state", "createSessionFsProvider"},

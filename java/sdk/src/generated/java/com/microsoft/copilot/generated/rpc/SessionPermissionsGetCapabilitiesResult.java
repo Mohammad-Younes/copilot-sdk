@@ -38,7 +38,10 @@ declarations. */
     @JsonProperty("boundTargets") Boolean boundTargets,
     /** Whether this local session accepts `delegatedUserMessages` in
 `session.permissions.configure`. */
-    @JsonProperty("delegatedUserMessages") Boolean delegatedUserMessages
+    @JsonProperty("delegatedUserMessages") Boolean delegatedUserMessages,
+    /** Whether this local session accepts typed `authorityGrants` in
+`session.permissions.configure`. */
+    @JsonProperty("authorityGrants") Boolean authorityGrants
 ) {
 
     /**
@@ -67,6 +70,7 @@ declarations. */
         private Boolean hostPolicyPreCheck;
         private Boolean boundTargets;
         private Boolean delegatedUserMessages;
+        private Boolean authorityGrants;
 
         /**
          * Sets the {@code assistedApproval} property.
@@ -129,6 +133,18 @@ declarations. */
         }
 
         /**
+         * Sets the {@code authorityGrants} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder authorityGrants(Boolean value) {
+            this.authorityGrants = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -137,7 +153,7 @@ declarations. */
         public SessionPermissionsGetCapabilitiesResult build() {
             if (assistedApproval == null) throw new IllegalStateException("Missing required property: assistedApproval");
             if (bypassPermissions == null) throw new IllegalStateException("Missing required property: bypassPermissions");
-            return new SessionPermissionsGetCapabilitiesResult(assistedApproval, bypassPermissions, hostPolicyPreCheck, boundTargets, delegatedUserMessages);
+            return new SessionPermissionsGetCapabilitiesResult(assistedApproval, bypassPermissions, hostPolicyPreCheck, boundTargets, delegatedUserMessages, authorityGrants);
         }
     }
 }

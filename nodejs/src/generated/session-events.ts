@@ -2775,6 +2775,10 @@ export interface GitHubMcpToolConfig {
 /** @experimental */
 export interface ServiceTierOptions {
   /**
+   * Tier to retry a request on when flex capacity stays unavailable past `timeoutSeconds`. Only `default` is accepted. The runtime retries just that request on the standard tier, emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in root sessions, and continues the run; the preference stays `flex`, so later requests use flex again. When omitted, the request fails with a `capacity` error instead. Ignored for the standard tier.
+   */
+  fallbackTier?: ServiceTier;
+  /**
    * Requested service tier. `default` turns flex processing off.
    */
   tier: ServiceTier;
@@ -13604,6 +13608,12 @@ export interface PermissionRequestedData {
    * @experimental
    */
   assistedApprovalAssessment?: AssistedApprovalAssessment;
+  /**
+   * Runtime-generated plain-language summary of detected shell command effects for interactive prompts. Display-only and heuristic: may be incomplete, is not a safety verdict or part of approval identity, and must not be parsed programmatically. Present only for qualifying interactive shell prompts.
+   *
+   * @experimental
+   */
+  commandSummary?: string;
   /**
    * Experimental HydraFusion attribution of the staged phase whose tool call raised this request. Absent outside a staged phase.
    *

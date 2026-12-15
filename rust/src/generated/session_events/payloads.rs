@@ -1537,12 +1537,14 @@ crate::record_serde::wire_record!(GitHubMcpToolConfig { additional_tools: "addit
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct ServiceTierOptions {
+    /// Tier to retry a request on when flex capacity stays unavailable past `timeoutSeconds`. Only `default` is accepted. The runtime retries just that request on the standard tier, emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in root sessions, and continues the run; the preference stays `flex`, so later requests use flex again. When omitted, the request fails with a `capacity` error instead. Ignored for the standard tier.
+    pub fallback_tier: Option<ServiceTier>,
     /// Requested service tier. `default` turns flex processing off.
     pub tier: ServiceTier,
     /// Maximum time, in seconds, a request may keep retrying while flex capacity is unavailable, measured from the first refusal and including the refused requests as well as the waits between them; it restarts after any other outcome. Defaults to 300 when omitted. Ignored for the standard tier. A flex turn can run far longer than the 60-second default `sendAndWait` timeout; that timeout only stops waiting and does not abort the turn, so pass a longer timeout or listen for `session.idle`.
     pub timeout_seconds: Option<i64>,
 }
-crate::record_serde::wire_record!(ServiceTierOptions { tier: "tier", timeout_seconds: "timeoutSeconds" if is_none });
+crate::record_serde::wire_record!(ServiceTierOptions { fallback_tier: "fallbackTier" if is_none, tier: "tier", timeout_seconds: "timeoutSeconds" if is_none });
 
 /// Optional session limits.
 #[derive(Debug, Clone, Default)]
@@ -8042,6 +8044,16 @@ pub struct PermissionRequestedData {
     /// </div>
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assisted_approval_assessment: Option<AssistedApprovalAssessment>,
+    /// Runtime-generated plain-language summary of detected shell command effects for interactive prompts. Display-only and heuristic: may be incomplete, is not a safety verdict or part of approval identity, and must not be parsed programmatically. Present only for qualifying interactive shell prompts.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command_summary: Option<String>,
     /// Experimental HydraFusion attribution of the staged phase whose tool call raised this request. Absent outside a staged phase.
     ///
     /// <div class="warning">

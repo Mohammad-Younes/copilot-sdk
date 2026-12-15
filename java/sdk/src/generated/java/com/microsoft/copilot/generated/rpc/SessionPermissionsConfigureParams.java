@@ -49,12 +49,14 @@ public record SessionPermissionsConfigureParams(
     @JsonProperty("hostPolicyPermissionHandler") Boolean hostPolicyPermissionHandler,
     /** Declares a non-prompting host-policy callback that the runtime may call before the Assisted Permissions judge for eligible path, read, and custom-tool requests. Only the owning non-extension connection may set it. False disables the declaration. Hosts must reapply after resume. Remote sessions are not supported. */
     @JsonProperty("hostPolicyPreCheck") PermissionsConfigureHostPolicyPreCheck hostPolicyPreCheck,
-    /** Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not supported. */
+    /** Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. */
     @JsonProperty("boundTargets") BoundTargetsUpdate boundTargets,
     /** If specified, sets whether read-only shell commands run without delegating to the permission handler in manual mode. Omit to leave unchanged (falls back to approveAllReadPermissionRequests when never explicitly set). */
     @JsonProperty("approveReadOnlyShellPermissionRequests") Boolean approveReadOnlyShellPermissionRequests,
-    /** Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. Remote sessions are not supported. */
-    @JsonProperty("delegatedUserMessages") DelegatedUserMessagesUpdate delegatedUserMessages
+    /** Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. */
+    @JsonProperty("delegatedUserMessages") DelegatedUserMessagesUpdate delegatedUserMessages,
+    /** Replaces the session's ephemeral typed authority grants. Only the owning non-extension connection, bound to the current session generation, may set it. Mutually exclusive with `authenticatedAuthority`, `rules`, `paths`, `urls`, `approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, and `assistedApprovalContext` on the same call. Omit to leave unchanged; null is invalid; an empty `grants` array clears all active grants. Session-scoped only; cleared on disconnect, restart, fork, or session replacement. Requires `session.permissions.getCapabilities()` to report `authorityGrants`. */
+    @JsonProperty("authorityGrants") AuthorityGrantsUpdate authorityGrants
 ) {
 
     /**
@@ -93,6 +95,7 @@ public record SessionPermissionsConfigureParams(
         private BoundTargetsUpdate boundTargets;
         private Boolean approveReadOnlyShellPermissionRequests;
         private DelegatedUserMessagesUpdate delegatedUserMessages;
+        private AuthorityGrantsUpdate authorityGrants;
 
         /**
          * Sets the {@code sessionId} property.
@@ -275,13 +278,25 @@ public record SessionPermissionsConfigureParams(
         }
 
         /**
+         * Sets the {@code authorityGrants} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder authorityGrants(AuthorityGrantsUpdate value) {
+            this.authorityGrants = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public SessionPermissionsConfigureParams build() {
-            return new SessionPermissionsConfigureParams(sessionId, approveAllToolPermissionRequests, approveAllReadPermissionRequests, rules, paths, urls, additionalContentExclusionPolicies, assistedApprovalInstructions, assistedApprovalContext, authenticatedAuthority, hostPolicyPermissionHandler, hostPolicyPreCheck, boundTargets, approveReadOnlyShellPermissionRequests, delegatedUserMessages);
+            return new SessionPermissionsConfigureParams(sessionId, approveAllToolPermissionRequests, approveAllReadPermissionRequests, rules, paths, urls, additionalContentExclusionPolicies, assistedApprovalInstructions, assistedApprovalContext, authenticatedAuthority, hostPolicyPermissionHandler, hostPolicyPreCheck, boundTargets, approveReadOnlyShellPermissionRequests, delegatedUserMessages, authorityGrants);
         }
     }
 }

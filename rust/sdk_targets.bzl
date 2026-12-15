@@ -371,7 +371,7 @@ _LOCAL_RUNTIME_DEPS = [
     "@vendor//tokio",
     "@vendor__tokio-stream-0.1.19//:tokio_stream",
     "@vendor__tokio-util-0.7.20//:tokio_util",
-    "@vendor__tracing-0.1.44//:tracing",
+    "@vendor__tracing-0.1.45//:tracing",
     "@vendor//uuid",
 ] + select({
     "@rules_rust//rust/platform:aarch64-pc-windows-msvc": [

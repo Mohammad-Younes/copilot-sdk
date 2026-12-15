@@ -56,7 +56,7 @@ Omitting `classifiers` selects all eight. An empty list selects none. Selecting 
 | -------------------------- | ----------------- |
 | `prompt_language`          | Prompt            |
 | `user_message_sentiment`   | Prompt            |
-| `task_completion_criteria` | Prompt            |
+| `autopilot_task_outcome`   | Prompt            |
 | `turn_splitting`           | Turn              |
 | `requested_task_demand`    | Task-opening turn |
 | `task_taxonomy`            | Task              |

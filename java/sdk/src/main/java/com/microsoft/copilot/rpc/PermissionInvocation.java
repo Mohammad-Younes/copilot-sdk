@@ -22,6 +22,7 @@ public final class PermissionInvocation {
     private String requestId;
     private boolean managedSettingsEnabled;
     private AssistedApprovalAssessment assistedApprovalAssessment;
+    private String commandSummary;
     private PermissionRequest promptRequest;
     private String programToolCallId;
 
@@ -134,6 +135,34 @@ public final class PermissionInvocation {
     @CopilotExperimental
     public PermissionInvocation setAssistedApprovalAssessment(AssistedApprovalAssessment assistedApprovalAssessment) {
         this.assistedApprovalAssessment = assistedApprovalAssessment;
+        return this;
+    }
+
+    /**
+     * Gets the runtime-generated plain-language summary of detected shell command
+     * effects for interactive prompts.
+     * <p>
+     * Display-only and heuristic: may be incomplete and is not a safety verdict or
+     * part of approval identity.
+     *
+     * @return the command summary, or {@code null} when unavailable
+     */
+    @CopilotExperimental
+    public String getCommandSummary() {
+        return commandSummary;
+    }
+
+    /**
+     * Sets the runtime-generated plain-language summary of detected shell command
+     * effects.
+     *
+     * @param commandSummary
+     *            the command summary, or {@code null}
+     * @return this invocation for method chaining
+     */
+    @CopilotExperimental
+    public PermissionInvocation setCommandSummary(String commandSummary) {
+        this.commandSummary = commandSummary;
         return this;
     }
 

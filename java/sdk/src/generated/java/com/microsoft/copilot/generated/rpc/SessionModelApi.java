@@ -292,6 +292,22 @@ public final class SessionModelApi {
     }
 
     /**
+     * Reads allowed cached model metadata and runtime selection, account, and Auto policy without discovery, credential resolution, or mutation.
+     * <p>
+     * Note: the {@code sessionId} field in the params record is overridden
+     * by the session-scoped wrapper; any value provided is ignored.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<ModelSelectionCatalog> getSelectionCatalog(SessionModelGetSelectionCatalogParams params) {
+        com.fasterxml.jackson.databind.node.ObjectNode _p = MAPPER.valueToTree(params);
+        _p.put("sessionId", this.sessionId);
+        return caller.invoke("session.model.getSelectionCatalog", _p, ModelSelectionCatalog.class);
+    }
+
+    /**
      * Updates the session's service tier preference without changing the selected model or its other settings.
      * <p>
      * Note: the {@code sessionId} field in the params record is overridden

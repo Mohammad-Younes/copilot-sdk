@@ -1854,6 +1854,7 @@ export class CopilotSession {
                 permissionRequest,
                 promptRequest,
                 assistedApprovalAssessment,
+                commandSummary,
                 resolvedByHook,
                 programToolCallId,
             } = event.data as PermissionRequestedData;
@@ -1866,6 +1867,7 @@ export class CopilotSession {
                     permissionRequest,
                     promptRequest,
                     assistedApprovalAssessment,
+                    commandSummary,
                     programToolCallId
                 );
             }
@@ -2149,6 +2151,7 @@ export class CopilotSession {
         permissionRequest: PermissionRequest,
         promptRequest?: PermissionRequestedData["promptRequest"],
         assistedApprovalAssessment?: PermissionRequestedData["assistedApprovalAssessment"],
+        commandSummary?: PermissionRequestedData["commandSummary"],
         programToolCallId?: string
     ): Promise<void> {
         try {
@@ -2158,6 +2161,7 @@ export class CopilotSession {
                 managedSettingsEnabled: this.managedSettingsEnabled,
                 ...(promptRequest === undefined ? {} : { promptRequest }),
                 ...(assistedApprovalAssessment === undefined ? {} : { assistedApprovalAssessment }),
+                ...(commandSummary === undefined ? {} : { commandSummary }),
                 ...(programToolCallId === undefined ? {} : { programToolCallId }),
             };
             const handlerResult = await this.permissionHandler!(permissionRequest, invocation);

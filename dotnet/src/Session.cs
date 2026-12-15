@@ -5,10 +5,10 @@
 using Microsoft.Copilot.Rpc;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -58,13 +58,14 @@ public sealed partial class CopilotSession : IAsyncDisposable
 {
     private static readonly TimeSpan s_defaultSendAndWaitTimeout = TimeSpan.FromSeconds(60);
 
-    private IReadOnlyDictionary<string, AIFunction> _toolHandlers = new Dictionary<string, AIFunction>(StringComparer.Ordinal);
-    private Dictionary<string, Func<CommandContext, Task>> _commandHandlers = new(StringComparer.Ordinal);
-    private IReadOnlyDictionary<string, Func<ProviderTokenArgs, Task<string>>> _bearerTokenProviders = new Dictionary<string, Func<ProviderTokenArgs, Task<string>>>(StringComparer.Ordinal);
+    private Dictionary<string, AIFunction>? _toolHandlers;
+    private Dictionary<string, Func<CommandContext, Task>>? _commandHandlers;
+    private Dictionary<string, Func<ProviderTokenArgs, Task<string>>>? _bearerTokenProviders;
     private readonly object _callbackLock = new();
     private bool _callbacksRetired;
     private bool _externalToolAdmissionClosed;
-    private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingExternalTools = new(StringComparer.Ordinal);
+    // Guarded by _callbackLock along with tool admission.
+    private Dictionary<string, CancellationTokenSource>? _pendingExternalTools;
     private readonly CancellationTokenSource _externalToolLifetime = new();
     private readonly ILogger _logger;
     private readonly CopilotClient _parentClient;
@@ -272,9 +273,9 @@ public sealed partial class CopilotSession : IAsyncDisposable
         lock (_callbackLock)
         {
             _callbacksRetired = true;
-            Volatile.Write(ref _toolHandlers, new Dictionary<string, AIFunction>(StringComparer.Ordinal));
-            _commandHandlers = new Dictionary<string, Func<CommandContext, Task>>(StringComparer.Ordinal);
-            _bearerTokenProviders = new Dictionary<string, Func<ProviderTokenArgs, Task<string>>>(StringComparer.Ordinal);
+            _toolHandlers = null;
+            _commandHandlers = null;
+            _bearerTokenProviders = null;
             _permissionHandler = null;
             _mcpAuthHandler = null;
             _userInputHandler = null;
@@ -975,22 +976,23 @@ public sealed partial class CopilotSession : IAsyncDisposable
         SetToolHandlers(BuildToolHandlerMap(tools));
     }
 
-    private void SetToolHandlers(Dictionary<string, AIFunction> handlers)
+    private void SetToolHandlers(Dictionary<string, AIFunction>? handlers)
     {
         lock (_callbackLock)
         {
             ThrowIfCallbacksRetired();
-            Volatile.Write(ref _toolHandlers, handlers);
+            _toolHandlers = handlers;
         }
     }
 
-    private static Dictionary<string, AIFunction> BuildToolHandlerMap(ICollection<AIFunctionDeclaration> tools)
+    private static Dictionary<string, AIFunction>? BuildToolHandlerMap(ICollection<AIFunctionDeclaration> tools)
     {
-        var handlers = new Dictionary<string, AIFunction>(StringComparer.Ordinal);
+        Dictionary<string, AIFunction>? handlers = null;
         foreach (var tool in tools)
         {
             if (tool.GetService<AIFunction>() is { } function)
             {
+                handlers ??= new(StringComparer.Ordinal);
                 handlers.Add(tool.Name, function);
             }
         }
@@ -1125,7 +1127,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
 
     private async Task ReplaceToolsAsync(
         List<ProtocolExternalToolDefinition> wireTools,
-        Dictionary<string, AIFunction> handlers,
+        Dictionary<string, AIFunction>? handlers,
         CancellationToken lockCancellationToken)
     {
         await _setToolsLock.WaitAsync(lockCancellationToken);
@@ -1155,8 +1157,9 @@ public sealed partial class CopilotSession : IAsyncDisposable
         lock (_callbackLock)
         {
             ThrowIfCallbacksRetired();
-            var handlers = Volatile.Read(ref _toolHandlers);
-            return handlers.TryGetValue(name, out var tool) ? tool : null;
+            AIFunction? tool = null;
+            _toolHandlers?.TryGetValue(name, out tool);
+            return tool;
         }
     }
 
@@ -1281,6 +1284,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
                             data.PermissionRequest,
                             data.PromptRequest,
                             data.AssistedApprovalAssessment,
+                            data.CommandSummary,
                             data.ProgramToolCallId,
                             handler);
                         break;
@@ -1523,7 +1527,12 @@ public sealed partial class CopilotSession : IAsyncDisposable
         using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(_externalToolLifetime.Token);
         lock (_callbackLock)
         {
-            if (_externalToolAdmissionClosed || !_pendingExternalTools.TryAdd(requestId, cancellationSource))
+            if (_externalToolAdmissionClosed)
+            {
+                return;
+            }
+            var pending = _pendingExternalTools ??= new(StringComparer.Ordinal);
+            if (!pending.TryAdd(requestId, cancellationSource))
             {
                 return;
             }
@@ -1718,8 +1727,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
                 invocation.ProgressReporter = null;
             }
 
-            ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_pendingExternalTools)
-                .Remove(new(requestId, cancellationSource));
+            TryClaimExternalTool(requestId, cancellationSource);
         }
 
         static string GetSingleParameterName(AIFunction tool)
@@ -1784,29 +1792,44 @@ public sealed partial class CopilotSession : IAsyncDisposable
     }
 
     private bool TryClaimExternalTool(string requestId, CancellationTokenSource cancellationSource)
-        => ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_pendingExternalTools)
-            .Remove(new(requestId, cancellationSource));
+    {
+        lock (_callbackLock)
+        {
+            return _pendingExternalTools is not null &&
+                ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_pendingExternalTools)
+                    .Remove(new(requestId, cancellationSource));
+        }
+    }
 
     private void CancelExternalTool(string requestId)
     {
-        if (!string.IsNullOrEmpty(requestId) && _pendingExternalTools.TryRemove(requestId, out var cancellationSource))
+        CancellationTokenSource? cancellationSource;
+        lock (_callbackLock)
         {
-            _ = Task.Run(() =>
+            if (string.IsNullOrEmpty(requestId) ||
+                _pendingExternalTools is null ||
+                !_pendingExternalTools.TryGetValue(requestId, out cancellationSource))
             {
-                try
-                {
-                    cancellationSource.Cancel();
-                }
-                catch (AggregateException)
-                {
-                    // Cancellation callbacks are consumer code and must not disrupt event dispatch.
-                }
-                catch (ObjectDisposedException)
-                {
-                    // The invocation completed while cancellation was being delivered.
-                }
-            });
+                return;
+            }
+            _pendingExternalTools.Remove(requestId);
         }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                cancellationSource.Cancel();
+            }
+            catch (AggregateException)
+            {
+                // Cancellation callbacks are consumer code and must not disrupt event dispatch.
+            }
+            catch (ObjectDisposedException)
+            {
+                // The invocation completed while cancellation was being delivered.
+            }
+        });
     }
 
     internal void CancelPendingExternalTools()
@@ -1815,7 +1838,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
         {
             // Downlevel cancellation is queued, so close admission before dispatching consumer callbacks.
             _externalToolAdmissionClosed = true;
-            _pendingExternalTools.Clear();
+            _pendingExternalTools = null;
         }
         _ = CopilotClient.CancelCallbacksAsync(_externalToolLifetime);
     }
@@ -1828,6 +1851,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
         PermissionRequest permissionRequest,
         PermissionPromptRequest? promptRequest,
         AssistedApprovalAssessment? assistedApprovalAssessment,
+        string? commandSummary,
         string? programToolCallId,
         Func<PermissionRequest, PermissionInvocation, Task<PermissionDecision>> handler)
     {
@@ -1839,6 +1863,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
                 RequestId = requestId,
                 ManagedSettingsEnabled = _managedSettingsEnabled,
                 AssistedApprovalAssessment = assistedApprovalAssessment,
+                CommandSummary = commandSummary,
                 ProgramToolCallId = programToolCallId,
                 PromptRequest = promptRequest
             };
@@ -1979,15 +2004,12 @@ public sealed partial class CopilotSession : IAsyncDisposable
     /// Registers command handlers for this session.
     /// </summary>
     /// <param name="commands">The command definitions to register.</param>
-    internal void RegisterCommands(IEnumerable<CommandDefinition>? commands)
+    internal void RegisterCommands(IEnumerable<CommandDefinition> commands)
     {
         var handlers = new Dictionary<string, Func<CommandContext, Task>>(StringComparer.Ordinal);
-        if (commands is not null)
+        foreach (var cmd in commands)
         {
-            foreach (var cmd in commands)
-            {
-                handlers[cmd.Name] = cmd.Handler;
-            }
+            handlers[cmd.Name] = cmd.Handler;
         }
         lock (_callbackLock)
         {
@@ -2148,22 +2170,27 @@ public sealed partial class CopilotSession : IAsyncDisposable
     /// <c>providerToken.getToken</c> request, which this handler routes to the
     /// matching per-provider callback.
     /// </remarks>
-    /// <param name="providers">Map of provider name to callback, or null/empty to clear.</param>
-    internal void RegisterBearerTokenProviders(IReadOnlyDictionary<string, Func<ProviderTokenArgs, Task<string>>>? providers)
+    /// <param name="providers">The session's configured inference providers.</param>
+    internal void RegisterBearerTokenProviders(IEnumerable<NamedProviderConfig> providers)
     {
-        var callbacks = new Dictionary<string, Func<ProviderTokenArgs, Task<string>>>(StringComparer.Ordinal);
-        if (providers is not null)
+        Dictionary<string, Func<ProviderTokenArgs, Task<string>>>? callbacks = null;
+        foreach (var provider in providers)
         {
-            foreach (var (name, callback) in providers)
+            if (provider.BearerTokenProvider is { } callback)
             {
-                callbacks[name] = callback;
+                callbacks ??= new(StringComparer.Ordinal);
+                callbacks[provider.Name] = callback;
             }
+        }
+        if (callbacks is null)
+        {
+            return;
         }
         lock (_callbackLock)
         {
             ThrowIfCallbacksRetired();
             _bearerTokenProviders = callbacks;
-            ClientSessionApis.ProviderToken = callbacks.Count == 0 ? null : new BearerTokenProviderHandler(this);
+            ClientSessionApis.ProviderToken = new BearerTokenProviderHandler(this);
         }
     }
 
@@ -2175,11 +2202,11 @@ public sealed partial class CopilotSession : IAsyncDisposable
     {
         public async Task<ProviderTokenAcquireResult> GetTokenAsync(ProviderTokenAcquireRequest request, CancellationToken cancellationToken = default)
         {
-            Func<ProviderTokenArgs, Task<string>>? callback;
+            Func<ProviderTokenArgs, Task<string>>? callback = null;
             lock (session._callbackLock)
             {
                 session.ThrowIfCallbacksRetired();
-                if (!session._bearerTokenProviders.TryGetValue(request.ProviderName, out callback))
+                if (!(session._bearerTokenProviders?.TryGetValue(request.ProviderName, out callback) ?? false))
                 {
                     throw new InvalidOperationException(
                         $"No bearer-token provider registered for provider \"{request.ProviderName}\"");
@@ -2354,11 +2381,11 @@ public sealed partial class CopilotSession : IAsyncDisposable
     /// </summary>
     private async Task ExecuteCommandAndRespondAsync(string requestId, string commandName, string command, string args)
     {
-        Func<CommandContext, Task>? handler;
+        Func<CommandContext, Task>? handler = null;
         lock (_callbackLock)
         {
             ThrowIfCallbacksRetired();
-            _commandHandlers.TryGetValue(commandName, out handler);
+            _commandHandlers?.TryGetValue(commandName, out handler);
         }
         if (handler is null)
         {
@@ -2949,12 +2976,16 @@ public sealed partial class CopilotSession : IAsyncDisposable
     /// </example>
     public async Task<IReadOnlyList<SessionEvent>> GetEventsAsync(CancellationToken cancellationToken = default)
     {
-        var rawEvents = await GetRawEventsAsync(cancellationToken);
-        var eventTypeInfo = (JsonTypeInfo<SessionEvent>)CopilotClient.SerializerOptionsForIncomingMessages.GetTypeInfo(typeof(SessionEvent));
-        var events = new List<SessionEvent>(rawEvents.Count);
-        foreach (var sessionEvent in rawEvents)
+        if (await GetEventArrayAsync(cancellationToken) is not { } rawEvents)
         {
-            events.Add(sessionEvent.Deserialize(eventTypeInfo) ?? throw new JsonException("Session event cannot be null."));
+            return [];
+        }
+
+        var events = new List<SessionEvent>(rawEvents.GetArrayLength());
+        foreach (var sessionEvent in rawEvents.EnumerateArray())
+        {
+            events.Add(SessionEventJsonConverter.Deserialize(JsonMarshal.GetRawUtf8Value(sessionEvent))
+                ?? throw new JsonException("Session event cannot be null."));
         }
         return events;
     }
@@ -2970,6 +3001,11 @@ public sealed partial class CopilotSession : IAsyncDisposable
     /// </remarks>
     public async Task<IReadOnlyList<JsonElement>> GetRawEventsAsync(CancellationToken cancellationToken = default)
     {
+        return await GetEventArrayAsync(cancellationToken) is { } events ? events.EnumerateArray().ToArray() : [];
+    }
+
+    private async Task<JsonElement?> GetEventArrayAsync(CancellationToken cancellationToken)
+    {
         ThrowIfDisposed();
 
         var response = await InvokeRpcAsync<GetMessagesResponse>(
@@ -2977,14 +3013,14 @@ public sealed partial class CopilotSession : IAsyncDisposable
 
         if (response.Events.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
         {
-            return [];
+            return null;
         }
         if (response.Events.ValueKind != JsonValueKind.Array)
         {
             throw new JsonException("Expected session events to be a JSON array.");
         }
 
-        return response.Events.EnumerateArray().ToArray();
+        return response.Events;
     }
 
     /// <summary>

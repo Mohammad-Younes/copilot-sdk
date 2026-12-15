@@ -185,6 +185,8 @@ pub struct ModelApplyStartupOverlayRequest {
     pub managed_context_tier: Option<String>,
     /// Reasoning effort paired with the effective organization-managed model. Applies only when that concrete managed model is selected; it is ignored for Auto and for CLI, resume, or user overrides.
     pub managed_reasoning_effort: Option<String>,
+    /// Composed managed startup mode. Used only when a managed model is present.
+    pub model_default_mode: Option<String>,
     /// Startup default model from the enterprise policy helper, when configured. Weakest of the managed sources: it applies only when neither device nor server policy names a model, and an explicit user selection still wins.
     pub policy_helper_model: Option<String>,
     /// Auto routing preference selected by repository settings, when configured. Applied only when the overlay selects the Auto model; beside a concrete model it stays dormant.
@@ -197,10 +199,16 @@ pub struct ModelApplyStartupOverlayRequest {
     pub repo_model_provider_id: Option<String>,
     /// Reasoning effort selected by repository settings, when configured.
     pub repo_reasoning_effort: Option<String>,
+    /// The CLI's explicitly saved personal default, not its current session model.
+    pub saved_model: Option<String>,
+    /// The provider of the saved personal default, if one was specified.
+    pub saved_model_provider_id: Option<String>,
     /// Model required by server-managed policy, when configured.
     pub server_managed_model: Option<String>,
+    /// Whether the account's startup model policy is still pending. The overlay then seeds only the Auto routing preference and leaves the model decision to a later overlay.
+    pub startup_model_policy_pending: Option<bool>,
 }
-crate::record_serde::wire_record!(ModelApplyStartupOverlayRequest { auto_tier: "autoTier" if is_none, cli_model: "cliModel" if is_none, deferred_resume: "deferredResume" if is_none, device_managed_model: "deviceManagedModel" if is_none, managed_context_tier: "managedContextTier" if is_none, managed_reasoning_effort: "managedReasoningEffort" if is_none, policy_helper_model: "policyHelperModel" if is_none, repo_auto_tier: "repoAutoTier" if is_none, repo_context_tier: "repoContextTier" if is_none, repo_model: "repoModel" if is_none, repo_model_provider_id: "repoModelProviderId" if is_none, repo_reasoning_effort: "repoReasoningEffort" if is_none, server_managed_model: "serverManagedModel" if is_none });
+crate::record_serde::wire_record!(ModelApplyStartupOverlayRequest { auto_tier: "autoTier" if is_none, cli_model: "cliModel" if is_none, deferred_resume: "deferredResume" if is_none, device_managed_model: "deviceManagedModel" if is_none, managed_context_tier: "managedContextTier" if is_none, managed_reasoning_effort: "managedReasoningEffort" if is_none, model_default_mode: "modelDefaultMode" if is_none, policy_helper_model: "policyHelperModel" if is_none, repo_auto_tier: "repoAutoTier" if is_none, repo_context_tier: "repoContextTier" if is_none, repo_model: "repoModel" if is_none, repo_model_provider_id: "repoModelProviderId" if is_none, repo_reasoning_effort: "repoReasoningEffort" if is_none, saved_model: "savedModel" if is_none, saved_model_provider_id: "savedModelProviderId" if is_none, server_managed_model: "serverManagedModel" if is_none, startup_model_policy_pending: "startupModelPolicyPending" if is_none });
 
 /// Client-version deprecation warnings for the session's selected model, returned at most once for each session.
 ///
@@ -478,6 +486,22 @@ pub struct ModelGetReasoningSummariesResult {
     pub visibility: Option<bool>,
 }
 crate::record_serde::wire_record!(ModelGetReasoningSummariesResult { clear_redundant_setting: "clearRedundantSetting", experiment_settled: "experimentSettled", model_default_shows_summaries: "modelDefaultShowsSummaries", ready: "ready", session_shows_summaries: "sessionShowsSummaries", show_hidden_hint: "showHiddenHint", show_reasoning_headers: "showReasoningHeaders", visibility: "visibility" if is_none });
+
+/// Exclusions applied to a cache-only selection catalog read.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelGetSelectionCatalogRequest {
+    /// Excludes Fusion identities offered as enabled, visible tiers by dynamic Auto metadata.
+    pub exclude_auto_tier_models: Option<bool>,
+    /// Azure registry names excluded from each raw source before the cached/registered merge.
+    /// The predicate applies on every read, including newly cached or registered sources.
+    pub excluded_azure_registries: Option<Vec<String>>,
+    /// Selection exclusions after the cached/registered merge. Bare IDs match all providers.
+    /// JSON [providerId, modelId] keys match one provider; null matches no provider.
+    pub excluded_model_ids: Option<Vec<String>>,
+    /// Model kinds excluded after merge: fusion and routing. Other values have no effect.
+    pub excluded_model_kinds: Option<Vec<String>>,
+}
+crate::record_serde::wire_record!(ModelGetSelectionCatalogRequest { exclude_auto_tier_models: "excludeAutoTierModels" if is_none, excluded_azure_registries: "excludedAzureRegistries" if is_none, excluded_model_ids: "excludedModelIds" if is_none, excluded_model_kinds: "excludedModelKinds" if is_none });
 
 /// Optional caller inputs for model selection policy.
 ///
@@ -1094,6 +1118,8 @@ pub struct ModelResolveSelectionRequest {
     pub gpt_default_enabled: bool,
     /// The calling host's staff status.
     pub is_staff: Option<bool>,
+    /// Composed startup mode for a fresh session with a managed model.
+    pub managed_model_default_mode: Option<String>,
     /// The captured catalog, or absent when no catalog was loaded.
     pub models: Option<Vec<ModelResolveSelectionCatalogEntry>>,
     /// The calling host's provider context identity.
@@ -1105,7 +1131,7 @@ pub struct ModelResolveSelectionRequest {
     /// The effective user settings snapshot.
     pub settings: ModelResolveSelectionSettings,
 }
-crate::record_serde::wire_record!(ModelResolveSelectionRequest { auto_available: "autoAvailable", cli_model: "cliModel" if is_none, current: "current", environment: "environment", gpt_default_enabled: "gptDefaultEnabled", is_staff: "isStaff" if is_none, models: "models" if is_none, provider_context_id: "providerContextId" if is_none, provider_discovered_model_ids: "providerDiscoveredModelIds" if is_none, session_model_override: "sessionModelOverride" if is_none, settings: "settings" });
+crate::record_serde::wire_record!(ModelResolveSelectionRequest { auto_available: "autoAvailable", cli_model: "cliModel" if is_none, current: "current", environment: "environment", gpt_default_enabled: "gptDefaultEnabled", is_staff: "isStaff" if is_none, managed_model_default_mode: "managedModelDefaultMode" if is_none, models: "models" if is_none, provider_context_id: "providerContextId" if is_none, provider_discovered_model_ids: "providerDiscoveredModelIds" if is_none, session_model_override: "sessionModelOverride" if is_none, settings: "settings" });
 
 /// Selection facts without mutating the session.
 ///
@@ -1125,6 +1151,60 @@ pub struct ModelResolveSelectionResult {
     pub source: String,
 }
 crate::record_serde::wire_record!(ModelResolveSelectionResult { model_id: "modelId" if is_none, provider_id: "providerId" if is_none, source: "source" });
+
+/// Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ModelSelectionCatalog {
+    /// Whether Auto is available under the current cached account and catalog facts.
+    pub auto_available: bool,
+    /// Live resolved discount, or catalog hint only before live billing resolves.
+    pub auto_discount_percent: Option<f64>,
+    /// Cached service Auto tiers, when discovery supplied them.
+    pub auto_tier_metadata: Option<AutoTierMetadata>,
+    /// Available standard model indices into models, in runtime preference order.
+    pub available: Vec<i64>,
+    /// Authenticated billing identity, unknown for offline or provider-only sessions.
+    #[doc(hidden)]
+    pub(crate) billing_identity: ModelSelectionBillingIdentity,
+    /// Whether this account can upgrade its subscription.
+    pub can_upgrade_plan: bool,
+    /// Available custom model indices into models.
+    pub custom_models: Vec<i64>,
+    /// Runtime catalog default identity, independent of the current selection.
+    pub default_model_id: Option<String>,
+    /// Whether the runtime permits dynamic Auto tiers.
+    pub dynamic_auto_tiers: bool,
+    /// Invalid custom model indices into models.
+    pub invalid_custom_models: Vec<i64>,
+    /// Managed model identity after catalog alias resolution.
+    pub managed_model_id: Option<String>,
+    /// All cached source candidates followed by registered candidates, in stable source order.
+    /// Membership identifies merge survivors before selection policy; category indices identify admitted entries.
+    #[doc(hidden)]
+    pub(crate) models: Vec<ModelSelectionCatalogEntry>,
+    /// Normalized account plan tier.
+    pub plan_tier: String,
+    /// Models that require enablement or administrator policy changes.
+    #[doc(hidden)]
+    pub(crate) policy_blocked: Vec<ModelSelectionCatalogUnavailable>,
+    /// Whether discovery loaded a cache or a provider registered catalog models.
+    pub ready: bool,
+    /// Account settings URL, without credentials.
+    pub settings_link: Option<String>,
+    /// Models unavailable under the current subscription.
+    #[doc(hidden)]
+    pub(crate) subscription_unavailable: Vec<ModelSelectionCatalogUnavailable>,
+    /// Whether the account uses token billing.
+    pub token_based_billing: bool,
+}
+crate::record_serde::wire_record!(ModelSelectionCatalog { auto_available: "autoAvailable", auto_discount_percent: "autoDiscountPercent" if is_none, auto_tier_metadata: "autoTierMetadata" if is_none, available: "available", billing_identity: "billingIdentity", can_upgrade_plan: "canUpgradePlan", custom_models: "customModels", default_model_id: "defaultModelId" if is_none, dynamic_auto_tiers: "dynamicAutoTiers", invalid_custom_models: "invalidCustomModels", managed_model_id: "managedModelId" if is_none, models: "models", plan_tier: "planTier", policy_blocked: "policyBlocked", ready: "ready", settings_link: "settingsLink" if is_none, subscription_unavailable: "subscriptionUnavailable", token_based_billing: "tokenBasedBilling" });
 
 /// Host-supplied exact model selection IDs to allow for this running session. CAPI IDs are intersected with repository `.github/allowed_models.txt` policy; provider-qualified IDs remain exempt from repository-only policy but are restricted by this host list. Omit or pass null to clear the host restriction; an explicit empty or disjoint list is rejected. Validation and pre-selection fallback failures preserve the previous restriction. Failures after a fallback selection commits retain the new restriction and selected model; callers should inspect current session state after such an error.
 ///

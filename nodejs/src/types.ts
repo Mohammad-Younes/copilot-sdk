@@ -1746,6 +1746,14 @@ export interface PermissionHandlerInvocation {
      */
     assistedApprovalAssessment?: PermissionRequestedData["assistedApprovalAssessment"];
     /**
+     * Runtime-generated plain-language summary of detected shell command effects
+     * for interactive prompts. Display-only and heuristic: may be incomplete and
+     * is not a safety verdict or part of approval identity.
+     *
+     * @experimental
+     */
+    commandSummary?: PermissionRequestedData["commandSummary"];
+    /**
      * Derived user-facing prompt context when supplied by the runtime.
      *
      * Managed requests retain their raw `managedApprovalRequired` marker. Only
@@ -4887,6 +4895,17 @@ export interface SessionStateOptions {
      * read from the shared session store.
      */
     enableCrossSessionStore?: boolean;
+    /**
+     * Caps how many images (user attachments and image tool results) the session
+     * keeps in memory and sends to the model. When a newer image would exceed the
+     * cap, the oldest images are dropped from memory and the model sees a short
+     * text note in their place. The cap also applies when a session is resumed
+     * from its journal. Must be at least 1. Omit for no cap on a new session; on
+     * resume, omitting it does not remove a cap already in effect.
+     *
+     * @experimental
+     */
+    maxImagesRetained?: number;
     /**
      * Supplies a handler for session filesystem operations. This takes effect
      * only if {@link CopilotClientOptions.sessionFs} is configured.

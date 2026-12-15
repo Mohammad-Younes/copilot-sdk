@@ -321,6 +321,7 @@ final class SessionRequestBuilder {
         config.getHooks().getEnableHostHooks().ifPresent(request.getHooks()::setEnableHostHooks);
         config.getGit().getEnableHostGitOperations().ifPresent(request.getGit()::setEnableHostGitOperations);
         config.getState().getEnableCrossSessionStore().ifPresent(request.getState()::setEnableCrossSessionStore);
+        config.getState().getMaxImagesRetained().ifPresent(request.getState()::setMaxImagesRetained);
         config.getSkills().getEnabled().ifPresent(request.getSkills()::setEnabled);
         if (config.getSkills().getProvider() != null) {
             request.setSkills(request.getSkills().setHasProvider(true));
@@ -463,6 +464,7 @@ final class SessionRequestBuilder {
         config.getHooks().getEnableHostHooks().ifPresent(request.getHooks()::setEnableHostHooks);
         config.getGit().getEnableHostGitOperations().ifPresent(request.getGit()::setEnableHostGitOperations);
         config.getState().getEnableCrossSessionStore().ifPresent(request.getState()::setEnableCrossSessionStore);
+        config.getState().getMaxImagesRetained().ifPresent(request.getState()::setMaxImagesRetained);
         config.getSkills().getEnabled().ifPresent(request.getSkills()::setEnabled);
         if (config.getSkills().getProvider() != null) {
             request.setSkills(request.getSkills().setHasProvider(true));

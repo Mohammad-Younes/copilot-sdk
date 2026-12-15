@@ -10,6 +10,7 @@ package com.microsoft.copilot.generated.rpc;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
@@ -28,7 +29,10 @@ public record SessionOpenStateOptions(
     /** Whether subagent callback events should be forwarded into the session event log sink. */
     @JsonProperty("eventsLogIncludesSubagents") Boolean eventsLogIncludesSubagents,
     /** Memory configuration for this session. */
-    @JsonProperty("memory") MemoryConfiguration memory
+    @JsonProperty("memory") MemoryConfiguration memory,
+    /** Most images (user attachments and image tool results) the session keeps in memory and sends to the model. When a newer image would exceed the cap, the oldest images are dropped from memory and the model sees a short text note in their place. Applies while loading a resumed session too. The session journal on disk keeps the original images until journal rotation. Omitted means no cap. */
+    @CopilotExperimental
+    @JsonProperty("maxImagesRetained") Long maxImagesRetained
 ) {
 
     /**
@@ -54,6 +58,7 @@ public record SessionOpenStateOptions(
         private String eventsLogDirectory;
         private Boolean eventsLogIncludesSubagents;
         private MemoryConfiguration memory;
+        private Long maxImagesRetained;
 
         /**
          * Sets the {@code trajectoryFile} property.
@@ -100,13 +105,25 @@ public record SessionOpenStateOptions(
         }
 
         /**
+         * Sets the {@code maxImagesRetained} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder maxImagesRetained(Long value) {
+            this.maxImagesRetained = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public SessionOpenStateOptions build() {
-            return new SessionOpenStateOptions(trajectoryFile, eventsLogDirectory, eventsLogIncludesSubagents, memory);
+            return new SessionOpenStateOptions(trajectoryFile, eventsLogDirectory, eventsLogIncludesSubagents, memory, maxImagesRetained);
         }
     }
 }

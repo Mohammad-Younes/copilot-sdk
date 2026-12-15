@@ -70,6 +70,6 @@ rust_library(
         "@sdk_vendor__slab-0.4.12//:slab",
         "@sdk_vendor__tokio-1.54.2//:tokio",
         "@sdk_vendor__tokio-util-0.7.20//:tokio_util",
-        "@sdk_vendor__tracing-0.1.44//:tracing",
+        "@sdk_vendor__tracing-0.1.45//:tracing",
     ],
 )

@@ -536,8 +536,10 @@ pub struct ManagedSettingsMeta {
     pub fusion_tier: Option<ManagedSettingMeta>,
     /// Lock state and provenance of `values.model`.
     pub model: Option<ManagedSettingMeta>,
+    /// Lock state and provenance of `values.modelDefaultMode`, not of the session model.
+    pub model_default_mode: Option<ManagedSettingMeta>,
 }
-crate::record_serde::wire_record!(ManagedSettingsMeta { auto_tier: "autoTier" if is_none, communication: "communication" if is_none, context_tier: "contextTier" if is_none, effort_level: "effortLevel" if is_none, fusion_tier: "fusionTier" if is_none, model: "model" if is_none });
+crate::record_serde::wire_record!(ManagedSettingsMeta { auto_tier: "autoTier" if is_none, communication: "communication" if is_none, context_tier: "contextTier" if is_none, effort_level: "effortLevel" if is_none, fusion_tier: "fusionTier" if is_none, model: "model" if is_none, model_default_mode: "modelDefaultMode" if is_none });
 
 /// Typed effective values of managed settings. Each field mirrors the managed-settings schema key of the same name; more keys are added as they are typed.
 ///
@@ -561,8 +563,10 @@ pub struct ManagedSettingsValues {
     pub fusion_tier: Option<ManagedFusionTier>,
     /// Managed default model identifier. When model availability was resolved, aliases and family names are projected to a concrete available model ID; otherwise the configured value is returned.
     pub model: Option<String>,
+    /// Precedence of the managed startup model. Absent when policy does not set a mode.
+    pub model_default_mode: Option<ManagedModelDefaultMode>,
 }
-crate::record_serde::wire_record!(ManagedSettingsValues { auto_tier: "autoTier" if is_none, communication: "communication" if is_none, context_tier: "contextTier" if is_none, effort_level: "effortLevel" if is_none, fusion_tier: "fusionTier" if is_none, model: "model" if is_none });
+crate::record_serde::wire_record!(ManagedSettingsValues { auto_tier: "autoTier" if is_none, communication: "communication" if is_none, context_tier: "contextTier" if is_none, effort_level: "effortLevel" if is_none, fusion_tier: "fusionTier" if is_none, model: "model" if is_none, model_default_mode: "modelDefaultMode" if is_none });
 
 /// The effective managed settings the runtime would enforce for the given documents, in the same shape `managedSettings.resolve` returns.
 ///
@@ -2870,6 +2874,47 @@ impl<'de> Deserialize<'de> for ManagedFusionTier {
             1 => Self::High,
             2 => Self::Max,
             3 => Self::Unmanaged,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// How the managed model is prioritized when choosing a new session's model.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ManagedModelDefaultMode {
+    /// Prefer the managed model.
+    #[serde(rename = "enforced")]
+    Enforced,
+    /// Prefer an eligible saved personal default, then the managed model.
+    #[serde(rename = "soft")]
+    Soft,
+    /// Reserved in policy. The runtime treats this as enforced at startup.
+    #[serde(rename = "last-used")]
+    LastUsed,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for ManagedModelDefaultMode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ManagedModelDefaultMode",
+            &["enforced", "soft", "last-used", "Unknown"],
+            Some(3),
+        )?;
+        Ok(match index {
+            0 => Self::Enforced,
+            1 => Self::Soft,
+            2 => Self::LastUsed,
             _ => Self::Unknown,
         })
     }

@@ -745,6 +745,10 @@ class PermissionInvocation(TypedDict, total=False):
     # Owning program invocation, absent for ordinary requests.
     program_tool_call_id: NotRequired[str]
     assisted_approval_assessment: NotRequired[AssistedApprovalAssessment]
+    # Experimental: heuristic, display-only plain-language summary for qualifying
+    # interactive shell prompts. May be incomplete; not a safety verdict,
+    # approval signal, or part of approval identity.
+    command_summary: NotRequired[str]
     # Only standard prompt kinds can clear a raw managed-approval requirement.
     # Missing and other prompt kinds must remain conservative.
     prompt_request: NotRequired[PermissionPromptRequest]
@@ -3399,6 +3403,7 @@ class CopilotSession:
                         data.prompt_request,
                         data.assisted_approval_assessment,
                         data.program_tool_call_id,
+                        data.command_summary,
                     )
                 )
 
@@ -3727,6 +3732,7 @@ class CopilotSession:
         prompt_request: PermissionPromptRequest | None = None,
         assisted_approval_assessment: AssistedApprovalAssessment | None = None,
         program_tool_call_id: str | None = None,
+        command_summary: str | None = None,
     ) -> None:
         """Execute a permission handler and respond via RPC."""
         try:
@@ -3742,6 +3748,8 @@ class CopilotSession:
                 invocation["assisted_approval_assessment"] = assisted_approval_assessment
             if program_tool_call_id is not None:
                 invocation["program_tool_call_id"] = program_tool_call_id
+            if command_summary is not None:
+                invocation["command_summary"] = command_summary
             result = await _run_handler(self, handler, permission_request, invocation)
             log_timing(
                 logger,

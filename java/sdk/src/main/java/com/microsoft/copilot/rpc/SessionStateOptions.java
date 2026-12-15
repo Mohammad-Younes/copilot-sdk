@@ -2,6 +2,7 @@
 package com.microsoft.copilot.rpc;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.microsoft.copilot.CopilotExperimental;
 import java.util.Optional;
 /** Grouped SessionState configuration. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -11,6 +12,7 @@ public class SessionStateOptions {
     private MemoryConfiguration memory;
     private Boolean skipEmbeddingRetrieval;
     private Boolean enableCrossSessionStore;
+    private Integer maxImagesRetained;
     private String embeddingCacheStorage;
 
     /**
@@ -108,6 +110,47 @@ public class SessionStateOptions {
     }
 
     /**
+     * Gets the cap on images the session keeps in memory and sends to the model.
+     *
+     * @return an {@link java.util.Optional} containing the cap, or
+     *         {@link java.util.Optional#empty()} to keep every image
+     */
+    @CopilotExperimental
+    @JsonIgnore
+    public Optional<Integer> getMaxImagesRetained() {
+        return Optional.ofNullable(maxImagesRetained);
+    }
+
+    /**
+     * Caps how many images (user attachments and image tool results) the session
+     * keeps in memory and sends to the model. When a newer image would exceed the
+     * cap, the oldest images are dropped from memory and the model sees a short
+     * text note in their place. The cap also applies when a session is resumed from
+     * its journal.
+     *
+     * @param maxImagesRetained
+     *            the cap; must be at least 1
+     * @return this config for method chaining
+     */
+    @CopilotExperimental
+    public SessionStateOptions setMaxImagesRetained(int maxImagesRetained) {
+        this.maxImagesRetained = maxImagesRetained;
+        return this;
+    }
+
+    /**
+     * Clears the maxImagesRetained setting so it is omitted from the request. A new
+     * session then has no cap; on resume a cap already in effect is not removed.
+     *
+     * @return this instance for method chaining
+     */
+    @CopilotExperimental
+    public SessionStateOptions clearMaxImagesRetained() {
+        this.maxImagesRetained = null;
+        return this;
+    }
+
+    /**
      * Gets the embedding cache storage mode.
      *
      * @return the embedding cache storage mode ({@code "persistent"} or
@@ -140,6 +183,7 @@ public class SessionStateOptions {
         SessionStateOptions copy = new SessionStateOptions();
         copy.skipEmbeddingRetrieval = this.skipEmbeddingRetrieval;
         copy.enableCrossSessionStore = this.enableCrossSessionStore;
+        copy.maxImagesRetained = this.maxImagesRetained;
         copy.embeddingCacheStorage = this.embeddingCacheStorage;
         copy.memory = this.memory;
         copy.infiniteSessions = this.infiniteSessions;

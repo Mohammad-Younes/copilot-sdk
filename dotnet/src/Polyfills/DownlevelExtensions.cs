@@ -173,6 +173,23 @@ namespace System.Collections.Generic
             }
         }
     }
+
+    internal static class DownlevelDictionaryExtensions
+    {
+        extension<TKey, TValue>(Dictionary<TKey, TValue> dictionary) where TKey : notnull
+        {
+            public bool TryAdd(TKey key, TValue value)
+            {
+                if (dictionary.ContainsKey(key))
+                {
+                    return false;
+                }
+
+                dictionary.Add(key, value);
+                return true;
+            }
+        }
+    }
 }
 
 namespace System.Diagnostics

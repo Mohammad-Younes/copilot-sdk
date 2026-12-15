@@ -27,6 +27,8 @@ import javax.annotation.processing.Generated;
 public record ManagedSettingsValues(
     /** Managed default model identifier. When model availability was resolved, aliases and family names are projected to a concrete available model ID; otherwise the configured value is returned. */
     @JsonProperty("model") String model,
+    /** Precedence of the managed startup model. Absent when policy does not set a mode. */
+    @JsonProperty("modelDefaultMode") ManagedModelDefaultMode modelDefaultMode,
     /** Managed Auto routing preference, used when the selected model is `auto`. */
     @JsonProperty("autoTier") AutoTier autoTier,
     /** Managed Fusion preference. Takes precedence over autoTier even when unmanaged, which means no managed tier and forbids legacy fallback. Legacy Auto values are mapped only when no managed source supplies fusionTier. */
@@ -61,6 +63,7 @@ public record ManagedSettingsValues(
     public static final class Builder {
         private Builder() {}
         private String model;
+        private ManagedModelDefaultMode modelDefaultMode;
         private AutoTier autoTier;
         private ManagedFusionTier fusionTier;
         private String effortLevel;
@@ -76,6 +79,18 @@ public record ManagedSettingsValues(
         @com.microsoft.copilot.CopilotExperimental
         public Builder model(String value) {
             this.model = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code modelDefaultMode} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder modelDefaultMode(ManagedModelDefaultMode value) {
+            this.modelDefaultMode = value;
             return this;
         }
 
@@ -146,7 +161,7 @@ public record ManagedSettingsValues(
          * @since 2.0.0
          */
         public ManagedSettingsValues build() {
-            return new ManagedSettingsValues(model, autoTier, fusionTier, effortLevel, contextTier, communication);
+            return new ManagedSettingsValues(model, modelDefaultMode, autoTier, fusionTier, effortLevel, contextTier, communication);
         }
     }
 }

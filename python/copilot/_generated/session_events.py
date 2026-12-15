@@ -2434,15 +2434,18 @@ class ServiceTierOptions:
     "Service tier preference for the session's model requests. The preference persists across model switches and resume. `flex` applies only to requests whose resolved model advertises it in `supportedServiceTiers`; other requests use the standard tier and the session emits a `service_tier_unsupported` warning when the effective tier changes. Auxiliary requests such as compaction and title generation always use the standard tier."
     tier: ServiceTier
     timeout_seconds: int | None = None
+    fallback_tier: ServiceTier | None = None
 
     @staticmethod
     def from_dict(obj: Any) -> "ServiceTierOptions":
         assert isinstance(obj, dict)
         tier = parse_enum(ServiceTier, obj.get("tier"))
         timeout_seconds = from_union([from_none, from_int], obj.get("timeoutSeconds"))
+        fallback_tier = from_union([from_none, lambda x: parse_enum(ServiceTier, x)], obj.get("fallbackTier"))
         return ServiceTierOptions(
             tier=tier,
             timeout_seconds=timeout_seconds,
+            fallback_tier=fallback_tier,
         )
 
     def to_dict(self) -> dict:
@@ -2450,6 +2453,8 @@ class ServiceTierOptions:
         result["tier"] = to_enum(ServiceTier, self.tier)
         if self.timeout_seconds is not None:
             result["timeoutSeconds"] = from_union([from_none, to_int], self.timeout_seconds)
+        if self.fallback_tier is not None:
+            result["fallbackTier"] = from_union([from_none, lambda x: to_enum(ServiceTier, x)], self.fallback_tier)
         return result
 
 
@@ -10770,6 +10775,8 @@ class PermissionRequestedData:
     # Experimental: this field is part of an experimental API and may change or be removed.
     assisted_approval_assessment: AssistedApprovalAssessment | None = None
     # Experimental: this field is part of an experimental API and may change or be removed.
+    command_summary: str | None = field(default=None, kw_only=True)
+    # Experimental: this field is part of an experimental API and may change or be removed.
     fusion: FusionAttribution | None = None
     owner_agent_id: str | None = None
     owner_session_id: str | None = None
@@ -10787,6 +10794,7 @@ class PermissionRequestedData:
         request_id = from_str(obj.get("requestId"))
         agent_mode = from_union([from_none, lambda x: parse_enum(SessionMode, x)], obj.get("agentMode"))
         assisted_approval_assessment = from_union([from_none, _load_AssistedApprovalAssessment], obj.get("assistedApprovalAssessment"))
+        command_summary = from_union([from_none, from_str], obj.get("commandSummary"))
         fusion = from_union([from_none, FusionAttribution.from_dict], obj.get("fusion"))
         owner_agent_id = from_union([from_none, from_str], obj.get("ownerAgentId"))
         owner_session_id = from_union([from_none, from_str], obj.get("ownerSessionId"))
@@ -10801,6 +10809,7 @@ class PermissionRequestedData:
             request_id=request_id,
             agent_mode=agent_mode,
             assisted_approval_assessment=assisted_approval_assessment,
+            command_summary=command_summary,
             fusion=fusion,
             owner_agent_id=owner_agent_id,
             owner_session_id=owner_session_id,
@@ -10820,6 +10829,8 @@ class PermissionRequestedData:
             result["agentMode"] = from_union([from_none, lambda x: to_enum(SessionMode, x)], self.agent_mode)
         if self.assisted_approval_assessment is not None:
             result["assistedApprovalAssessment"] = from_union([from_none, lambda x: x.to_dict()], self.assisted_approval_assessment)
+        if self.command_summary is not None:
+            result["commandSummary"] = from_union([from_none, from_str], self.command_summary)
         if self.fusion is not None:
             result["fusion"] = from_union([from_none, lambda x: to_class(FusionAttribution, x)], self.fusion)
         if self.owner_agent_id is not None:

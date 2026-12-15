@@ -1128,6 +1128,7 @@ type permissionHandlerFunc func(
 	invocation PermissionInvocation,
 	promptRequest rpc.PermissionPromptRequest,
 	assistedApprovalAssessment rpc.AssistedApprovalAssessment,
+	commandSummary *string,
 	envelope *PermissionRequestEnvelope,
 ) (rpc.PermissionDecision, error)
 
@@ -1149,6 +1150,7 @@ func (s *Session) registerPermissionHandler(handler PermissionHandlerFunc) {
 		invocation PermissionInvocation,
 		_ rpc.PermissionPromptRequest,
 		_ rpc.AssistedApprovalAssessment,
+		_ *string,
 		_ *PermissionRequestEnvelope,
 	) (rpc.PermissionDecision, error) {
 		return handler(request, invocation)
@@ -1166,11 +1168,13 @@ func (s *Session) registerPermissionHandlerWithPrompt(handler PermissionHandlerW
 		invocation PermissionInvocation,
 		promptRequest rpc.PermissionPromptRequest,
 		assistedApprovalAssessment rpc.AssistedApprovalAssessment,
+		commandSummary *string,
 		_ *PermissionRequestEnvelope,
 	) (rpc.PermissionDecision, error) {
 		return handler(request, PermissionHandlerInvocation{
 			PermissionInvocation:       invocation,
 			AssistedApprovalAssessment: assistedApprovalAssessment,
+			CommandSummary:             commandSummary,
 			PromptRequest:              promptRequest,
 		})
 	}
@@ -1187,6 +1191,7 @@ func (s *Session) registerPermissionHandlerWithEnvelope(handler PermissionHandle
 		invocation PermissionInvocation,
 		promptRequest rpc.PermissionPromptRequest,
 		assistedApprovalAssessment rpc.AssistedApprovalAssessment,
+		commandSummary *string,
 		envelope *PermissionRequestEnvelope,
 	) (rpc.PermissionDecision, error) {
 		if envelope == nil {
@@ -1195,6 +1200,7 @@ func (s *Session) registerPermissionHandlerWithEnvelope(handler PermissionHandle
 		return handler(envelope, PermissionHandlerInvocation{
 			PermissionInvocation:       invocation,
 			AssistedApprovalAssessment: assistedApprovalAssessment,
+			CommandSummary:             commandSummary,
 			PromptRequest:              promptRequest,
 		})
 	}
@@ -2495,6 +2501,7 @@ func (s *Session) handleBroadcastEvent(event SessionEvent, envelope *PermissionR
 			d.PermissionRequest,
 			d.PromptRequest,
 			d.AssistedApprovalAssessment,
+			d.CommandSummary,
 			envelope,
 			d.ProgramToolCallID,
 			handler,
@@ -2872,6 +2879,7 @@ func (s *Session) executePermissionAndRespond(
 	permissionRequest PermissionRequest,
 	promptRequest rpc.PermissionPromptRequest,
 	assistedApprovalAssessment rpc.AssistedApprovalAssessment,
+	commandSummary *string,
 	envelope *PermissionRequestEnvelope,
 	programToolCallID *string,
 	handler permissionHandlerFunc,
@@ -2897,6 +2905,7 @@ func (s *Session) executePermissionAndRespond(
 		invocation,
 		promptRequest,
 		assistedApprovalAssessment,
+		commandSummary,
 		envelope,
 	)
 	if err != nil {

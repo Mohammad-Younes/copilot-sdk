@@ -1799,6 +1799,8 @@ pub struct ModelResolveSelectionRequest {
     pub gpt_default_enabled: bool,
     /// The calling host's staff status.
     pub is_staff: Option<bool>,
+    /// Composed startup mode for a fresh session with a managed model.
+    pub managed_model_default_mode: Option<String>,
     /// The captured catalog, or absent when no catalog was loaded.
     pub models: Option<Vec<ModelResolveSelectionCatalogEntry>>,
     /// The calling host's provider context identity.
@@ -1810,7 +1812,7 @@ pub struct ModelResolveSelectionRequest {
     /// The effective user settings snapshot.
     pub settings: ModelResolveSelectionSettings,
 }
-crate::record_serde::wire_record!(ModelResolveSelectionRequest { auto_available: "autoAvailable", cli_model: "cliModel" if is_none, current: "current", environment: "environment", gpt_default_enabled: "gptDefaultEnabled", is_staff: "isStaff" if is_none, models: "models" if is_none, provider_context_id: "providerContextId" if is_none, provider_discovered_model_ids: "providerDiscoveredModelIds" if is_none, session_model_override: "sessionModelOverride" if is_none, settings: "settings" });
+crate::record_serde::wire_record!(ModelResolveSelectionRequest { auto_available: "autoAvailable", cli_model: "cliModel" if is_none, current: "current", environment: "environment", gpt_default_enabled: "gptDefaultEnabled", is_staff: "isStaff" if is_none, managed_model_default_mode: "managedModelDefaultMode" if is_none, models: "models" if is_none, provider_context_id: "providerContextId" if is_none, provider_discovered_model_ids: "providerDiscoveredModelIds" if is_none, session_model_override: "sessionModelOverride" if is_none, settings: "settings" });
 
 /// Selection facts without mutating the session.
 ///

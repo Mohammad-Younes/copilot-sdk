@@ -2973,6 +2973,9 @@ type PermissionRequestedData struct {
 	// Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result.
 	// Experimental: AssistedApprovalAssessment is part of an experimental API and may change or be removed.
 	AssistedApprovalAssessment AssistedApprovalAssessment `json:"assistedApprovalAssessment,omitempty"`
+	// Runtime-generated plain-language summary of detected shell command effects for interactive prompts. Display-only and heuristic: may be incomplete, is not a safety verdict or part of approval identity, and must not be parsed programmatically. Present only for qualifying interactive shell prompts.
+	// Experimental: CommandSummary is part of an experimental API and may change or be removed.
+	CommandSummary *string `json:"commandSummary,omitempty"`
 	// Experimental HydraFusion attribution of the staged phase whose tool call raised this request. Absent outside a staged phase.
 	// Experimental: Fusion is part of an experimental API and may change or be removed.
 	Fusion *FusionAttribution `json:"fusion,omitempty"`

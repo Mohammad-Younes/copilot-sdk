@@ -30,6 +30,9 @@ public record PendingPermissionRequest(
     /** Canonical runtime-owned Assisted Permissions assessment captured on the originating permission request. Absent for historical events. */
     @CopilotExperimental
     @JsonProperty("assistedApprovalAssessment") AssistedApprovalAssessment assistedApprovalAssessment,
+    /** Runtime-generated plain-language summary of detected shell command effects captured on the originating permission request. Display-only and heuristic; absent when not applicable or for historical events. */
+    @CopilotExperimental
+    @JsonProperty("commandSummary") String commandSummary,
     /** Permission-recovery episode that authorized this request to surface for interactive attention */
     @JsonProperty("recoveryEpisodeId") String recoveryEpisodeId
 ) {
@@ -56,6 +59,7 @@ public record PendingPermissionRequest(
         private String requestId;
         private Object request;
         private AssistedApprovalAssessment assistedApprovalAssessment;
+        private String commandSummary;
         private String recoveryEpisodeId;
 
         /**
@@ -93,6 +97,18 @@ public record PendingPermissionRequest(
         }
 
         /**
+         * Sets the {@code commandSummary} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder commandSummary(String value) {
+            this.commandSummary = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code recoveryEpisodeId} property.
          * @param value the property value
          * @return this builder
@@ -112,7 +128,7 @@ public record PendingPermissionRequest(
         public PendingPermissionRequest build() {
             if (requestId == null) throw new IllegalStateException("Missing required property: requestId");
             if (request == null) throw new IllegalStateException("Missing required property: request");
-            return new PendingPermissionRequest(requestId, request, assistedApprovalAssessment, recoveryEpisodeId);
+            return new PendingPermissionRequest(requestId, request, assistedApprovalAssessment, commandSummary, recoveryEpisodeId);
         }
     }
 }

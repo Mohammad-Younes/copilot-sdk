@@ -977,12 +977,18 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
             rpc,
             _logger,
             this);
-        session.RegisterTools(config.Tools.Definitions ?? []);
+        if (config.Tools.Definitions is { Count: > 0 } tools)
+        {
+            session.RegisterTools(tools);
+        }
         session.RegisterPermissionHandler(
             config.Permissions.OnRequest,
             config.GitHub.FetchManagedSettings is true || config.Policy.ManagedSettings is not null);
         session.RegisterMcpAuthHandler(config.Mcp.OnAuthRequest);
-        session.RegisterCommands(config.Interaction.Commands);
+        if (config.Interaction.Commands is { Count: > 0 } commands)
+        {
+            session.RegisterCommands(commands);
+        }
         session.RegisterElicitationHandler(config.Interaction.OnElicitationRequest);
         session.RegisterExitPlanModeHandler(config.Interaction.OnExitPlanModeRequest);
         session.RegisterAutoModeSwitchHandler(config.Interaction.OnAutoModeSwitchRequest);
@@ -1010,7 +1016,10 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
         }
         ConfigureSessionFsHandlers(session, config.State.CreateSessionFsProvider);
         session.SetCanvasHandler(config.Canvases.Handler);
-        session.RegisterBearerTokenProviders(BuildBearerTokenCallbacks(config));
+        if (config.Inference.Providers is { Count: > 0 } providers)
+        {
+            session.RegisterBearerTokenProviders(providers);
+        }
         RegisterSession(session, rpc, replacedSession);
         session.StartProcessingEvents();
         LoggingHelpers.LogTiming(_logger, LogLevel.Debug, null,
@@ -1021,23 +1030,6 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
             config.Interaction.Commands?.Count ?? 0,
             hasHooks);
         return session;
-    }
-
-    /// <summary>
-    /// Collects the per-provider <c>BearerTokenProvider</c> callbacks keyed by
-    /// configured provider name for session-side registration.
-    /// </summary>
-    private static Dictionary<string, Func<ProviderTokenArgs, Task<string>>> BuildBearerTokenCallbacks(SessionOptionsBase config)
-    {
-        var callbacks = new Dictionary<string, Func<ProviderTokenArgs, Task<string>>>(StringComparer.Ordinal);
-        if (config.Inference.Providers != null)
-        {
-            foreach (var provider in config.Inference.Providers.Where(provider => provider.BearerTokenProvider is not null))
-            {
-                callbacks[provider.Name] = provider.BearerTokenProvider!;
-            }
-        }
-        return callbacks;
     }
 
     /// <summary>
@@ -1453,6 +1445,7 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                     SkipEmbeddingRetrieval = config.State.SkipEmbeddingRetrieval,
                     EmbeddingCacheStorage = config.State.EmbeddingCacheStorage,
                     EnableCrossSessionStore = config.State.EnableCrossSessionStore,
+                    MaxImagesRetained = config.State.MaxImagesRetained,
                     InfiniteSessions = config.State.InfiniteSessions,
                     Memory = config.State.Memory,
                     HasMemoryStore = config.State.Memory?.StoreMemory is not null ? true : null
@@ -1831,6 +1824,7 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                     SkipEmbeddingRetrieval = config.State.SkipEmbeddingRetrieval,
                     EmbeddingCacheStorage = config.State.EmbeddingCacheStorage,
                     EnableCrossSessionStore = config.State.EnableCrossSessionStore,
+                    MaxImagesRetained = config.State.MaxImagesRetained,
                     InfiniteSessions = config.State.InfiniteSessions,
                     Memory = config.State.Memory,
                     HasMemoryStore = config.State.Memory?.StoreMemory is not null ? true : null
@@ -3935,13 +3929,6 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Reads values taken from incoming messages, such as session history, as deep as the
-    /// JSON-RPC connection reads the messages themselves.
-    /// </summary>
-    internal static JsonSerializerOptions SerializerOptionsForIncomingMessages { get; } =
-        JsonRpc.CreateIncomingSerializerOptions(SerializerOptionsForMessageFormatter);
-
-    /// <summary>
     /// Converts an arbitrary value into the <see cref="JsonElement"/> representation that wire
     /// DTOs use for opaque-JSON fields. Pass-through for <see cref="JsonElement"/>, otherwise
     /// serializes the runtime type using the SDK's source-generated contexts (e.g. primitives,
@@ -5025,6 +5012,9 @@ internal sealed class SessionStateRequest
 
     [JsonPropertyName("enableCrossSessionStore")]
     public bool? EnableCrossSessionStore { get; init; }
+
+    [JsonPropertyName("maxImagesRetained")]
+    public int? MaxImagesRetained { get; init; }
 
     [JsonPropertyName("infiniteSessions")]
     public InfiniteSessionConfig? InfiniteSessions { get; init; }

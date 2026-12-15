@@ -312,6 +312,8 @@ pub(crate) struct SessionStateWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enable_cross_session_store: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_images_retained: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub has_memory_store: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub infinite_sessions: Option<InfiniteSessionConfig>,

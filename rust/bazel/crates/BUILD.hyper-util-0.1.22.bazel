@@ -85,6 +85,6 @@ rust_library(
         "@sdk_vendor__sync_wrapper-1.0.3//:sync_wrapper",
         "@sdk_vendor__tokio-1.54.2//:tokio",
         "@sdk_vendor__tower-service-0.3.3//:tower_service",
-        "@sdk_vendor__tracing-0.1.44//:tracing",
+        "@sdk_vendor__tracing-0.1.45//:tracing",
     ],
 )

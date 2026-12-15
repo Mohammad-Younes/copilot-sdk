@@ -8006,6 +8006,12 @@ public sealed partial class PermissionRequestedData
     [JsonPropertyName("assistedApprovalAssessment")]
     public AssistedApprovalAssessment? AssistedApprovalAssessment { get; set; }
 
+    /// <summary>Runtime-generated plain-language summary of detected shell command effects for interactive prompts. Display-only and heuristic: may be incomplete, is not a safety verdict or part of approval identity, and must not be parsed programmatically. Present only for qualifying interactive shell prompts.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("commandSummary")]
+    public string? CommandSummary { get; set; }
+
     /// <summary>Experimental HydraFusion attribution of the staged phase whose tool call raised this request. Absent outside a staged phase.</summary>
     [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -9694,6 +9700,11 @@ public sealed partial class WorkingDirectoryContext
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class ServiceTierOptions
 {
+    /// <summary>Tier to retry a request on when flex capacity stays unavailable past `timeoutSeconds`. Only `default` is accepted. The runtime retries just that request on the standard tier, emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in root sessions, and continues the run; the preference stays `flex`, so later requests use flex again. When omitted, the request fails with a `capacity` error instead. Ignored for the standard tier.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("fallbackTier")]
+    public ServiceTier? FallbackTier { get; set; }
+
     /// <summary>Requested service tier. `default` turns flex processing off.</summary>
     [JsonPropertyName("tier")]
     public required ServiceTier Tier { get; set; }

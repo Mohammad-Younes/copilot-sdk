@@ -1467,6 +1467,7 @@ func (c *Client) createSession(ctx context.Context, config *sessionOptions) (*Se
 	req.SessionLifecycleMode = config.SessionLifecycleMode
 	req.EnableHostGitOperations = config.EnableHostGitOperations
 	req.EnableSessionStore = config.EnableSessionStore
+	req.MaxImagesRetained = config.MaxImagesRetained
 	req.EnableSkills = config.EnableSkills
 	if config.SkillProvider != nil {
 		req.HasSkillProvider = Bool(true)
@@ -2100,6 +2101,7 @@ func (c *Client) resumeSession(ctx context.Context, sessionID string, config *re
 	req.SessionLifecycleMode = config.SessionLifecycleMode
 	req.EnableHostGitOperations = config.EnableHostGitOperations
 	req.EnableSessionStore = config.EnableSessionStore
+	req.MaxImagesRetained = config.MaxImagesRetained
 	req.EnableSkills = config.EnableSkills
 	if config.SkillProvider != nil {
 		req.HasSkillProvider = Bool(true)

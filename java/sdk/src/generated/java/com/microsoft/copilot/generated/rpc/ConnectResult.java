@@ -32,6 +32,9 @@ record ConnectResult(
     /** Reports support for typed SDK host configuration in the existing startup arguments.
 SDKs that supply host configuration must reject an absent or false acknowledgement. */
     @JsonProperty("runtimeHostConfiguration") Boolean runtimeHostConfiguration,
+    /** True when authenticated SDK peers can read session.model.getSelectionCatalog.
+If absent, probe older owners before using the local cached catalog. */
+    @JsonProperty("sessionModelSelectionCatalog") Boolean sessionModelSelectionCatalog,
     /** Acknowledges that this connection's host-owned Entra token provider is enabled. Clients requesting it must reject a missing or false acknowledgement. */
     @CopilotExperimental
     @JsonProperty("entraTokenProvider") Boolean entraTokenProvider,
@@ -62,6 +65,7 @@ SDKs that supply host configuration must reject an absent or false acknowledgeme
         private Long protocolVersion;
         private String version;
         private Boolean runtimeHostConfiguration;
+        private Boolean sessionModelSelectionCatalog;
         private Boolean entraTokenProvider;
         private List<TaskKind> taskKinds;
 
@@ -110,6 +114,17 @@ SDKs that supply host configuration must reject an absent or false acknowledgeme
         }
 
         /**
+         * Sets the {@code sessionModelSelectionCatalog} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder sessionModelSelectionCatalog(Boolean value) {
+            this.sessionModelSelectionCatalog = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code entraTokenProvider} property.
          * @param value the property value
          * @return this builder
@@ -142,7 +157,7 @@ SDKs that supply host configuration must reject an absent or false acknowledgeme
             if (ok == null) throw new IllegalStateException("Missing required property: ok");
             if (protocolVersion == null) throw new IllegalStateException("Missing required property: protocolVersion");
             if (version == null) throw new IllegalStateException("Missing required property: version");
-            return new ConnectResult(ok, protocolVersion, version, runtimeHostConfiguration, entraTokenProvider, taskKinds);
+            return new ConnectResult(ok, protocolVersion, version, runtimeHostConfiguration, sessionModelSelectionCatalog, entraTokenProvider, taskKinds);
         }
     }
 }

@@ -592,7 +592,7 @@ func TestAutoModeRecoveryComposesWithPermissionEnvelopeAndMCPAuthRuntimeRefresh(
 			if err := json.Unmarshal(original, &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := session.getPermissionHandler()(envelope.Request, PermissionInvocation{SessionID: session.SessionID}, nil, nil, &envelope); err != nil {
+			if _, err := session.getPermissionHandler()(envelope.Request, PermissionInvocation{SessionID: session.SessionID}, nil, nil, nil, &envelope); err != nil {
 				t.Fatal(err)
 			}
 			permission, err := json.Marshal(observedPermission)

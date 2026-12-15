@@ -6759,12 +6759,15 @@ pub(crate) struct ConnectResult {
     /// Reports support for typed SDK host configuration in the existing startup arguments.
     /// SDKs that supply host configuration must reject an absent or false acknowledgement.
     pub runtime_host_configuration: Option<bool>,
+    /// True when authenticated SDK peers can read session.model.getSelectionCatalog.
+    /// If absent, probe older owners before using the local cached catalog.
+    pub session_model_selection_catalog: Option<bool>,
     /// Task kinds the server may return to this connection.
     pub task_kinds: Option<Vec<TaskKind>>,
     /// Server package version
     pub version: String,
 }
-crate::record_serde::wire_record!(ConnectResult { entra_token_provider: "entraTokenProvider" if is_none, ok: "ok", protocol_version: "protocolVersion", runtime_host_configuration: "runtimeHostConfiguration" if is_none, task_kinds: "taskKinds" if is_none, version: "version" });
+crate::record_serde::wire_record!(ConnectResult { entra_token_provider: "entraTokenProvider" if is_none, ok: "ok", protocol_version: "protocolVersion", runtime_host_configuration: "runtimeHostConfiguration" if is_none, session_model_selection_catalog: "sessionModelSelectionCatalog" if is_none, task_kinds: "taskKinds" if is_none, version: "version" });
 
 /// Local file system absolute paths within the session working directory to check against its content-exclusion policy.
 ///

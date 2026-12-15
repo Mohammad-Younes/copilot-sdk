@@ -28,7 +28,9 @@ public record ServiceTierOptions(
     /** Requested service tier. `default` turns flex processing off. */
     @JsonProperty("tier") ServiceTier tier,
     /** Maximum time, in seconds, a request may keep retrying while flex capacity is unavailable, measured from the first refusal and including the refused requests as well as the waits between them; it restarts after any other outcome. Defaults to 300 when omitted. Ignored for the standard tier. A flex turn can run far longer than the 60-second default `sendAndWait` timeout; that timeout only stops waiting and does not abort the turn, so pass a longer timeout or listen for `session.idle`. */
-    @JsonProperty("timeoutSeconds") Long timeoutSeconds
+    @JsonProperty("timeoutSeconds") Long timeoutSeconds,
+    /** Tier to retry a request on when flex capacity stays unavailable past `timeoutSeconds`. Only `default` is accepted. The runtime retries just that request on the standard tier, emits an ephemeral `session.info` with `infoType: "service_tier_fallback"` in root sessions, and continues the run; the preference stays `flex`, so later requests use flex again. When omitted, the request fails with a `capacity` error instead. Ignored for the standard tier. */
+    @JsonProperty("fallbackTier") ServiceTier fallbackTier
 ) {
 
     /**
@@ -54,6 +56,7 @@ public record ServiceTierOptions(
         private Builder() {}
         private ServiceTier tier;
         private Long timeoutSeconds;
+        private ServiceTier fallbackTier;
 
         /**
          * Sets the {@code tier} property.
@@ -80,6 +83,18 @@ public record ServiceTierOptions(
         }
 
         /**
+         * Sets the {@code fallbackTier} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder fallbackTier(ServiceTier value) {
+            this.fallbackTier = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -87,7 +102,7 @@ public record ServiceTierOptions(
          */
         public ServiceTierOptions build() {
             if (tier == null) throw new IllegalStateException("Missing required property: tier");
-            return new ServiceTierOptions(tier, timeoutSeconds);
+            return new ServiceTierOptions(tier, timeoutSeconds, fallbackTier);
         }
     }
 }

@@ -66,6 +66,6 @@ rust_library(
         "@sdk_vendor__serde_json-1.0.157//:serde_json",
         "@sdk_vendor__thiserror-2.0.21//:thiserror",
         "@sdk_vendor__tokio-1.54.2//:tokio",
-        "@sdk_vendor__tracing-0.1.44//:tracing",
+        "@sdk_vendor__tracing-0.1.45//:tracing",
     ],
 )

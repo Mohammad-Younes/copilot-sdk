@@ -1072,6 +1072,20 @@ export type ProtocolMarkerSectionOverride =
       action: "preserve";
     };
 /**
+ * How the user established the host-observed action attested by an authority grant.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "AttestationOrigin".
+ */
+/** @experimental */
+export type AttestationOrigin =
+  /** The user explicitly triggered a specific host UI action such as a picker confirmation or button click. */
+  | "explicit_user_ui_action"
+  /** The user enabled a host-managed workflow such as an automated pull-request merge loop. */
+  | "user_enabled_workflow"
+  /** The user has an active host or extension companion panel open in the session. */
+  | "open_host_panel";
+/**
  * Authentication credentials accepted only at native protocol ingress. Runtime outputs use credential-free `AuthIdentity` metadata.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -1186,6 +1200,158 @@ export type AuthLoginResultStatus =
   | "needs-account-selection"
   /** The user declined plaintext persistence. */
   | "declined";
+/**
+ * Structured lookup predicate selecting which tool calls an authority grant covers.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "GrantMatcher".
+ */
+/** @experimental */
+export type GrantMatcher =
+  | {
+      /**
+       * Exact custom tool name to match.
+       */
+      toolName: string;
+      /**
+       * Exact typed scalar argument matches. Required with exact key-set equality for `allow`; optional subset match for `attest`.
+       */
+      exactArgs?: {
+        [k: string]: ExactArgValue | undefined;
+      };
+      /**
+       * Authority grant matcher kind discriminator.
+       */
+      kind: "tool_args";
+    }
+  | {
+      /**
+       * Host-bound session target kind that the call must act on.
+       */
+      targetKind: ProtocolExternalToolBoundTarget;
+      /**
+       * Optional allowlist of custom tool names to narrow this matcher; omit to cover all bound tools of `targetKind`.
+       */
+      toolNames?: string[];
+      /**
+       * Authority grant matcher kind discriminator.
+       */
+      kind: "bound_target";
+    }
+  | {
+      /**
+       * Owning canvas provider identifier (`extensionId`).
+       */
+      providerId: string;
+      /**
+       * Provider-local canvas identifier (`canvasId`).
+       */
+      resourceId: string;
+      /**
+       * Live open canvas instance identifier (`instanceId`).
+       */
+      instanceId: string;
+      /**
+       * Optional allowlist of declared canvas action names; omit to cover all declared actions on the instance.
+       */
+      actions?: string[];
+      /**
+       * Authority grant matcher kind discriminator.
+       */
+      kind: "resource_handle";
+    }
+  | {
+      /**
+       * One to sixteen unique ASCII program names (`1..=64` chars in `[A-Za-z0-9._-]`, for example `["git", "gh"]`), matched case-insensitively against advisory command basenames (optional `.exe` stripped).
+       */
+      programs: string[];
+      /**
+       * Authority grant matcher kind discriminator.
+       */
+      kind: "shell_programs";
+    };
+/**
+ * Exact typed scalar argument value for `GrantMatcher` tool-argument matching.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ExactArgValue".
+ */
+/** @experimental */
+export type ExactArgValue =
+  | {
+      /**
+       * Expected string argument value.
+       */
+      value: string;
+      /**
+       * Exact scalar argument value type discriminator.
+       */
+      kind: "string";
+    }
+  | {
+      /**
+       * Expected boolean argument value.
+       */
+      value: boolean;
+      /**
+       * Exact scalar argument value type discriminator.
+       */
+      kind: "bool";
+    }
+  | {
+      /**
+       * Expected integer argument value within JavaScript's exact safe-integer range `[-(2^53 - 1), 2^53 - 1]`.
+       */
+      value: number;
+      /**
+       * Exact scalar argument value type discriminator.
+       */
+      kind: "integer";
+    };
+/**
+ * A kind of host-bound session target a tool can act on.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ProtocolExternalToolBoundTarget".
+ */
+/** @experimental */
+export type ProtocolExternalToolBoundTarget =
+  /** The pull request the session's host binds to the session (`boundTargets.pullRequest`). */
+  "pullRequest";
+/**
+ * Effect applied when an authority grant matches a tool call and all caveats hold.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "GrantEffect".
+ */
+/** @experimental */
+export type GrantEffect =
+  | {
+      /**
+       * Authority grant effect kind discriminator.
+       */
+      kind: "allow";
+    }
+  | {
+      /**
+       * Closed classification of how the user established this host-observed context.
+       */
+      origin: AttestationOrigin;
+      /**
+       * Concise single-line factual label describing the user's UI action (1..=160 characters, no control characters; data-only metadata, never policy directives).
+       */
+      actionLabel: string;
+      /**
+       * Optional flat data-only key/value scope metadata (at most 32 entries, nonempty trimmed keys of 1..=64 characters, at most 1 KiB serialized, no control characters; never untrusted external text).
+       */
+      scopeData?: {
+        [k: string]: string | undefined;
+      };
+      /**
+       * Authority grant effect kind discriminator.
+       */
+      kind: "attest";
+    };
 /**
  * A provider a consumer may interactively sign in with.
  *
@@ -5915,6 +6081,20 @@ export type ManagedFusionTier =
   | "max"
   /** Leave tier selection unmanaged without falling back to legacy Auto policy. */
   | "unmanaged";
+/**
+ * How the managed model is prioritized when choosing a new session's model.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ManagedModelDefaultMode".
+ */
+/** @experimental */
+export type ManagedModelDefaultMode =
+  /** Prefer the managed model. */
+  | "enforced"
+  /** Prefer an eligible saved personal default, then the managed model. */
+  | "soft"
+  /** Reserved in policy. The runtime treats this as enforced at startup. */
+  | "last-used";
 
 /** @experimental */
 export type ManagedPermissionOperation = {
@@ -7957,6 +8137,21 @@ export type ProviderEndpointTransport =
   /** WebSocket transport. */
   | "websockets";
 /**
+ * Account identity against which catalog costs apply.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelSelectionBillingIdentity".
+ */
+/** @experimental */
+/** @internal */
+export type ModelSelectionBillingIdentity =
+  /** No online Copilot billing account is available. */
+  | "unknown"
+  /** The Copilot account uses token billing. */
+  | "token-based"
+  /** The Copilot account uses premium-request billing. */
+  | "premium-requests";
+/**
  * Whether the requested preference was already effective or was accepted for later transactional activation.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -8578,16 +8773,6 @@ export type PrAutoTransportMode =
   | "pollingFallback"
   /** No wake transport is currently running. */
   | "inactive";
-/**
- * A kind of host-bound session target a tool can act on.
- *
- * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
- * via the `definition` "ProtocolExternalToolBoundTarget".
- */
-/** @experimental */
-export type ProtocolExternalToolBoundTarget =
-  /** The pull request the session's host binds to the session (`boundTargets.pullRequest`). */
-  "pullRequest";
 /**
  * Controls whether the runtime may defer loading an external tool definition.
  *
@@ -15735,6 +15920,73 @@ export interface AuthLoginResultDto {
   accounts?: AuthLoginAccount[];
 }
 /**
+ * One typed, caveated, ephemeral authority grant minted out-of-band by the session's owning host.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "AuthorityGrant".
+ */
+/** @experimental */
+export interface AuthorityGrant {
+  /**
+   * Unique host-issued identifier for this grant within the set (1..=128 ASCII characters matching `[A-Za-z0-9._:-]`).
+   */
+  grantId: string;
+  /**
+   * Structured lookup predicate selecting which tool calls this grant covers.
+   */
+  matcher: GrantMatcher;
+  /**
+   * Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+   */
+  caveats: GrantCaveats;
+  /**
+   * Whether matching calls skip the judge (`allow`, closed-world host-owned actions only) or supply a verified factual claim to the judge (`attest`).
+   */
+  effect: GrantEffect;
+}
+/**
+ * Lifetime, turn, steering, and use-cap caveats enforced natively by the runtime.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "GrantCaveats".
+ */
+/** @experimental */
+export interface GrantCaveats {
+  /**
+   * Required RFC 3339 expiry timestamp strictly in the future and at most 24 hours from configure time.
+   */
+  expiresAt: string;
+  /**
+   * Optional client turn identifier (`clientTurnId`) binding this grant to a single turn; enters a pending-turn state when configured before `session.send` and expires on turn exit.
+   */
+  turnId?: string;
+  /**
+   * When true (unconditionally enforced for `allow`; defaults to false when omitted for `attest`), invalidates the grant on any pending, in-flight, or admitted user steering or newer root human message after mint/turn-latch.
+   */
+  invalidateOnSteering?: boolean;
+  /**
+   * Optional in-memory atomic maximum number of uses (`>= 1`). Slots are reserved at permission check, committed at pre-dispatch receipt redemption for `allow` grants or at permission settlement for `attest` grants (subsequent pre-dispatch failure or cancellation does not refund an `attest` use), and released on denial or pre-settlement abort.
+   */
+  maxUses?: number;
+}
+/**
+ * Full replacement snapshot for the session's ephemeral typed authority grants. An empty `grants` array clears all active grants.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "AuthorityGrantsUpdate".
+ */
+/** @experimental */
+export interface AuthorityGrantsUpdate {
+  /**
+   * Strictly monotonically increasing host-issued revision, from 1 through 2^53 - 1 so every SDK represents it exactly.
+   */
+  revision: number;
+  /**
+   * Full replacement list of active grants (at most 64 grants, at most 16 KiB serialized). Pass an empty array to clear all active grants.
+   */
+  grants: AuthorityGrant[];
+}
+/**
  * An authentication provider offered for interactive login.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -22260,6 +22512,11 @@ export interface ConnectResult {
    * SDKs that supply host configuration must reject an absent or false acknowledgement.
    */
   runtimeHostConfiguration?: boolean;
+  /**
+   * True when authenticated SDK peers can read session.model.getSelectionCatalog.
+   * If absent, probe older owners before using the local cached catalog.
+   */
+  sessionModelSelectionCatalog?: boolean;
   /**
    * Acknowledges that this connection's host-owned Entra token provider is enabled. Clients requesting it must reject a missing or false acknowledgement.
    *
@@ -33537,6 +33794,10 @@ export interface ManagedSettingsValues {
    */
   model?: string;
   /**
+   * Precedence of the managed startup model. Absent when policy does not set a mode.
+   */
+  modelDefaultMode?: ManagedModelDefaultMode;
+  /**
    * Managed Auto routing preference, used when the selected model is `auto`.
    */
   autoTier?: AutoTier;
@@ -33569,6 +33830,10 @@ export interface ManagedSettingsMeta {
    * Lock state and provenance of `values.model`.
    */
   model?: ManagedSettingMeta;
+  /**
+   * Lock state and provenance of `values.modelDefaultMode`, not of the session model.
+   */
+  modelDefaultMode?: ManagedSettingMeta;
   /**
    * Lock state and provenance of `values.autoTier`.
    */
@@ -40352,6 +40617,18 @@ export interface ModelApplyStartupOverlayRequest {
    */
   policyHelperModel?: string;
   /**
+   * Composed managed startup mode. Used only when a managed model is present.
+   */
+  modelDefaultMode?: string;
+  /**
+   * The CLI's explicitly saved personal default, not its current session model.
+   */
+  savedModel?: string;
+  /**
+   * The provider of the saved personal default, if one was specified.
+   */
+  savedModelProviderId?: string;
+  /**
    * Effective default Auto routing preference from user and managed settings. Applies only to fresh sessions and never replaces a per-session selection.
    */
   autoTier?: AutoTier;
@@ -40383,6 +40660,10 @@ export interface ModelApplyStartupOverlayRequest {
    * Whether the overlay is being applied while resuming a deferred session.
    */
   deferredResume?: boolean;
+  /**
+   * Whether the account's startup model policy is still pending. The overlay then seeds only the Auto routing preference and leaves the model decision to a later overlay.
+   */
+  startupModelPolicyPending?: boolean;
   /**
    * Reasoning effort paired with the effective organization-managed model. Applies only when that concrete managed model is selected; it is ignored for Auto and for CLI, resume, or user overrides.
    */
@@ -40865,6 +41146,33 @@ export interface RepositoryAllowedModelPolicy {
    * @internal
    */
   sourceLabel: string;
+}
+/**
+ * Exclusions applied to a cache-only selection catalog read.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelGetSelectionCatalogRequest".
+ */
+/** @internal */
+export interface ModelGetSelectionCatalogRequest {
+  /**
+   * Selection exclusions after the cached/registered merge. Bare IDs match all providers.
+   * JSON [providerId, modelId] keys match one provider; null matches no provider.
+   */
+  excludedModelIds?: string[];
+  /**
+   * Azure registry names excluded from each raw source before the cached/registered merge.
+   * The predicate applies on every read, including newly cached or registered sources.
+   */
+  excludedAzureRegistries?: string[];
+  /**
+   * Model kinds excluded after merge: fusion and routing. Other values have no effect.
+   */
+  excludedModelKinds?: string[];
+  /**
+   * Excludes Fusion identities offered as enabled, visible tiers by dynamic Auto metadata.
+   */
+  excludeAutoTierModels?: boolean;
 }
 /**
  * Optional caller inputs for model selection policy.
@@ -41930,6 +42238,10 @@ export interface ModelResolveSelectionRequest {
    */
   providerDiscoveredModelIds?: string[];
   /**
+   * Composed startup mode for a fresh session with a managed model.
+   */
+  managedModelDefaultMode?: string;
+  /**
    * The calling host's model environment snapshot.
    */
   environment: ModelResolveSelectionEnvironment;
@@ -41975,6 +42287,195 @@ export interface ModelResolveSelectionResult {
    * Source of the selected model.
    */
   source: string;
+}
+/**
+ * Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelSelectionCatalog".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelSelectionCatalog {
+  /**
+   * Whether discovery loaded a cache or a provider registered catalog models.
+   */
+  ready: boolean;
+  /**
+   * All cached source candidates followed by registered candidates, in stable source order.
+   * Membership identifies merge survivors before selection policy; category indices identify admitted entries.
+   */
+  models: ModelSelectionCatalogEntry[];
+  /**
+   * Available standard model indices into models, in runtime preference order.
+   */
+  available: number[];
+  /**
+   * Available custom model indices into models.
+   */
+  customModels: number[];
+  /**
+   * Invalid custom model indices into models.
+   */
+  invalidCustomModels: number[];
+  /**
+   * Models that require enablement or administrator policy changes.
+   */
+  policyBlocked: ModelSelectionCatalogUnavailable[];
+  /**
+   * Models unavailable under the current subscription.
+   */
+  subscriptionUnavailable: ModelSelectionCatalogUnavailable[];
+  /**
+   * Runtime catalog default identity, independent of the current selection.
+   */
+  defaultModelId?: string;
+  /**
+   * Managed model identity after catalog alias resolution.
+   */
+  managedModelId?: string;
+  /**
+   * Whether the account uses token billing.
+   */
+  tokenBasedBilling: boolean;
+  /**
+   * Authenticated billing identity, unknown for offline or provider-only sessions.
+   */
+  billingIdentity: ModelSelectionBillingIdentity;
+  /**
+   * Whether this account can upgrade its subscription.
+   */
+  canUpgradePlan: boolean;
+  /**
+   * Normalized account plan tier.
+   */
+  planTier: string;
+  /**
+   * Account settings URL, without credentials.
+   */
+  settingsLink?: string;
+  /**
+   * Whether Auto is available under the current cached account and catalog facts.
+   */
+  autoAvailable: boolean;
+  /**
+   * Live resolved discount, or catalog hint only before live billing resolves.
+   */
+  autoDiscountPercent?: number;
+  /**
+   * Whether the runtime permits dynamic Auto tiers.
+   */
+  dynamicAutoTiers: boolean;
+  /**
+   * Cached service Auto tiers, when discovery supplied them.
+   */
+  autoTierMetadata?: AutoTierMetadata;
+}
+/**
+ * Runtime policy for one cached catalog entry.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelSelectionCatalogEntry".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelSelectionCatalogEntry {
+  /**
+   * Raw model metadata, using the catalog's capability and billing field names.
+   * This contains catalog data only, never authentication or session state.
+   */
+  metadata: JsonValue;
+  /**
+   * Whether this source participates after catalog exclusions and registered-model deduplication.
+   * This precedes selection exclusions and allowed-model policy.
+   */
+  includedInCatalog: boolean;
+  /**
+   * Whether this entry survives selection exclusions and runtime allowed-model policy before categorization.
+   */
+  admitted: boolean;
+  /**
+   * Model identity.
+   */
+  modelId: string;
+  /**
+   * Provider identity, when the catalog qualifies the model.
+   */
+  providerId?: string;
+  /**
+   * Premium-request multiplier for this exact catalog entry.
+   */
+  multiplier: number;
+  /**
+   * Whether runtime policy requires user enablement for this catalog entry.
+   */
+  needsEnablement: boolean;
+  /**
+   * Entitled reasoning choices, empty when the runtime controls reasoning per turn.
+   */
+  reasoningEfforts: string[];
+  /**
+   * Default reasoning effort, when a reasoning choice exists.
+   */
+  defaultReasoningEffort?: string;
+  /**
+   * Runtime reasoning control kind: reasoning or effort.
+   */
+  reasoningPickerType: string;
+  /**
+   * Whether this identity routes to a concrete model per turn.
+   */
+  routing: boolean;
+  /**
+   * Whether this identity executes a Fusion workflow.
+   */
+  fusion: boolean;
+  /**
+   * Whether default-context pricing may include the one-hour cache write price.
+   */
+  showOneHourCacheWritePriceDefault: boolean;
+  /**
+   * Whether long-context pricing may include the one-hour cache write price.
+   */
+  showOneHourCacheWritePriceLong: boolean;
+}
+/**
+ * Runtime categorization for an unavailable model, including absent catalog identities.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ModelSelectionCatalogUnavailable".
+ */
+/** @experimental */
+/** @internal */
+export interface ModelSelectionCatalogUnavailable {
+  /**
+   * Source index into models, omitted for synthetic subscription entries.
+   */
+  catalogIndex?: number;
+  /**
+   * Model identity.
+   */
+  id: string;
+  /**
+   * Catalog name, or the built-in identity when no catalog entry exists.
+   */
+  name: string;
+  /**
+   * Runtime availability reason.
+   */
+  reason: string;
+  /**
+   * Runtime policy reason description.
+   */
+  reasonLabel: string;
+  /**
+   * Premium-request multiplier.
+   */
+  multiplier: number;
+  /**
+   * Token billing price category, when known.
+   */
+  priceCategory?: string;
 }
 /**
  * Policy from cached and registered models without a network request.
@@ -43362,6 +43863,12 @@ export interface PendingPermissionRequest {
    */
   assistedApprovalAssessment?: AssistedApprovalAssessment;
   /**
+   * Runtime-generated plain-language summary of detected shell command effects captured on the originating permission request. Display-only and heuristic; absent when not applicable or for historical events.
+   *
+   * @experimental
+   */
+  commandSummary?: string;
+  /**
    * Permission-recovery episode that authorized this request to surface for interactive attention
    */
   recoveryEpisodeId?: string;
@@ -44678,6 +45185,11 @@ export interface PermissionsCapabilities {
    * `session.permissions.configure`.
    */
   delegatedUserMessages?: boolean;
+  /**
+   * Whether this local session accepts typed `authorityGrants` in
+   * `session.permissions.configure`.
+   */
+  authorityGrants?: boolean;
 }
 /**
  * MCP server whose standing sampling approval should be checked.
@@ -44876,7 +45388,7 @@ export interface PermissionsConfigureParams {
    */
   hostPolicyPreCheck?: PermissionsConfigureHostPolicyPreCheck;
   /**
-   * Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`. Remote sessions are not supported.
+   * Replaces the session's host-bound targets: what a tool this connection registered with a `targetBinding` acts on when its call names no target. The runtime tells the Assisted Permissions judge which target such a call acts on; the binding authorizes nothing. Only the owning non-extension connection, bound to the current session generation, may set it, and only tools that connection registered use it. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `boundTargets`.
    */
   boundTargets?: BoundTargetsUpdate;
   /**
@@ -44884,9 +45396,13 @@ export interface PermissionsConfigureParams {
    */
   approveReadOnlyShellPermissionRequests?: boolean;
   /**
-   * Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`. Remote sessions are not supported.
+   * Replaces or clears quoted user messages from a delegating session that the owning host authenticates as the user's own, verbatim and oldest first. The Assisted Permissions judge renders them as the user's own messages ordered ahead of this session's local human messages. Only the owning non-extension connection, bound to the current session generation, may set it. Non-empty updates are rejected once this session has any human messages of its own, or while an active `authenticatedAuthority` grant also quotes `userMessages`; an empty `messages` array clears active quotes. May not be combined with permission-service keys (`approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, `rules`, `paths`, `urls`, `additionalContentExclusionPolicies`) in the same configure call. Omit to leave unchanged; null is invalid. Session-scoped only; hosts must reapply after resume. Requires `session.permissions.getCapabilities()` to report `delegatedUserMessages`.
    */
   delegatedUserMessages?: DelegatedUserMessagesUpdate;
+  /**
+   * Replaces the session's ephemeral typed authority grants. Only the owning non-extension connection, bound to the current session generation, may set it. Mutually exclusive with `authenticatedAuthority`, `rules`, `paths`, `urls`, `approveAllToolPermissionRequests`, `approveAllReadPermissionRequests`, `approveReadOnlyShellPermissionRequests`, and `assistedApprovalContext` on the same call. Omit to leave unchanged; null is invalid; an empty `grants` array clears all active grants. Session-scoped only; cleared on disconnect, restart, fork, or session replacement. Requires `session.permissions.getCapabilities()` to report `authorityGrants`.
+   */
+  authorityGrants?: AuthorityGrantsUpdate;
 }
 /**
  * If specified, replaces the session's URL-permission policy. The runtime constructs a fresh DefaultUrlManager based on these inputs. Omit to leave the current URL policy unchanged.
@@ -55256,6 +55772,12 @@ export interface SessionOpenStateOptions {
    * Memory configuration for this session.
    */
   memory?: MemoryConfiguration;
+  /**
+   * Most images (user attachments and image tool results) the session keeps in memory and sends to the model. When a newer image would exceed the cap, the oldest images are dropped from memory and the model sees a short text note in their place. Applies while loading a resumed session too. The session journal on disk keeps the original images until journal rotation. Omitted means no cap.
+   *
+   * @experimental
+   */
+  maxImagesRetained?: number;
 }
 /**
  * Parameters for creating a new local session.
@@ -58087,6 +58609,12 @@ export interface SessionUpdateStateOptions {
    * Whether to enable cross-session store writes and reads.
    */
   enableCrossSessionStore?: boolean;
+  /**
+   * Most images (user attachments and image tool results) the session keeps in memory and sends to the model. Lowering it drops the oldest images when the next image arrives. Omitted values preserve the current setting.
+   *
+   * @experimental
+   */
+  maxImagesRetained?: number;
 }
 /**
  * Host-injected session policy.
@@ -68305,6 +68833,10 @@ export interface ModelsResolveSelectionRequest {
    */
   providerDiscoveredModelIds?: string[];
   /**
+   * Composed startup mode for a fresh session with a managed model.
+   */
+  managedModelDefaultMode?: string;
+  /**
    * The calling host's model environment snapshot.
    */
   environment: ModelResolveSelectionEnvironment;
@@ -69331,6 +69863,10 @@ export interface SessionModelResolveSelectionRequest {
    */
   providerDiscoveredModelIds?: string[];
   /**
+   * Composed startup mode for a fresh session with a managed model.
+   */
+  managedModelDefaultMode?: string;
+  /**
    * The calling host's model environment snapshot.
    */
   environment: ModelResolveSelectionEnvironment;
@@ -69464,6 +70000,117 @@ export interface SessionModelGetSelectionPolicyRequest {
    * @internal
    */
   snapshot?: ModelSelectionSnapshot;
+}
+/**
+ * Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelGetSelectionCatalogResult".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelGetSelectionCatalogResult {
+  /**
+   * Whether discovery loaded a cache or a provider registered catalog models.
+   */
+  ready: boolean;
+  /**
+   * All cached source candidates followed by registered candidates, in stable source order.
+   * Membership identifies merge survivors before selection policy; category indices identify admitted entries.
+   */
+  models: ModelSelectionCatalogEntry[];
+  /**
+   * Available standard model indices into models, in runtime preference order.
+   */
+  available: number[];
+  /**
+   * Available custom model indices into models.
+   */
+  customModels: number[];
+  /**
+   * Invalid custom model indices into models.
+   */
+  invalidCustomModels: number[];
+  /**
+   * Models that require enablement or administrator policy changes.
+   */
+  policyBlocked: ModelSelectionCatalogUnavailable[];
+  /**
+   * Models unavailable under the current subscription.
+   */
+  subscriptionUnavailable: ModelSelectionCatalogUnavailable[];
+  /**
+   * Runtime catalog default identity, independent of the current selection.
+   */
+  defaultModelId?: string;
+  /**
+   * Managed model identity after catalog alias resolution.
+   */
+  managedModelId?: string;
+  /**
+   * Whether the account uses token billing.
+   */
+  tokenBasedBilling: boolean;
+  /**
+   * Authenticated billing identity, unknown for offline or provider-only sessions.
+   */
+  billingIdentity: ModelSelectionBillingIdentity;
+  /**
+   * Whether this account can upgrade its subscription.
+   */
+  canUpgradePlan: boolean;
+  /**
+   * Normalized account plan tier.
+   */
+  planTier: string;
+  /**
+   * Account settings URL, without credentials.
+   */
+  settingsLink?: string;
+  /**
+   * Whether Auto is available under the current cached account and catalog facts.
+   */
+  autoAvailable: boolean;
+  /**
+   * Live resolved discount, or catalog hint only before live billing resolves.
+   */
+  autoDiscountPercent?: number;
+  /**
+   * Whether the runtime permits dynamic Auto tiers.
+   */
+  dynamicAutoTiers: boolean;
+  /**
+   * Cached service Auto tiers, when discovery supplied them.
+   */
+  autoTierMetadata?: AutoTierMetadata;
+}
+/**
+ * Exclusions applied to a cache-only selection catalog read.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionModelGetSelectionCatalogRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionModelGetSelectionCatalogRequest {
+  /**
+   * Selection exclusions after the cached/registered merge. Bare IDs match all providers.
+   * JSON [providerId, modelId] keys match one provider; null matches no provider.
+   */
+  excludedModelIds?: string[];
+  /**
+   * Azure registry names excluded from each raw source before the cached/registered merge.
+   * The predicate applies on every read, including newly cached or registered sources.
+   */
+  excludedAzureRegistries?: string[];
+  /**
+   * Model kinds excluded after merge: fusion and routing. Other values have no effect.
+   */
+  excludedModelKinds?: string[];
+  /**
+   * Excludes Fusion identities offered as enabled, visible tiers by dynamic Auto metadata.
+   */
+  excludeAutoTierModels?: boolean;
 }
 /**
  * Repository policy and the runtime's process-wide missing-directory notice.
@@ -80120,7 +80767,7 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
         /** @experimental */
         permissions: {
             /**
-             * Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, and the owner's host-policy declaration for its own tools.
+             * Replaces selected session permission fields, including rules, paths, URLs, exclusions, allow-all flags, user-authored judge instructions, bounded host-supplied advisory judge context, owner-authenticated session authority, host-bound targets, delegated user messages, typed ephemeral authority grants, and the owner's host-policy declaration for its own tools.
              *
              * @param params Patch of permission policy fields to apply (omit a field to leave it unchanged).
              *
@@ -81059,6 +81706,15 @@ export function createInternalSessionRpc(connection: MessageConnection, sessionI
              */
             getSelectionPolicy: async (params?: SessionModelGetSelectionPolicyRequest): Promise<SessionModelGetSelectionPolicyResult> =>
                 connection.sendRequest("session.model.getSelectionPolicy", { ...params, sessionId }),
+            /**
+             * Reads allowed cached model metadata and runtime selection, account, and Auto policy without discovery, credential resolution, or mutation.
+             *
+             * @param params Exclusions applied to a cache-only selection catalog read.
+             *
+             * @returns Immutable catalog and runtime selection facts, without discovery or Auto resolution.
+             */
+            getSelectionCatalog: async (params: SessionModelGetSelectionCatalogRequest): Promise<SessionModelGetSelectionCatalogResult> =>
+                connection.sendRequest("session.model.getSelectionCatalog", { ...params, sessionId }),
             /**
              * Reads canonical repository model restrictions and fallback choice for a directory supplied by the session's host. SDK applications use this to present repository restrictions separately from catalog pricing and host allowlists. The runtime inspects the supplied directory on this host, even for a relay session; it never substitutes the session directory. Missing or empty cwd returns a deny-all policy and a notice only once per runtime process. This read does not change model selection or host restrictions. Policy load errors reject the request.
              *

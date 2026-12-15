@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "tracing-0.1.44",
-    actual = "@sdk_vendor__tracing-0.1.44//:tracing",
+    name = "tracing-0.1.45",
+    actual = "@sdk_vendor__tracing-0.1.45//:tracing",
     tags = ["manual"],
 )

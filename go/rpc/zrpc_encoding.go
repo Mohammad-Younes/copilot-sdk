@@ -1975,6 +1975,299 @@ func (r *AuthLoginBegun) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+func unmarshalGrantEffect(data []byte) (GrantEffect, error) {
+	if string(data) == "null" {
+		return nil, nil
+	}
+	type rawUnion struct {
+		Kind GrantEffectKind `json:"kind"`
+	}
+	var raw rawUnion
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	switch raw.Kind {
+	case GrantEffectKindAllow:
+		var d GrantEffectAllow
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case GrantEffectKindAttest:
+		var d GrantEffectAttest
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	default:
+		return &RawGrantEffectData{Discriminator: raw.Kind, Raw: data}, nil
+	}
+}
+
+func (r RawGrantEffectData) MarshalJSON() ([]byte, error) {
+	if r.Raw != nil {
+		return r.Raw, nil
+	}
+	return json.Marshal(struct {
+		Kind GrantEffectKind `json:"kind"`
+	}{
+		Kind: r.Discriminator,
+	})
+}
+
+func (r GrantEffectAllow) MarshalJSON() ([]byte, error) {
+	type alias GrantEffectAllow
+	return json.Marshal(struct {
+		Kind GrantEffectKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r GrantEffectAttest) MarshalJSON() ([]byte, error) {
+	type alias GrantEffectAttest
+	return json.Marshal(struct {
+		Kind GrantEffectKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func unmarshalGrantMatcher(data []byte) (GrantMatcher, error) {
+	if string(data) == "null" {
+		return nil, nil
+	}
+	type rawUnion struct {
+		Kind GrantMatcherKind `json:"kind"`
+	}
+	var raw rawUnion
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	switch raw.Kind {
+	case GrantMatcherKindBoundTarget:
+		var d GrantMatcherBoundTarget
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case GrantMatcherKindResourceHandle:
+		var d GrantMatcherResourceHandle
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case GrantMatcherKindShellPrograms:
+		var d GrantMatcherShellPrograms
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case GrantMatcherKindToolArgs:
+		var d GrantMatcherToolArgs
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	default:
+		return &RawGrantMatcherData{Discriminator: raw.Kind, Raw: data}, nil
+	}
+}
+
+func (r RawGrantMatcherData) MarshalJSON() ([]byte, error) {
+	if r.Raw != nil {
+		return r.Raw, nil
+	}
+	return json.Marshal(struct {
+		Kind GrantMatcherKind `json:"kind"`
+	}{
+		Kind: r.Discriminator,
+	})
+}
+
+func (r GrantMatcherBoundTarget) MarshalJSON() ([]byte, error) {
+	type alias GrantMatcherBoundTarget
+	return json.Marshal(struct {
+		Kind GrantMatcherKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r GrantMatcherResourceHandle) MarshalJSON() ([]byte, error) {
+	type alias GrantMatcherResourceHandle
+	return json.Marshal(struct {
+		Kind GrantMatcherKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r GrantMatcherShellPrograms) MarshalJSON() ([]byte, error) {
+	type alias GrantMatcherShellPrograms
+	return json.Marshal(struct {
+		Kind GrantMatcherKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func unmarshalExactArgValue(data []byte) (ExactArgValue, error) {
+	if string(data) == "null" {
+		return nil, nil
+	}
+	type rawUnion struct {
+		Kind ExactArgValueKind `json:"kind"`
+	}
+	var raw rawUnion
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	switch raw.Kind {
+	case ExactArgValueKindBool:
+		var d ExactArgValueBool
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case ExactArgValueKindInteger:
+		var d ExactArgValueInteger
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	case ExactArgValueKindString:
+		var d ExactArgValueString
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
+	default:
+		return &RawExactArgValueData{Discriminator: raw.Kind, Raw: data}, nil
+	}
+}
+
+func (r RawExactArgValueData) MarshalJSON() ([]byte, error) {
+	if r.Raw != nil {
+		return r.Raw, nil
+	}
+	return json.Marshal(struct {
+		Kind ExactArgValueKind `json:"kind"`
+	}{
+		Kind: r.Discriminator,
+	})
+}
+
+func (r ExactArgValueBool) MarshalJSON() ([]byte, error) {
+	type alias ExactArgValueBool
+	return json.Marshal(struct {
+		Kind ExactArgValueKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r ExactArgValueInteger) MarshalJSON() ([]byte, error) {
+	type alias ExactArgValueInteger
+	return json.Marshal(struct {
+		Kind ExactArgValueKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r ExactArgValueString) MarshalJSON() ([]byte, error) {
+	type alias ExactArgValueString
+	return json.Marshal(struct {
+		Kind ExactArgValueKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r *GrantMatcherToolArgs) UnmarshalJSON(data []byte) error {
+	type rawGrantMatcherToolArgs struct {
+		ExactArgs map[string]json.RawMessage `json:"exactArgs,omitzero"`
+		ToolName  string                     `json:"toolName"`
+	}
+	var raw rawGrantMatcherToolArgs
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if raw.ExactArgs != nil {
+		r.ExactArgs = make(map[string]ExactArgValue, len(raw.ExactArgs))
+		for key, rawValue := range raw.ExactArgs {
+			value, err := unmarshalExactArgValue(rawValue)
+			if err != nil {
+				return err
+			}
+			r.ExactArgs[key] = value
+		}
+	}
+	r.ToolName = raw.ToolName
+	return nil
+}
+
+func (r GrantMatcherToolArgs) MarshalJSON() ([]byte, error) {
+	type alias GrantMatcherToolArgs
+	return json.Marshal(struct {
+		Kind GrantMatcherKind `json:"kind"`
+		alias
+	}{
+		Kind:  r.Kind(),
+		alias: alias(r),
+	})
+}
+
+func (r *AuthorityGrant) UnmarshalJSON(data []byte) error {
+	type rawAuthorityGrant struct {
+		Caveats GrantCaveats    `json:"caveats"`
+		Effect  json.RawMessage `json:"effect"`
+		GrantID string          `json:"grantId"`
+		Matcher json.RawMessage `json:"matcher"`
+	}
+	var raw rawAuthorityGrant
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	r.Caveats = raw.Caveats
+	if raw.Effect != nil {
+		value, err := unmarshalGrantEffect(raw.Effect)
+		if err != nil {
+			return err
+		}
+		r.Effect = value
+	}
+	r.GrantID = raw.GrantID
+	if raw.Matcher != nil {
+		value, err := unmarshalGrantMatcher(raw.Matcher)
+		if err != nil {
+			return err
+		}
+		r.Matcher = value
+	}
+	return nil
+}
+
 func unmarshalBuiltinToolSafeForTelemetry(data []byte) (BuiltinToolSafeForTelemetry, error) {
 	if string(data) == "null" {
 		return nil, nil
@@ -10863,6 +11156,7 @@ func (r NetworkAuthenticateNegotiateResult) GoString() string {
 func (r *PendingPermissionRequest) UnmarshalJSON(data []byte) error {
 	type rawPendingPermissionRequest struct {
 		AssistedApprovalAssessment json.RawMessage `json:"assistedApprovalAssessment,omitempty"`
+		CommandSummary             *string         `json:"commandSummary,omitempty"`
 		RecoveryEpisodeID          *string         `json:"recoveryEpisodeId,omitempty"`
 		Request                    json.RawMessage `json:"request"`
 		RequestID                  string          `json:"requestId"`
@@ -10878,6 +11172,7 @@ func (r *PendingPermissionRequest) UnmarshalJSON(data []byte) error {
 		}
 		r.AssistedApprovalAssessment = value
 	}
+	r.CommandSummary = raw.CommandSummary
 	r.RecoveryEpisodeID = raw.RecoveryEpisodeID
 	if raw.Request != nil {
 		value, err := unmarshalPermissionPromptRequest(raw.Request)

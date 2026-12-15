@@ -51,6 +51,13 @@ creation or cold resume, supply `filesystem.additionalDirectories`; `--add-dir` 
 `DISABLE_ADDITIONAL_DIRECTORY_HOOKS=true` restores primary-only scope;
 `hooks.enableRepositoryHooks` can enable or disable repository hooks through `session.rpc.options.update`; explicit SDK hook directories and callbacks are independent.
 
+For sessions using a SessionFS provider, repository hooks are limited to the
+primary host directory and require `hooks.enableRepositoryHooks: true` on
+create or cold resume. The working directory must be an absolute path to an
+existing directory on the runtime host; provider filesystem paths and
+additional directories are not inspected. Normal workspace-trust, policy, and
+sandbox gates apply. Live re-enabling is unsupported for these sessions.
+
 Discovery uses each accepted directory's containing Git root, or the directory
 itself when it is outside a Git repository. For example, supplying
 `B\packages\core` inside repository `B` admits `B\.github\hooks` and B's repository

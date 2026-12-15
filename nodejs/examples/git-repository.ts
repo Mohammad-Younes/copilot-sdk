@@ -4,7 +4,7 @@
 
 import type { CopilotClient } from "../src/index.js";
 
-/** Inspect a checkout without merge-base probes or network requests. */
+/** Pass the checkout path directly; the runtime owns Git path resolution. No network request is needed. */
 export async function inspectGitRepository(client: CopilotClient, cwd: string) {
     const root = await client["internalRpc"].git.findRoot({ cwd });
     if (!root.found) {

@@ -9,7 +9,7 @@
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "tar-0.4.46",
-    actual = "@sdk_vendor__tar-0.4.46//:tar",
+    name = "tar-0.4.47",
+    actual = "@sdk_vendor__tar-0.4.47//:tar",
     tags = ["manual"],
 )

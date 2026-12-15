@@ -3005,6 +3005,7 @@ export class CopilotClient {
                     skipEmbeddingRetrieval: config.state?.skipEmbeddingRetrieval,
                     embeddingCacheStorage: config.state?.embeddingCacheStorage,
                     enableCrossSessionStore: config.state?.enableCrossSessionStore,
+                    maxImagesRetained: config.state?.maxImagesRetained,
                     infiniteSessions: config.state?.infiniteSessions,
                     memory: toWireMemoryConfiguration(config.state?.memory),
                     ...(storeMemory
@@ -3533,6 +3534,7 @@ export class CopilotClient {
                     skipEmbeddingRetrieval: config.state?.skipEmbeddingRetrieval,
                     embeddingCacheStorage: config.state?.embeddingCacheStorage,
                     enableCrossSessionStore: config.state?.enableCrossSessionStore,
+                    maxImagesRetained: config.state?.maxImagesRetained,
                     infiniteSessions: config.state?.infiniteSessions,
                     memory: toWireMemoryConfiguration(config.state?.memory),
                     ...(storeMemory

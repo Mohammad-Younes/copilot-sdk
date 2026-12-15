@@ -392,14 +392,14 @@ alias(
 )
 
 alias(
-    name = "tar-0.4.46",
-    actual = "@sdk_vendor__tar-0.4.46//:tar",
+    name = "tar-0.4.47",
+    actual = "@sdk_vendor__tar-0.4.47//:tar",
     tags = ["manual"],
 )
 
 alias(
     name = "tar",
-    actual = "@sdk_vendor__tar-0.4.46//:tar",
+    actual = "@sdk_vendor__tar-0.4.47//:tar",
     tags = ["manual"],
 )
 
@@ -476,14 +476,14 @@ alias(
 )
 
 alias(
-    name = "tracing-0.1.44",
-    actual = "@sdk_vendor__tracing-0.1.44//:tracing",
+    name = "tracing-0.1.45",
+    actual = "@sdk_vendor__tracing-0.1.45//:tracing",
     tags = ["manual"],
 )
 
 alias(
     name = "tracing",
-    actual = "@sdk_vendor__tracing-0.1.44//:tracing",
+    actual = "@sdk_vendor__tracing-0.1.45//:tracing",
     tags = ["manual"],
 )
 

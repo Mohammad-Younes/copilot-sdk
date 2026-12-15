@@ -320,12 +320,12 @@ _NORMAL_DEPENDENCIES = {
             "reqwest": Label("@sdk_vendor//reqwest-0.13.5"),
             "serde": Label("@sdk_vendor//serde-1.0.230"),
             "serde_json": Label("@sdk_vendor//serde_json-1.0.157"),
-            "tar": Label("@sdk_vendor//tar-0.4.46"),
+            "tar": Label("@sdk_vendor//tar-0.4.47"),
             "tokio": Label("@sdk_vendor//tokio-1.54.2"),
             "tokio-stream": Label("@sdk_vendor//tokio-stream-0.1.19"),
             "tokio-tungstenite": Label("@sdk_vendor//tokio-tungstenite-0.30.0"),
             "tokio-util": Label("@sdk_vendor//tokio-util-0.7.20"),
-            "tracing": Label("@sdk_vendor//tracing-0.1.44"),
+            "tracing": Label("@sdk_vendor//tracing-0.1.45"),
             "uuid": Label("@sdk_vendor//uuid-1.29.3"),
             "zip": Label("@sdk_vendor//zip-9.9.0"),
         },
@@ -459,7 +459,7 @@ _BUILD_DEPENDENCIES = {
         _COMMON_CONDITION: {
             "flate2": Label("@sdk_vendor//flate2-1.1.11"),
             "serde_json": Label("@sdk_vendor//serde_json-1.0.157"),
-            "tar": Label("@sdk_vendor//tar-0.4.46"),
+            "tar": Label("@sdk_vendor//tar-0.4.47"),
             "zip": Label("@sdk_vendor//zip-9.9.0"),
         },
         "cfg(windows)": {
@@ -2617,12 +2617,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__tar-0.4.46",
-        sha256 = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840",
+        name = "sdk_vendor__tar-0.4.47",
+        sha256 = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/tar/0.4.46/download"],
-        strip_prefix = "tar-0.4.46",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tar-0.4.46.bazel"),
+        urls = ["https://static.crates.io/crates/tar/0.4.47/download"],
+        strip_prefix = "tar-0.4.47",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tar-0.4.47.bazel"),
     )
 
     maybe(
@@ -2787,12 +2787,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__tracing-0.1.44",
-        sha256 = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100",
+        name = "sdk_vendor__tracing-0.1.45",
+        sha256 = "9261c4c33832b1ab2d4467efefbcb48b616461db0bc85dbbb398ef8058d71e77",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/tracing/0.1.44/download"],
-        strip_prefix = "tracing-0.1.44",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-0.1.44.bazel"),
+        urls = ["https://static.crates.io/crates/tracing/0.1.45/download"],
+        strip_prefix = "tracing-0.1.45",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.tracing-0.1.45.bazel"),
     )
 
     maybe(
@@ -3436,13 +3436,13 @@ def crate_repositories():
         struct(repo = "sdk_vendor__rustls-platform-verifier-0.7.1", is_dev_dep = False),
         struct(repo = "sdk_vendor__serde-1.0.230", is_dev_dep = False),
         struct(repo = "sdk_vendor__serde_json-1.0.157", is_dev_dep = False),
-        struct(repo = "sdk_vendor__tar-0.4.46", is_dev_dep = False),
+        struct(repo = "sdk_vendor__tar-0.4.47", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-1.54.2", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-rustls-0.26.6", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-stream-0.1.19", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-tungstenite-0.30.0", is_dev_dep = False),
         struct(repo = "sdk_vendor__tokio-util-0.7.20", is_dev_dep = False),
-        struct(repo = "sdk_vendor__tracing-0.1.44", is_dev_dep = False),
+        struct(repo = "sdk_vendor__tracing-0.1.45", is_dev_dep = False),
         struct(repo = "sdk_vendor__uuid-1.29.3", is_dev_dep = False),
         struct(repo = "sdk_vendor__windows-sys-0.61.2", is_dev_dep = False),
         struct(repo = "sdk_vendor__zip-9.9.0", is_dev_dep = False),
