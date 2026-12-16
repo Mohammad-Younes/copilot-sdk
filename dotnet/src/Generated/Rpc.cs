@@ -2768,6 +2768,11 @@ public sealed class InstalledPluginInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DirectSourceId { get; set; }
 
+    /// <summary>Human-readable display name from the plugin manifest, when available.</summary>
+    [JsonPropertyName("displayName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisplayName { get; set; }
+
     /// <summary>Whether the plugin is currently enabled for new sessions.</summary>
     [JsonPropertyName("enabled")]
     public bool Enabled { get; set; }
@@ -33906,7 +33911,7 @@ internal sealed class SessionPluginInspectExtensionContributionsRequest
     public string SessionId { get; set; } = string.Empty;
 }
 
-/// <summary>Session plugin metadata, with name, marketplace, optional version, and enabled state.</summary>
+/// <summary>Session plugin metadata, with name, optional display name, marketplace, optional version, and enabled state.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class Plugin
 {
@@ -33919,6 +33924,11 @@ public sealed class Plugin
     [JsonPropertyName("directSourceId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DirectSourceId { get; set; }
+
+    /// <summary>Optional display name from the plugin manifest. The runtime host reads this value; clients must not read the plugin's local files.</summary>
+    [JsonPropertyName("displayName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisplayName { get; set; }
 
     /// <summary>Whether the plugin is currently enabled.</summary>
     [JsonPropertyName("enabled")]

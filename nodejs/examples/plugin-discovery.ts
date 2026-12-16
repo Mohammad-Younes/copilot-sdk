@@ -31,8 +31,21 @@ export async function inspectInvocation(
             pluginWarningCount: plugins.warnings?.length ?? 0,
             mcpServerCount: mcp.servers.length,
             mcpDiagnosticCount: mcp.diagnostics?.length ?? 0,
+            mcpServers: mcp.servers.map(({ name, type, sourcePlugin }) => ({
+                name,
+                type,
+                sourcePlugin,
+            })),
         })
     );
+    return result;
+}
+
+/** Inspect the skills loaded from a session's plugin directories. */
+export async function inspectSessionSkills(session: CopilotSession) {
+    await session.rpc.skills.ensureLoaded();
+    const result = await session.rpc.skills.list();
+    console.log("Session skills:", JSON.stringify(result.skills.map((skill) => skill.name)));
     return result;
 }
 

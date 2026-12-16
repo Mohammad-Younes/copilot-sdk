@@ -25,6 +25,8 @@ public record InstalledPluginInfo(
     @JsonProperty("assignment") ManagedPluginAssignment assignment,
     /** Plugin name */
     @JsonProperty("name") String name,
+    /** Human-readable display name from the plugin manifest, when available. */
+    @JsonProperty("displayName") String displayName,
     /** Marketplace the plugin came from. Empty string ("") for direct repo / URL / local installs. */
     @JsonProperty("marketplace") String marketplace,
     /** Opaque, stable hash identifying a direct (non-marketplace) install source. Present only for direct repo / URL / local installs; absent for marketplace plugins. Same source yields the same id; distinct sources never collide. */
@@ -78,6 +80,7 @@ public record InstalledPluginInfo(
         private Builder() {}
         private ManagedPluginAssignment assignment;
         private String name;
+        private String displayName;
         private String marketplace;
         private String directSourceId;
         private String version;
@@ -113,6 +116,17 @@ public record InstalledPluginInfo(
          */
         public Builder name(String value) {
             this.name = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code displayName} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder displayName(String value) {
+            this.displayName = value;
             return this;
         }
 
@@ -291,7 +305,7 @@ public record InstalledPluginInfo(
             if (name == null) throw new IllegalStateException("Missing required property: name");
             if (marketplace == null) throw new IllegalStateException("Missing required property: marketplace");
             if (enabled == null) throw new IllegalStateException("Missing required property: enabled");
-            return new InstalledPluginInfo(assignment, name, marketplace, directSourceId, version, enabled, rootPath, installedFrom, source, managed, team, managedDesiredEnabled, installed, description, verifiedSource, iconUrl, id);
+            return new InstalledPluginInfo(assignment, name, displayName, marketplace, directSourceId, version, enabled, rootPath, installedFrom, source, managed, team, managedDesiredEnabled, installed, description, verifiedSource, iconUrl, id);
         }
     }
 }

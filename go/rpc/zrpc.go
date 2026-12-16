@@ -15315,6 +15315,8 @@ type InstalledPluginInfo struct {
 	// for direct repo / URL / local installs; absent for marketplace plugins. Same source
 	// yields the same id; distinct sources never collide.
 	DirectSourceID *string `json:"directSourceId,omitempty"`
+	// Human-readable display name from the plugin manifest, when available.
+	DisplayName *string `json:"displayName,omitempty"`
 	// Whether the plugin is currently enabled for new sessions
 	Enabled bool `json:"enabled"`
 	// HTTPS URL of the plugin's icon on raw.githubusercontent.com, retained from the catalogue
@@ -28107,7 +28109,8 @@ type PlanUpdateRequest struct {
 	Content string `json:"content"`
 }
 
-// Session plugin metadata, with name, marketplace, optional version, and enabled state.
+// Session plugin metadata, with name, optional display name, marketplace, optional version,
+// and enabled state.
 // Experimental: Plugin is part of an experimental API and may change or be removed.
 type Plugin struct {
 	// Soft assignment from effective managed settings. This does not mark the plugin as
@@ -28115,6 +28118,9 @@ type Plugin struct {
 	Assignment *ManagedPluginAssignment `json:"assignment,omitempty"`
 	// Opaque stable identity for a direct plugin source.
 	DirectSourceID *string `json:"directSourceId,omitempty"`
+	// Optional display name from the plugin manifest. The runtime host reads this value;
+	// clients must not read the plugin's local files.
+	DisplayName *string `json:"displayName,omitempty"`
 	// Whether the plugin is currently enabled
 	Enabled bool `json:"enabled"`
 	// Opaque plugin identity in this runtime's inventory. Matches global inventory id and MCP

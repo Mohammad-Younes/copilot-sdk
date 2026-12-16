@@ -37,11 +37,14 @@ class PluginWireCompatibilityTest {
     }
 
     @Test
-    void canonicalConstructorPreservesTeamWithoutVerifiedSource() {
-        var plugin = new Plugin(null, "plugin", "market", "1.0.0", true, null, "/plugin", "/market", "marketplace",
-                null, false, true, false, true, "plugin-id");
+    void builderPreservesDisplayNameAndTeamWithoutVerifiedSource() {
+        var plugin = Plugin.builder().name("plugin").displayName("Manifest name").marketplace("market").version("1.0.0")
+                .enabled(true).rootPath("/plugin").installedFrom("/market").source("marketplace").managed(false)
+                .team(true).managedDesiredEnabled(false).installed(true).id("plugin-id").build();
         var json = MAPPER.valueToTree(plugin);
 
+        assertEquals("Manifest name", plugin.displayName());
+        assertEquals("Manifest name", json.get("displayName").textValue());
         assertEquals(Boolean.TRUE, plugin.team());
         assertTrue(json.get("team").booleanValue());
         assertFalse(json.get("managed").booleanValue());

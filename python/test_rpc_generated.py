@@ -1529,6 +1529,32 @@ def test_session_auth_status_preserves_its_positional_fields():
     assert SessionAuthStatus.from_dict(wire) == with_user
 
 
+@pytest.mark.parametrize(
+    ("dto", "legacy_args", "legacy_field", "legacy_value"),
+    [
+        (generated_rpc.Plugin, (None, "direct"), "id", "plugin-id"),
+        (
+            generated_rpc.InstalledPluginInfo,
+            (None, "description", "direct"),
+            "iconUrl",
+            "https://example.com/icon.png",
+        ),
+    ],
+)
+def test_plugin_display_name_preserves_legacy_positional_metadata(
+    dto, legacy_args, legacy_field, legacy_value
+):
+    wire = {"enabled": True, "marketplace": "", "name": "example", "directSourceId": "direct"}
+    if dto is generated_rpc.InstalledPluginInfo:
+        wire["description"] = "description"
+    wire[legacy_field] = legacy_value
+    positional = (True, "", "example", *legacy_args, legacy_value)
+    assert dto(*positional).to_dict() == wire
+    wire["displayName"] = "Example Plugin"
+    assert dto(*positional, display_name="Example Plugin").to_dict() == wire
+    assert dto.from_dict(wire).to_dict() == wire
+
+
 def test_model_list_round_trips_metadata_without_remapping_existing_fields():
     payload = {
         "list": [{"id": "fixture-model"}],

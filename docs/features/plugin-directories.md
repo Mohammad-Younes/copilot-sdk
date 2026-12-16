@@ -25,7 +25,7 @@ If you only need to add a single MCP server, a single hook, or a single custom a
 
 ### Agent Plugins
 
-For new plugins, use the published [Agent Plugins specification](https://agent-plugins.org/specification) (1.0.0). It defines portable skills and MCP servers; other capabilities use client-specific namespaces. See the [shared plugin reference](https://docs.github.com/en/copilot/reference/plugin-and-marketplace-reference) and [Copilot CLI authoring reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) for supported components. [VS Code's authoring reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) documents its own support; do not assume every client loads the same components.
+The published [Agent Plugins specification](https://agent-plugins.org/specification) is version 1.0.0. The runtime also recognizes the 1.1.0 Working Draft's canonical plugin manifest schema identifier. Version 1.1.0 defines portable skills, MCP servers, and hooks; clients can support only some component types. See the [shared plugin reference](https://docs.github.com/en/copilot/reference/plugin-and-marketplace-reference) and [Copilot CLI authoring reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference) for supported components. [VS Code's authoring reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference) documents its own support; do not assume every client loads the same components.
 
 A small plugin with a skill and a Copilot agent looks like this:
 
@@ -44,15 +44,16 @@ At the plugin root, `plugin.json` declares the canonical schema:
 
 ```json
 {
-    "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
     "name": "my-plugin",
+    "displayName": "My Plugin",
     "description": "Lint fixes and code review"
 }
 ```
 
-The runtime also recognizes the exact identifier `https://agent-plugins.org/schemas/1.1.0/plugin.schema.json`.
+For Agent Plugins 1.1.0, `name` is required and must contain 1–64 lowercase letters, numbers, periods, or hyphens. It must start and end with a letter or number, and it cannot contain `--` or `..`. Optional metadata must match its JSON type; the runtime does not reject a value only because it is not valid SemVer, a URL, an email address, or an SPDX identifier. Unknown top-level fields are ignored with a warning. Put client-specific data in `extensions`, with an object for each namespace.
 
-Skills are discovered only from immediate `skills/*/SKILL.md` entries. To add portable MCP servers, use root `mcp.json` with `$schema` set to `https://agent-plugins.org/schemas/1.0.0/mcp.schema.json` (or the matching 1.1.0 identifier when the manifest declares 1.1.0). The MCP schema version must match `plugin.json`.
+Skills are discovered only from immediate `skills/*/SKILL.md` entries. To add portable MCP servers, use root `mcp.json` with `$schema` set to `https://agent-plugins.org/schemas/1.1.0/mcp.schema.json`. The MCP schema version must match `plugin.json`.
 
 Copilot-specific components live under `com.github.copilot/` and are not portable Agent Plugins capabilities. Their locations are listed below. The manifest's `extensions` object holds client data keyed by namespace, not component paths. Do not add legacy top-level `skills`, `agents`, or other component-path fields to a spec manifest.
 
@@ -389,7 +390,7 @@ Launch-time directories are shared across sessions; `plugins.directories` applie
 | Custom agents      | `com.github.copilot/agents/*.md`      | Dispatchable via the `task(agent_type=...)` tool      |
 | Commands           | `com.github.copilot/commands/`        | Plugin slash commands                                 |
 | Rules              | `com.github.copilot/rules/`           | Instructions applied by the runtime                   |
-| Hooks              | `com.github.copilot/hooks/hooks.json` | Fired alongside hooks registered via the SDK          |
+| Hooks              | `hooks.json` (1.1) or `com.github.copilot/hooks/hooks.json` | Runs alongside SDK hooks |
 | LSP servers        | `com.github.copilot/lsp.json`         | Initialized via `session.lsp.initialize(...)`         |
 | Extensions         | `com.github.copilot/extensions/`      | Runtime extension registrations                       |
 
@@ -569,7 +570,7 @@ Runtimes that do not prepare managed plugins for the session reject the call.
 ## Troubleshooting
 
 - **"no plugin.json or SKILL.md found in &lt;dir&gt;"**: the directory exists but doesn't qualify as a plugin. For Agent Plugins, add root `plugin.json` with a recognized schema and a name. For legacy plugins, use one of the manifest locations listed above or a root `SKILL.md`.
-- **Plugin loaded but components not visible**: check which format the manifest selects. Agent Plugins uses `skills/*/SKILL.md`, root `mcp.json` with a matching schema, and `com.github.copilot/` for Copilot-specific components. Legacy root assets and component-path fields do not carry over when you add the spec schema. Use `session.rpc.skills.reload()` for skill changes; it is not an agent reload API.
+- **Plugin loaded but components not visible**: check the manifest format. Agent Plugins uses `skills/*/SKILL.md`, root `mcp.json` with a matching schema, root `hooks.json` (1.1), and `com.github.copilot/` for Copilot-specific components. Legacy component paths do not carry over. Use `session.rpc.skills.reload()` for skill changes, not agent reloads.
 - **Duplicate hooks firing**: explicit directories are de-duplicated against other entries for the same directory. Separate copies can still load twice. Remove the extra directory; `COPILOT_PLUGIN_DIR_ONLY=true` suppresses ambient plugins, not duplicate explicit copies.
 - **`--plugin-dir` ignored when connecting to an external runtime**: the SDK only forwards extra args when it spawns the runtime itself. Pass `--plugin-dir` to `copilot-runtime --server` when you start the runtime server, or use session `plugins.directories` with a runtime that supports it.
 

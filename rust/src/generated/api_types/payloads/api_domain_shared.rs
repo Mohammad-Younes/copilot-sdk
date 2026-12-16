@@ -3923,6 +3923,8 @@ pub struct InstalledPluginInfo {
     pub description: Option<String>,
     /// Opaque, stable hash identifying a direct (non-marketplace) install source. Present only for direct repo / URL / local installs; absent for marketplace plugins. Same source yields the same id; distinct sources never collide.
     pub direct_source_id: Option<String>,
+    /// Human-readable display name from the plugin manifest, when available.
+    pub display_name: Option<String>,
     /// Whether the plugin is currently enabled for new sessions
     pub enabled: bool,
     /// HTTPS URL of the plugin's icon on raw.githubusercontent.com, retained from the catalogue entry it was installed from. Untrusted external content: load it without credentials. Present only for a direct install pinned to one GitHub commit whose catalogue entry had an icon.
@@ -3952,7 +3954,7 @@ pub struct InstalledPluginInfo {
     /// Installed version (when reported by the plugin manifest)
     pub version: Option<String>,
 }
-crate::record_serde::wire_record!(InstalledPluginInfo { assignment: "assignment" if is_none, description: "description" if is_none, direct_source_id: "directSourceId" if is_none, enabled: "enabled", icon_url: "iconUrl" if is_none, id: "id" if is_none, installed: "installed" if is_none, installed_from: "installedFrom" if is_none, managed: "managed" if is_none, managed_desired_enabled: "managedDesiredEnabled" if is_none, marketplace: "marketplace", name: "name", root_path: "rootPath" if is_none, source: "source" if is_none, team: "team" if is_none, verified_source: "verifiedSource" if is_none, version: "version" if is_none });
+crate::record_serde::wire_record!(InstalledPluginInfo { assignment: "assignment" if is_none, description: "description" if is_none, direct_source_id: "directSourceId" if is_none, display_name: "displayName" if is_none, enabled: "enabled", icon_url: "iconUrl" if is_none, id: "id" if is_none, installed: "installed" if is_none, installed_from: "installedFrom" if is_none, managed: "managed" if is_none, managed_desired_enabled: "managedDesiredEnabled" if is_none, marketplace: "marketplace", name: "name", root_path: "rootPath" if is_none, source: "source" if is_none, team: "team" if is_none, verified_source: "verifiedSource" if is_none, version: "version" if is_none });
 
 /// Loaded instruction source for a session, including path, content, category, location, applicability, and optional description.
 ///
@@ -6304,7 +6306,7 @@ crate::record_serde::wire_record!(PlanSqlTodoDependency {
     todo_id: "todoId"
 });
 
-/// Session plugin metadata, with name, marketplace, optional version, and enabled state.
+/// Session plugin metadata, with name, optional display name, marketplace, optional version, and enabled state.
 ///
 /// <div class="warning">
 ///
@@ -6318,6 +6320,8 @@ pub struct Plugin {
     pub assignment: Option<ManagedPluginAssignment>,
     /// Opaque stable identity for a direct plugin source.
     pub direct_source_id: Option<String>,
+    /// Optional display name from the plugin manifest. The runtime host reads this value; clients must not read the plugin's local files.
+    pub display_name: Option<String>,
     /// Whether the plugin is currently enabled
     pub enabled: bool,
     /// Opaque plugin identity in this runtime's inventory. Matches global inventory id and MCP effectiveSource.plugin.id for the same plugin. Stable across enablement changes, updates and restarts while the source is unchanged. Session-only plugin identities are scoped to their session; not a cross-host identifier or a mutation argument. Compare the complete value without parsing it. May be absent on older runtimes.
@@ -6345,7 +6349,7 @@ pub struct Plugin {
     /// Installed version
     pub version: Option<String>,
 }
-crate::record_serde::wire_record!(Plugin { assignment: "assignment" if is_none, direct_source_id: "directSourceId" if is_none, enabled: "enabled", id: "id" if is_none, installed: "installed" if is_none, installed_from: "installedFrom" if is_none, managed: "managed" if is_none, managed_desired_enabled: "managedDesiredEnabled" if is_none, marketplace: "marketplace", name: "name", root_path: "rootPath" if is_none, source: "source" if is_none, team: "team" if is_none, verified_source: "verifiedSource" if is_none, version: "version" if is_none });
+crate::record_serde::wire_record!(Plugin { assignment: "assignment" if is_none, direct_source_id: "directSourceId" if is_none, display_name: "displayName" if is_none, enabled: "enabled", id: "id" if is_none, installed: "installed" if is_none, installed_from: "installedFrom" if is_none, managed: "managed" if is_none, managed_desired_enabled: "managedDesiredEnabled" if is_none, marketplace: "marketplace", name: "name", root_path: "rootPath" if is_none, source: "source" if is_none, team: "team" if is_none, verified_source: "verifiedSource" if is_none, version: "version" if is_none });
 
 /// Runtime activation and source for a directory-backed marketplace plugin.
 ///

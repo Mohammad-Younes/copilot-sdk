@@ -13,7 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.processing.Generated;
 
 /**
- * Session plugin metadata, with name, marketplace, optional version, and enabled state.
+ * Session plugin metadata, with name, optional display name, marketplace, optional version, and enabled state.
  *
  * @since 1.0.0
  */
@@ -25,6 +25,8 @@ public record Plugin(
     @JsonProperty("assignment") ManagedPluginAssignment assignment,
     /** Plugin name */
     @JsonProperty("name") String name,
+    /** Optional display name from the plugin manifest. The runtime host reads this value; clients must not read the plugin's local files. */
+    @JsonProperty("displayName") String displayName,
     /** Marketplace the plugin came from */
     @JsonProperty("marketplace") String marketplace,
     /** Installed version */
@@ -74,6 +76,7 @@ public record Plugin(
         private Builder() {}
         private ManagedPluginAssignment assignment;
         private String name;
+        private String displayName;
         private String marketplace;
         private String version;
         private Boolean enabled;
@@ -107,6 +110,17 @@ public record Plugin(
          */
         public Builder name(String value) {
             this.name = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code displayName} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder displayName(String value) {
+            this.displayName = value;
             return this;
         }
 
@@ -263,7 +277,7 @@ public record Plugin(
             if (name == null) throw new IllegalStateException("Missing required property: name");
             if (marketplace == null) throw new IllegalStateException("Missing required property: marketplace");
             if (enabled == null) throw new IllegalStateException("Missing required property: enabled");
-            return new Plugin(assignment, name, marketplace, version, enabled, directSourceId, rootPath, installedFrom, source, verifiedSource, managed, team, managedDesiredEnabled, installed, id);
+            return new Plugin(assignment, name, displayName, marketplace, version, enabled, directSourceId, rootPath, installedFrom, source, verifiedSource, managed, team, managedDesiredEnabled, installed, id);
         }
     }
 }

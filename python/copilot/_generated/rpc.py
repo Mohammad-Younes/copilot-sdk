@@ -51727,8 +51727,9 @@ class InstallationConfirmationResponse:
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
 class Plugin:
-    """Session plugin metadata, with name, marketplace, optional version, and enabled state."""
-
+    """Session plugin metadata, with name, optional display name, marketplace, optional version,
+    and enabled state.
+    """
     enabled: bool
     """Whether the plugin is currently enabled"""
 
@@ -51745,6 +51746,10 @@ class Plugin:
     direct_source_id: str | None = None
     """Opaque stable identity for a direct plugin source."""
 
+    display_name: str | None = field(default=None, kw_only=True)
+    """Optional display name from the plugin manifest. The runtime host reads this value;
+    clients must not read the plugin's local files.
+    """
     id: str | None = None
     """Opaque plugin identity in this runtime's inventory. Matches global inventory id and MCP
     effectiveSource.plugin.id for the same plugin. Stable across enablement changes, updates
@@ -51794,6 +51799,7 @@ class Plugin:
         name = from_str(obj.get("name"))
         assignment = from_union([ManagedPluginAssignment.from_dict, from_none], obj.get("assignment"))
         direct_source_id = from_union([from_str, from_none], obj.get("directSourceId"))
+        display_name = from_union([from_str, from_none], obj.get("displayName"))
         id = from_union([from_str, from_none], obj.get("id"))
         installed = from_union([from_bool, from_none], obj.get("installed"))
         installed_from = from_union([from_str, from_none], obj.get("installedFrom"))
@@ -51804,7 +51810,7 @@ class Plugin:
         team = from_union([from_bool, from_none], obj.get("team"))
         verified_source = from_union([InstalledPluginVerifiedSource.from_dict, from_none], obj.get("verifiedSource"))
         version = from_union([from_str, from_none], obj.get("version"))
-        return Plugin(enabled, marketplace, name, assignment, direct_source_id, id, installed, installed_from, managed, managed_desired_enabled, root_path, source, team, verified_source, version)
+        return Plugin(enabled=enabled, marketplace=marketplace, name=name, assignment=assignment, direct_source_id=direct_source_id, display_name=display_name, id=id, installed=installed, installed_from=installed_from, managed=managed, managed_desired_enabled=managed_desired_enabled, root_path=root_path, source=source, team=team, verified_source=verified_source, version=version)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -51815,6 +51821,8 @@ class Plugin:
             result["assignment"] = from_union([lambda x: to_class(ManagedPluginAssignment, x), from_none], self.assignment)
         if self.direct_source_id is not None:
             result["directSourceId"] = from_union([from_str, from_none], self.direct_source_id)
+        if self.display_name is not None:
+            result["displayName"] = from_union([from_str, from_none], self.display_name)
         if self.id is not None:
             result["id"] = from_union([from_str, from_none], self.id)
         if self.installed is not None:
@@ -70388,6 +70396,9 @@ class InstalledPluginInfo:
     for direct repo / URL / local installs; absent for marketplace plugins. Same source
     yields the same id; distinct sources never collide.
     """
+    display_name: str | None = field(default=None, kw_only=True)
+    """Human-readable display name from the plugin manifest, when available."""
+
     icon_url: str | None = None
     """HTTPS URL of the plugin's icon on raw.githubusercontent.com, retained from the catalogue
     entry it was installed from. Untrusted external content: load it without credentials.
@@ -70455,6 +70466,7 @@ class InstalledPluginInfo:
         assignment = from_union([ManagedPluginAssignment.from_dict, from_none], obj.get("assignment"))
         description = from_union([from_str, from_none], obj.get("description"))
         direct_source_id = from_union([from_str, from_none], obj.get("directSourceId"))
+        display_name = from_union([from_str, from_none], obj.get("displayName"))
         icon_url = from_union([from_str, from_none], obj.get("iconUrl"))
         id = from_union([from_str, from_none], obj.get("id"))
         installed = from_union([from_bool, from_none], obj.get("installed"))
@@ -70466,7 +70478,7 @@ class InstalledPluginInfo:
         team = from_union([from_bool, from_none], obj.get("team"))
         verified_source = from_union([InstalledPluginVerifiedSource.from_dict, from_none], obj.get("verifiedSource"))
         version = from_union([from_str, from_none], obj.get("version"))
-        return InstalledPluginInfo(enabled, marketplace, name, assignment, description, direct_source_id, icon_url, id, installed, installed_from, managed, managed_desired_enabled, root_path, source, team, verified_source, version)
+        return InstalledPluginInfo(enabled=enabled, marketplace=marketplace, name=name, assignment=assignment, description=description, direct_source_id=direct_source_id, display_name=display_name, icon_url=icon_url, id=id, installed=installed, installed_from=installed_from, managed=managed, managed_desired_enabled=managed_desired_enabled, root_path=root_path, source=source, team=team, verified_source=verified_source, version=version)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -70479,6 +70491,8 @@ class InstalledPluginInfo:
             result["description"] = from_union([from_str, from_none], self.description)
         if self.direct_source_id is not None:
             result["directSourceId"] = from_union([from_str, from_none], self.direct_source_id)
+        if self.display_name is not None:
+            result["displayName"] = from_union([from_str, from_none], self.display_name)
         if self.icon_url is not None:
             result["iconUrl"] = from_union([from_str, from_none], self.icon_url)
         if self.id is not None:

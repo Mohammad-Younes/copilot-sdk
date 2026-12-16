@@ -69,22 +69,7 @@ public final class GeneratedConstructorMigrationGuard {
                                     + "Lcom/microsoft/copilot/generated/ToolExecutionStartToolDescription;"
                                     + "Lcom/microsoft/copilot/generated/FusionAttribution;Ljava/lang/String;Ljava/util/Set;)V",
                             "new"),
-                    "Canonical serialization probe verifies normalization of null optional arguments and presence set."),
-            new CompatibilityConstruction(
-                    new Construction(
-                            "src/test/java/com/microsoft/copilot/PluginWireCompatibilityTest.java",
-                            "com.microsoft.copilot.PluginWireCompatibilityTest"
-                                    + "#canonicalConstructorPreservesTeamWithoutVerifiedSource()V",
-                            "com.microsoft.copilot.generated.rpc.Plugin",
-                            "(Lcom/microsoft/copilot/generated/rpc/ManagedPluginAssignment;"
-                                    + "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;"
-                                    + "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
-                                    + "Lcom/microsoft/copilot/generated/rpc/InstalledPluginVerifiedSource;"
-                                    + "Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;"
-                                    + "Ljava/lang/String;)V",
-                            "new"),
-                    "Canonical plugin constructor preserves team and neighboring arguments when verifiedSource is absent."));
-
+                    "Canonical serialization probe verifies normalization of null optional arguments and presence set."));
     private record Construction(String source, String enclosing, String target, String descriptor, String kind) {}
 
     private record CompatibilityConstruction(Construction construction, String protectedBehavior) {}

@@ -31822,6 +31822,10 @@ export interface InstalledPluginInfo {
    */
   name: string;
   /**
+   * Human-readable display name from the plugin manifest, when available.
+   */
+  displayName?: string;
+  /**
    * Marketplace the plugin came from. Empty string ("") for direct repo / URL / local installs.
    */
   marketplace: string;
@@ -46238,7 +46242,7 @@ export interface PlanUpdateRequest {
   content: string;
 }
 /**
- * Session plugin metadata, with name, marketplace, optional version, and enabled state.
+ * Session plugin metadata, with name, optional display name, marketplace, optional version, and enabled state.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
  * via the `definition` "Plugin".
@@ -46253,6 +46257,10 @@ export interface Plugin {
    * Plugin name
    */
   name: string;
+  /**
+   * Optional display name from the plugin manifest. The runtime host reads this value; clients must not read the plugin's local files.
+   */
+  displayName?: string;
   /**
    * Marketplace the plugin came from
    */

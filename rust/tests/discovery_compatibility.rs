@@ -118,6 +118,7 @@ fn discovery_results_support_exhaustive_literals_and_patterns() {
         plugins: vec![Plugin {
             assignment: None,
             direct_source_id: None,
+            display_name: None,
             enabled: true,
             id: None,
             installed: None,
@@ -141,6 +142,7 @@ fn discovery_results_support_exhaustive_literals_and_patterns() {
     let Plugin {
         assignment: _,
         direct_source_id: _,
+        display_name: _,
         enabled,
         id: _,
         installed: _,
