@@ -79,95 +79,65 @@ fn validate_tool_filter_list_accepts_only_qualified_wildcards() {
 }
 
 #[test]
-fn system_message_copilot_cli_passes_through_unchanged() {
-    let cfg = SystemMessageConfig {
-        mode: Some("append".to_string()),
-        content: Some("hello".to_string()),
-        sections: None,
-    };
-    let out = system_message_for_mode(ClientMode::CodingAgent, Some(cfg.clone()));
-    let out = out.unwrap();
-    assert_eq!(out.mode.as_deref(), Some("append"));
-    assert_eq!(out.content.as_deref(), Some("hello"));
-}
-
-#[test]
-fn system_message_empty_none_injects_strip() {
-    let out = system_message_for_mode(ClientMode::Empty, None).unwrap();
-    assert_eq!(out.mode.as_deref(), Some("customize"));
-    let sections = out.sections.unwrap();
-    let env = sections.get("environment_context").unwrap();
-    assert_eq!(env.action.as_deref(), Some("remove"));
-}
-
-#[test]
-fn system_message_empty_append_promoted_to_customize() {
-    let cfg = SystemMessageConfig {
-        mode: Some("append".to_string()),
-        content: Some("hi".to_string()),
-        sections: None,
-    };
-    let out = system_message_for_mode(ClientMode::Empty, Some(cfg)).unwrap();
-    assert_eq!(out.mode.as_deref(), Some("customize"));
-    assert_eq!(out.content.as_deref(), Some("hi"));
-    let sections = out.sections.unwrap();
-    assert!(sections.contains_key("environment_context"));
-}
-
-#[test]
-fn system_message_empty_replace_passes_through() {
-    let cfg = SystemMessageConfig {
-        mode: Some("replace".to_string()),
-        content: Some("verbatim".to_string()),
-        sections: None,
-    };
-    let out = system_message_for_mode(ClientMode::Empty, Some(cfg.clone())).unwrap();
-    assert_eq!(out.mode.as_deref(), Some("replace"));
-    assert_eq!(out.content.as_deref(), Some("verbatim"));
-    assert!(out.sections.is_none());
-}
-
-#[test]
-fn system_message_empty_customize_with_env_context_preserved() {
-    let mut sections = HashMap::new();
-    sections.insert(
-        "environment_context".to_string(),
-        SectionOverride {
-            action: Some("replace".to_string()),
-            content: Some("custom env".to_string()),
-        },
-    );
-    let cfg = SystemMessageConfig {
-        mode: Some("customize".to_string()),
-        content: None,
-        sections: Some(sections),
-    };
-    let out = system_message_for_mode(ClientMode::Empty, Some(cfg)).unwrap();
-    let env = out.sections.unwrap().remove("environment_context").unwrap();
-    assert_eq!(env.action.as_deref(), Some("replace"));
-    assert_eq!(env.content.as_deref(), Some("custom env"));
-}
-
-#[test]
-fn system_message_empty_customize_without_env_context_gets_strip() {
-    let mut sections = HashMap::new();
-    sections.insert(
-        "other_section".to_string(),
-        SectionOverride {
-            action: Some("replace".to_string()),
-            content: Some("body".to_string()),
-        },
-    );
-    let cfg = SystemMessageConfig {
-        mode: Some("customize".to_string()),
-        content: None,
-        sections: Some(sections),
-    };
-    let out = system_message_for_mode(ClientMode::Empty, Some(cfg)).unwrap();
-    let secs = out.sections.unwrap();
-    assert!(secs.contains_key("other_section"));
-    let env = secs.get("environment_context").unwrap();
-    assert_eq!(env.action.as_deref(), Some("remove"));
+fn system_message_strips_environment_context_only_in_empty_mode_unless_caller_owns_it() {
+    use serde_json::json;
+    let strip = json!({ "action": "remove" });
+    for (mode, supplied, expected) in [
+        (
+            ClientMode::CodingAgent,
+            Some(json!({ "mode": "append", "content": "hello" })),
+            Some(json!({ "mode": "append", "content": "hello" })),
+        ),
+        (
+            ClientMode::Empty,
+            None,
+            Some(json!({ "mode": "customize", "sections": { "environment_context": strip } })),
+        ),
+        (
+            ClientMode::Empty,
+            Some(json!({ "mode": "append", "content": "hi" })),
+            Some(json!({
+                "mode": "customize", "content": "hi",
+                "sections": { "environment_context": strip }
+            })),
+        ),
+        (
+            ClientMode::Empty,
+            Some(json!({ "mode": "replace", "content": "verbatim" })),
+            Some(json!({ "mode": "replace", "content": "verbatim" })),
+        ),
+        (
+            ClientMode::Empty,
+            Some(json!({
+                "mode": "customize",
+                "sections": { "environment_context": { "action": "replace", "content": "custom env" } }
+            })),
+            Some(json!({
+                "mode": "customize",
+                "sections": { "environment_context": { "action": "replace", "content": "custom env" } }
+            })),
+        ),
+        (
+            ClientMode::Empty,
+            Some(json!({
+                "mode": "customize",
+                "sections": { "other_section": { "action": "replace", "content": "body" } }
+            })),
+            Some(json!({
+                "mode": "customize",
+                "sections": {
+                    "other_section": { "action": "replace", "content": "body" },
+                    "environment_context": strip
+                }
+            })),
+        ),
+    ] {
+        let supplied: Option<SystemMessageConfig> =
+            supplied.map(|v| serde_json::from_value(v).unwrap());
+        let actual = system_message_for_mode(mode, supplied)
+            .map(|config| serde_json::to_value(config).unwrap());
+        assert_eq!(actual, expected, "{mode:?}");
+    }
 }
 
 #[test]

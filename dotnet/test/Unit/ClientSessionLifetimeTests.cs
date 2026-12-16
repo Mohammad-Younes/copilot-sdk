@@ -4851,6 +4851,59 @@ public sealed partial class ClientSessionLifetimeTests
     }
 
     [Fact]
+    public async Task PermissionBroadcast_Forwards_ApprovalPolicy_And_AcceptAssistedApproval()
+    {
+        await using var server = await FakeCopilotServer.StartAsync();
+        await using var client = new CopilotClient(new CopilotClientOptions { Mode = CopilotClientMode.CodingAgent, Runtime = RuntimeConnection.ForTcp(server.Host, server.Port) });
+        await client.StartAsync();
+
+        PermissionInvocation? observed = null;
+        await using var session = await client.CreateSessionAsync(new CreateSessionOptions
+        {
+            Permissions = new SessionPermissionOptions
+            {
+                OnRequest = (_, invocation) =>
+                {
+                    observed = invocation;
+                    return Task.FromResult(invocation.CanAcceptAssistedApproval
+                        ? PermissionDecision.AcceptAssistedApproval()
+                        : PermissionDecision.NoResult());
+                }
+            }
+        });
+
+        DispatchEvent(session, new PermissionRequestedEvent
+        {
+            Data = new PermissionRequestedData
+            {
+                PermissionRequest = new PermissionRequestMcp
+                {
+                    ServerName = "srv",
+                    ToolName = "read",
+                    ToolTitle = "Read",
+                    ReadOnly = true,
+                    ManagedApprovalRequired = true,
+                },
+                ApprovalPolicy = new PermissionApprovalPolicy
+                {
+                    HostAutoApprovalAllowed = false,
+                    CanAcceptAssistedApproval = true,
+                },
+                RequestId = "req-assisted-policy",
+            }
+        });
+
+        var request = await WaitForRequestAsync(server, "session.permissions.handlePendingPermissionRequest");
+        Assert.NotNull(observed);
+        Assert.False(observed.HostAutoApprovalAllowed);
+        Assert.True(observed.CanAcceptAssistedApproval);
+        Assert.False(observed.RequiresHumanApproval);
+        Assert.True(request.Params.TryGetProperty("decisionContext", out var decisionContext));
+        Assert.Equal("assisted_approval", decisionContext.GetProperty("source").GetString());
+        Assert.Equal("approve-once", request.Params.GetProperty("result").GetProperty("kind").GetString());
+    }
+
+    [Fact]
     public async Task PermissionResponse_Omits_DecisionContext_When_Not_Supplied()
     {
         await using var server = await FakeCopilotServer.StartAsync();

@@ -15,12 +15,13 @@ pub use session_events::{
     ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
     ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
     McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionDecisionSource,
-    PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant,
-    PolicyHelperCapabilities, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState,
-    ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig,
-    SessionMode, ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome,
-    UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity,
+    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
+    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
+    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
+    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
+    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
+    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
+    UserToolSessionApproval, Verbosity,
 };
 
 use super::api_domain_shared::*;
@@ -11685,6 +11686,39 @@ pub struct IdeConnectionState {
     pub selection: Option<IdeSelection>,
 }
 crate::record_serde::wire_record!(IdeConnectionState { connected_ide: "connectedIde" if is_none, retained_ide: "retainedIde" if is_none, selection: "selection" if is_none });
+
+/// Which of the session's repository indexes to request.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct IndexRequestParams {
+    /// The index to request.
+    pub index: IndexKind,
+}
+crate::record_serde::wire_record!(IndexRequestParams { index: "index" });
+
+/// Result of asking for the session's repository to be indexed. Describes the
+/// repository as a whole.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct IndexRequestResult {
+    /// What came of the request.
+    pub outcome: IndexRequestOutcome,
+    /// The repository as `owner/name`, absent when the session has none the index covers.
+    pub repository: Option<String>,
+}
+crate::record_serde::wire_record!(IndexRequestResult { outcome: "outcome", repository: "repository" if is_none });
 
 /// Source descriptor for a direct GitHub plugin install, with `owner/repo`, optional ref or full commit SHA, and optional subpath.
 ///

@@ -170,7 +170,7 @@ class TestPermissions:
             ]
 
             assert tool_messages
-            assert "could not request permission" in tool_messages[-1]["content"]
+            assert "required approval was not received" in tool_messages[-1]["content"]
         finally:
             await session.disconnect()
 

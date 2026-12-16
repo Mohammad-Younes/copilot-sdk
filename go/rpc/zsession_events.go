@@ -745,7 +745,7 @@ func (*AutoModeSwitchRequestedData) Type() SessionEventType {
 	return SessionEventTypeAutoModeSwitchRequested
 }
 
-// Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+// Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
 // Experimental: SessionAutoModeResolvedData is part of an experimental API and may change or be removed.
 type SessionAutoModeResolvedData struct {
 	// The effective Auto routing preference at publication, including managed defaults. Recorded so resume can distinguish an unchanged preference from a tier switch. Absent when no preference is known or in older session histories.
@@ -764,9 +764,9 @@ type SessionAutoModeResolvedData struct {
 	Confidence *float64 `json:"confidence,omitempty"`
 	// End-to-end client wait time for the router request in milliseconds
 	EndToEndLatencyMs *float64 `json:"endToEndLatencyMs,omitempty"`
-	// Whether the router fell back to the standard Auto selection
+	// Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
 	Fallback *bool `json:"fallback,omitempty"`
-	// Server-provided reason for falling back, when available
+	// Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback)
 	FallbackReason *string `json:"fallbackReason,omitempty"`
 	// Whether the routed prompt contained an image
 	HasImage *bool `json:"hasImage,omitempty"`
@@ -1462,7 +1462,7 @@ func (*SessionFusionRouteFailedData) Type() SessionEventType {
 	return SessionEventTypeSessionFusionRouteFailed
 }
 
-// Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+// Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
 // Experimental: SessionFusionCompletedData is part of an experimental API and may change or be removed.
 type SessionFusionCompletedData struct {
 	// True when the committed first pass ended with background work outstanding, so that work's completion notifications continue the conversation; absent otherwise.
@@ -1494,7 +1494,7 @@ type SessionFusionCompletedData struct {
 	FusionID string `json:"fusionId"`
 	// Total input tokens consumed by the turn.
 	InputTokens int64 `json:"inputTokens"`
-	// Stable aggregate outcome. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+	// Stable aggregate outcome. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
 	Outcome string `json:"outcome"`
 	// Total output tokens produced by the turn.
 	OutputTokens int64 `json:"outputTokens"`
@@ -2973,6 +2973,8 @@ func (*PermissionCompletedData) Type() SessionEventType { return SessionEventTyp
 type PermissionRequestedData struct {
 	// Agent mode captured from the owning turn when permission evaluation began.
 	AgentMode *SessionMode `json:"agentMode,omitempty"`
+	// Runtime-computed approval policy stating whether host auto-approval and/or accepting the Assisted Permissions recommendation are permitted for this request. Absent on older runtimes and historical events.
+	ApprovalPolicy *PermissionApprovalPolicy `json:"approvalPolicy,omitempty"`
 	// Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result.
 	// Experimental: AssistedApprovalAssessment is part of an experimental API and may change or be removed.
 	AssistedApprovalAssessment AssistedApprovalAssessment `json:"assistedApprovalAssessment,omitempty"`
@@ -3997,8 +3999,11 @@ type ToolExecutionCompleteData struct {
 	Result *ToolExecutionCompleteResult `json:"result,omitempty"`
 	// Per-request treatment/eligibility signal returned by the Copilot API in the `X-GitHub-Copilot-Request-TE` response header for the associated model call; `false` when the header was absent or unparseable.
 	Rte *bool `json:"rte,omitempty"`
-	// Whether this tool execution ran inside a sandbox container
+	// Whether sandboxing was enabled for the session when this tool call completed. Describes the session, not this call: it does not mean the call ran in a sandbox. See `sandboxEnforcement` for what the call reported.
 	Sandboxed *bool `json:"sandboxed,omitempty"`
+	// Experimental. What this tool call reported to the sandbox decision stream. Present on live completions whenever the session's sandbox was enabled or the call reported a decision; absent when nothing observed the call, such as a completion recovered on resume.
+	// Experimental: SandboxEnforcement is part of an experimental API and may change or be removed.
+	SandboxEnforcement *ToolExecutionCompleteSandboxEnforcement `json:"sandboxEnforcement,omitempty"`
 	// Experimental shell completion facts captured before the persisted result contents are stripped.
 	// Experimental: ShellExecution is part of an experimental API and may change or be removed.
 	ShellExecution *ToolExecutionCompleteShellExecution `json:"shellExecution,omitempty"`
@@ -5326,6 +5331,14 @@ type PermissionApprovalEvaluation struct {
 	JudgeStatus PermissionApprovalEvaluationJudgeStatus `json:"judgeStatus"`
 	// Machine-readable runtime gate reason, never a command, path or human rationale.
 	ReasonCode PermissionApprovalEvaluationReasonCode `json:"reasonCode"`
+}
+
+// Runtime-computed approval policy for a permission request, stating which non-human approval paths policy permits. When both fields are false, a human decision is required.
+type PermissionApprovalPolicy struct {
+	// Whether the host may approve this request by accepting the Assisted Permissions recommendation (one-shot, attributed to `assisted_approval`) without asking a human. True only when Assisted Permissions recommended `approve` and policy permits Assisted settlement.
+	CanAcceptAssistedApproval bool `json:"canAcceptAssistedApproval"`
+	// Whether the host may approve this request using its own non-human host policy without asking a human. False when enterprise managed policy or sandbox-bypass escalation forbids host auto-approval.
+	HostAutoApprovalAllowed bool `json:"hostAutoApprovalAllowed"`
 }
 
 // Assisted-approval judge information attached to a permission request. Present only in assisted mode; its absence means the judge did not evaluate the request. The `recommendation` conveys the judge's disposition for this request.
@@ -6845,6 +6858,25 @@ type ToolExecutionCompleteResult struct {
 	ToolReferences []string `json:"toolReferences,omitzero"`
 	// MCP Apps UI resource content for rendering in a sandboxed iframe
 	UIResource *ToolExecutionCompleteUIResource `json:"uiResource,omitempty"`
+}
+
+// Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier.
+// Experimental: ToolExecutionCompleteSandboxEnforcement is part of an experimental API and may change or be removed.
+type ToolExecutionCompleteSandboxEnforcement struct {
+	// Sandbox decisions this call produced, whether or not their delivery then succeeded. A consumer that received fewer `sandbox.decision` events for this call lost the difference. Zero when the call reported nothing, which includes tools that have no sandbox enforcement point.
+	DecisionCount int64 `json:"decisionCount"`
+	// Accesses an enforcement point refused.
+	DeniedCount *int64 `json:"deniedCount,omitempty"`
+	// Processes started under an enforcing sandbox.
+	EngagedCount *int64 `json:"engagedCount,omitempty"`
+	// Sandboxed launches that failed before the process started.
+	FailedCount *int64 `json:"failedCount,omitempty"`
+	// Processes started with no sandbox governing them.
+	InactiveCount *int64 `json:"inactiveCount,omitempty"`
+	// Whether the runtime saw every sandboxed process this call started finish and checked its result for sandbox denials. False when the call returned while a sandboxed process kept running in the background, or ended before its result was checked, so a denial was not reported. Absent when the call started no sandboxed process.
+	OutcomeObserved *bool `json:"outcomeObserved,omitempty"`
+	// Sandboxed processes started in record-and-allow mode, which keeps the network policy but does not enforce the filesystem policy.
+	PermissiveCount *int64 `json:"permissiveCount,omitempty"`
 }
 
 // Experimental shell completion facts retained independently of the full tool result.

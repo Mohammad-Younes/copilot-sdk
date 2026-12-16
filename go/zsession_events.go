@@ -252,6 +252,7 @@ type (
 	PermissionApprovalEvaluationEvaluationStage                    = rpc.PermissionApprovalEvaluationEvaluationStage
 	PermissionApprovalEvaluationJudgeStatus                        = rpc.PermissionApprovalEvaluationJudgeStatus
 	PermissionApprovalEvaluationReasonCode                         = rpc.PermissionApprovalEvaluationReasonCode
+	PermissionApprovalPolicy                                       = rpc.PermissionApprovalPolicy
 	PermissionApproved                                             = rpc.PermissionApproved
 	PermissionApprovedForLocation                                  = rpc.PermissionApprovedForLocation
 	PermissionApprovedForSession                                   = rpc.PermissionApprovedForSession
@@ -522,6 +523,7 @@ type (
 	ToolExecutionCompleteFileEdit                                  = rpc.ToolExecutionCompleteFileEdit
 	ToolExecutionCompleteFileEditKind                              = rpc.ToolExecutionCompleteFileEditKind
 	ToolExecutionCompleteResult                                    = rpc.ToolExecutionCompleteResult
+	ToolExecutionCompleteSandboxEnforcement                        = rpc.ToolExecutionCompleteSandboxEnforcement
 	ToolExecutionCompleteShellExecution                            = rpc.ToolExecutionCompleteShellExecution
 	ToolExecutionCompleteToolDescription                           = rpc.ToolExecutionCompleteToolDescription
 	ToolExecutionCompleteToolDescriptionMeta                       = rpc.ToolExecutionCompleteToolDescriptionMeta

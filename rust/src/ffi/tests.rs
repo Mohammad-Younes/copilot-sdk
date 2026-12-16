@@ -380,30 +380,24 @@ async fn a_null_zero_length_run_from_an_older_runtime_also_ends_the_reader() {
 }
 
 #[test]
-fn the_end_of_stream_is_ignored_while_the_host_closes() {
-    let (state_ptr, mut reader) = end_signal_reader();
-    unsafe { &*state_ptr }.closing.store(true, Ordering::SeqCst);
-    on_outbound(state_ptr.cast(), &raw const END_OF_STREAM, 0);
+fn the_end_of_stream_while_the_host_closes_and_a_null_run_with_a_length_are_ignored() {
+    for (closing, bytes, length) in [
+        (true, &raw const END_OF_STREAM, 0),
+        (false, std::ptr::null(), 1),
+    ] {
+        let (state_ptr, mut reader) = end_signal_reader();
+        unsafe { &*state_ptr }
+            .closing
+            .store(closing, Ordering::SeqCst);
+        on_outbound(state_ptr.cast(), bytes, length);
 
-    assert!(matches!(
-        reader.rx.try_recv(),
-        Err(mpsc::error::TryRecvError::Empty)
-    ));
-    assert!(unsafe { &*state_ptr }.tx.lock().is_some());
-    drop(unsafe { Box::from_raw(state_ptr) });
-}
-
-#[test]
-fn a_null_run_with_a_length_is_ignored() {
-    let (state_ptr, mut reader) = end_signal_reader();
-    on_outbound(state_ptr.cast(), std::ptr::null(), 1);
-
-    assert!(matches!(
-        reader.rx.try_recv(),
-        Err(mpsc::error::TryRecvError::Empty)
-    ));
-    assert!(unsafe { &*state_ptr }.tx.lock().is_some());
-    drop(unsafe { Box::from_raw(state_ptr) });
+        assert!(matches!(
+            reader.rx.try_recv(),
+            Err(mpsc::error::TryRecvError::Empty)
+        ));
+        assert!(unsafe { &*state_ptr }.tx.lock().is_some());
+        drop(unsafe { Box::from_raw(state_ptr) });
+    }
 }
 
 /// A request already waiting on its response fails when the runtime ends the

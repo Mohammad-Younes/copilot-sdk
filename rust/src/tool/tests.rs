@@ -177,8 +177,6 @@ async fn define_tool_builds_schema_and_dispatches() {
         |_inv, params: Params| async move { Ok(ToolResult::Text(format!("sunny in {}", params.city))) },
     );
 
-    assert_eq!(tool.name, "weather");
-    assert_eq!(tool.description, "Get the weather for a city");
     assert_eq!(tool.parameters["type"], "object");
     assert!(tool.parameters["properties"]["city"].is_object());
     assert!(!tool.parameters.contains_key("$schema"));

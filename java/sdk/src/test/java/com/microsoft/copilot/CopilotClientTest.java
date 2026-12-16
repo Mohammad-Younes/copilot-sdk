@@ -30,13 +30,18 @@ import com.microsoft.copilot.rpc.CopilotClientOptions;
 import com.microsoft.copilot.rpc.RuntimeConnection;
 import com.microsoft.copilot.rpc.CopilotClientMode;
 import com.microsoft.copilot.generated.rpc.Model;
+import com.microsoft.copilot.generated.rpc.ModelsListResult;
+import com.microsoft.copilot.generated.rpc.DecisionErrorKind;
+import com.microsoft.copilot.generated.rpc.DecisionModelInfo;
+import com.microsoft.copilot.generated.rpc.DecisionModelLimits;
+import com.microsoft.copilot.generated.rpc.DecisionsAskParams;
+import com.microsoft.copilot.generated.rpc.DecisionsAskResult;
 import com.microsoft.copilot.generated.rpc.ModelCapabilities;
 import com.microsoft.copilot.generated.rpc.ModelCapabilitiesLimits;
 import com.microsoft.copilot.generated.rpc.ModelCapabilitiesSupports;
 import com.microsoft.copilot.rpc.CreateSessionRequest;
 import com.microsoft.copilot.rpc.CreateSessionResponse;
 import com.microsoft.copilot.rpc.DeleteSessionResponse;
-import com.microsoft.copilot.rpc.GetModelsResponse;
 import com.microsoft.copilot.rpc.GitHubTokenProviderResult;
 import com.microsoft.copilot.rpc.MessageOptions;
 import com.microsoft.copilot.rpc.PermissionHandler;
@@ -1727,9 +1732,9 @@ public class CopilotClientTest {
     @Test
     void testListModels_ConcurrentCallsShareOneModelsListRequest() throws Exception {
         var model = testModel("server-model");
-        var response = new CompletableFuture<GetModelsResponse>();
+        var response = new CompletableFuture<ModelsListResult>();
         var rpc = mock(JsonRpcClient.class);
-        when(rpc.invoke(eq("models.list"), any(), eq(GetModelsResponse.class))).thenReturn(response);
+        when(rpc.invoke(eq("models.list"), any(), eq(ModelsListResult.class))).thenReturn(response);
 
         try (var client = new CopilotClient(
                 new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT).setAutoStart(false))) {
@@ -1737,13 +1742,119 @@ public class CopilotClientTest {
 
             var first = client.listModels();
             var second = client.listModels();
-            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(GetModelsResponse.class));
+            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(ModelsListResult.class));
 
-            response.complete(new GetModelsResponse().setModels(List.of(model)));
+            response.complete(ModelsListResult.builder().models(List.of(model)).build());
 
             assertEquals("server-model", first.get(5, TimeUnit.SECONDS).get(0).id());
             assertEquals("server-model", second.get(5, TimeUnit.SECONDS).get(0).id());
-            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(GetModelsResponse.class));
+            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(ModelsListResult.class));
+        }
+    }
+
+    @Test
+    @AllowCopilotExperimental
+    void testListDecisionModels_SharesModelsListRequestWithListModels() throws Exception {
+        var decisionModel = testDecisionModel("decision-model");
+        var rpc = mock(JsonRpcClient.class);
+        when(rpc.invoke(eq("models.list"), any(), eq(ModelsListResult.class)))
+                .thenReturn(CompletableFuture.completedFuture(ModelsListResult.builder()
+                        .models(List.of(testModel("chat-model"))).decisionModels(List.of(decisionModel)).build()));
+
+        try (var client = new CopilotClient(
+                new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT).setAutoStart(false))) {
+            setConnectionFuture(client, rpc, null);
+
+            assertEquals(List.of(decisionModel), client.listDecisionModels().get(5, TimeUnit.SECONDS));
+            var models = client.listModels().get(5, TimeUnit.SECONDS);
+
+            assertEquals(List.of("chat-model"), models.stream().map(Model::id).toList());
+            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(ModelsListResult.class));
+        }
+    }
+
+    @Test
+    @AllowCopilotExperimental
+    void testListDecisionModels_WithCustomHandler_UsesRuntimeAndKeepsHandlerModels() throws Exception {
+        var decisionModel = testDecisionModel("decision-model");
+        var rpc = mock(JsonRpcClient.class);
+        when(rpc.invoke(eq("models.list"), any(), eq(ModelsListResult.class)))
+                .thenReturn(CompletableFuture.completedFuture(ModelsListResult.builder()
+                        .models(List.of(testModel("runtime-model"))).decisionModels(List.of(decisionModel)).build()));
+        var handlerCalls = new AtomicInteger();
+        var options = new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT).setAutoStart(false)
+                .setModels(new ClientModelOptions().setOnListModels(() -> {
+                    handlerCalls.incrementAndGet();
+                    return CompletableFuture.completedFuture(List.of(testModel("handler-model")));
+                }));
+
+        try (var client = new CopilotClient(options)) {
+            setConnectionFuture(client, rpc, null);
+
+            assertEquals(List.of(decisionModel), client.listDecisionModels().get(5, TimeUnit.SECONDS));
+            var models = client.listModels().get(5, TimeUnit.SECONDS);
+
+            assertEquals(List.of("handler-model"), models.stream().map(Model::id).toList());
+            assertEquals(1, handlerCalls.get());
+            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(ModelsListResult.class));
+        }
+    }
+
+    @Test
+    @AllowCopilotExperimental
+    void testListModels_WithCustomHandler_CanAwaitListDecisionModels() throws Exception {
+        var decisionModel = testDecisionModel("decision-model");
+        var rpc = mock(JsonRpcClient.class);
+        when(rpc.invoke(eq("models.list"), any(), eq(ModelsListResult.class)))
+                .thenReturn(CompletableFuture.completedFuture(ModelsListResult.builder()
+                        .models(List.of(testModel("runtime-model"))).decisionModels(List.of(decisionModel)).build()));
+        var clientRef = new AtomicReference<CopilotClient>();
+        var handlerDecisionModels = new CompletableFuture<List<DecisionModelInfo>>();
+        var options = new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT).setAutoStart(false)
+                .setModels(new ClientModelOptions().setOnListModels(() -> CompletableFuture.runAsync(() -> {
+                }).thenCompose(ignored -> clientRef.get().listDecisionModels()).thenApply(decisionModels -> {
+                    handlerDecisionModels.complete(decisionModels);
+                    return List.of(testModel("handler-model"));
+                })));
+
+        try (var client = new CopilotClient(options)) {
+            clientRef.set(client);
+            setConnectionFuture(client, rpc, null);
+
+            // The timeout only stops a deadlocked run; completion is the verdict.
+            var models = client.listModels().get(30, TimeUnit.SECONDS);
+
+            assertEquals(List.of("handler-model"), models.stream().map(Model::id).toList());
+            assertEquals(List.of(decisionModel), handlerDecisionModels.getNow(null));
+            assertEquals(List.of(decisionModel), client.listDecisionModels().get(5, TimeUnit.SECONDS));
+            verify(rpc, times(1)).invoke(eq("models.list"), any(), eq(ModelsListResult.class));
+        }
+    }
+
+    @Test
+    @AllowCopilotExperimental
+    void testDecisionsAsk_MapsDecisionErrorData() throws Exception {
+        var data = JsonRpcClient.getObjectMapper().createObjectNode().put("kind", "noModel").put("statusCode", 400);
+        var rpcError = new JsonRpcException(-32603, "No decision model is available", data);
+        var rpc = mock(JsonRpcClient.class);
+        when(rpc.invoke(eq("decisions.ask"), any(), eq(DecisionsAskResult.class)))
+                .thenReturn(CompletableFuture.failedFuture(rpcError));
+        doCallRealMethod().when(rpc).asRpcCaller();
+
+        try (var client = new CopilotClient(
+                new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT).setAutoStart(false))) {
+            setConnectionFuture(client, rpc, null,
+                    new com.microsoft.copilot.generated.rpc.ServerRpc(rpc.asRpcCaller()));
+
+            var pending = client.getDecisions().ask(DecisionsAskParams.builder().context("context")
+                    .questions(List.of(Map.of("id", "q1", "kind", "yesNo", "prompt", "Ready?"))).build());
+            var error = assertThrows(ExecutionException.class, () -> pending.get(5, TimeUnit.SECONDS));
+
+            var decisionError = assertInstanceOf(DecisionException.class, error.getCause());
+            assertEquals(DecisionErrorKind.NOMODEL, decisionError.getKind());
+            assertEquals(400L, decisionError.getData().statusCode());
+            assertEquals("No decision model is available", decisionError.getMessage());
+            assertSame(rpcError, decisionError.getCause());
         }
     }
 
@@ -1754,12 +1865,25 @@ public class CopilotClientTest {
                 .build();
     }
 
+    @AllowCopilotExperimental
+    private static DecisionModelInfo testDecisionModel(String id) {
+        return DecisionModelInfo.builder().id(id).name(id).isDefault(true).supportsRefusals(false)
+                .limits(DecisionModelLimits.builder().maxQuestions(8L).minOptions(2L).maxOptions(10L).minLevels(2L)
+                        .maxLevels(10L).maxRequestBytes(65536L).maxJsonDepth(16L).build())
+                .build();
+    }
+
     private static void setConnectionFuture(CopilotClient client, JsonRpcClient rpc, Process process) throws Exception {
+        setConnectionFuture(client, rpc, process, null);
+    }
+
+    private static void setConnectionFuture(CopilotClient client, JsonRpcClient rpc, Process process,
+            com.microsoft.copilot.generated.rpc.ServerRpc serverRpc) throws Exception {
         var connectionClass = Class.forName("com.microsoft.copilot.CopilotClient$Connection");
         var constructor = connectionClass.getDeclaredConstructor(JsonRpcClient.class, Process.class,
                 com.microsoft.copilot.generated.rpc.ServerRpc.class, AutoCloseable.class);
         constructor.setAccessible(true);
-        var connection = constructor.newInstance(rpc, process, null, null);
+        var connection = constructor.newInstance(rpc, process, serverRpc, null);
 
         setConnectionFuture(client, CompletableFuture.completedFuture(connection));
     }

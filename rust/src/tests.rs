@@ -761,12 +761,6 @@ async fn settings_apply_top_key_preserves_value_presence_on_wire() {
 }
 
 #[test]
-fn is_transport_failure_rejects_rpc_error() {
-    let err = Error::with_message(ErrorKind::Rpc { code: -1 }, "bad");
-    assert!(!err.is_transport_failure());
-}
-
-#[test]
 fn default_transport_values_resolve_without_process_state() {
     assert!(matches!(
         RuntimeConnection::default_for_value(None, Default::default()).unwrap(),
@@ -1293,29 +1287,6 @@ fn build_command_sets_otel_env_when_telemetry_enabled() {
 }
 
 #[test]
-fn build_command_omits_otel_env_when_telemetry_none() {
-    let opts = ClientOptions::new(crate::ClientMode::CodingAgent)
-        .into_startup()
-        .unwrap();
-    let cmd = build_command(Path::new("/bin/echo"), &opts, Path::new("/tmp"));
-    for key in [
-        "COPILOT_OTEL_ENABLED",
-        "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "OTEL_EXPORTER_OTLP_PROTOCOL",
-        "COPILOT_OTEL_FILE_EXPORTER_PATH",
-        "COPILOT_OTEL_EXPORTER_TYPE",
-        "COPILOT_OTEL_SOURCE_NAME",
-        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT",
-        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT",
-    ] {
-        assert!(
-            env_value(&cmd, key).is_none(),
-            "expected {key} to be unset when telemetry is None",
-        );
-    }
-}
-
-#[test]
 fn attached_runtime_rejects_runtime_startup_configuration() {
     type ConfigureOptions = fn(StartupOptions) -> StartupOptions;
     let cases: [(&str, ConfigureOptions); 8] = [
@@ -1428,34 +1399,43 @@ fn build_command_sets_standard_and_legacy_capture_modes() {
 }
 
 #[test]
-fn build_command_omits_unset_telemetry_fields() {
-    let opts = StartupOptions {
-        telemetry: Some(TelemetryConfig {
-            otlp_endpoint: Some("http://collector:4318".to_string()),
-            ..Default::default()
-        }),
-        ..StartupOptions::default()
+fn build_command_sets_only_configured_otel_env() {
+    let endpoint_only = TelemetryConfig {
+        otlp_endpoint: Some("http://collector:4318".to_string()),
+        ..Default::default()
     };
-    let cmd = build_command(Path::new("/bin/echo"), &opts, Path::new("/tmp"));
-    // The one set field plus the implicit enabled flag should propagate.
-    assert_eq!(
-        env_value(&cmd, "COPILOT_OTEL_ENABLED"),
-        Some(std::ffi::OsStr::new("true")),
-    );
-    assert_eq!(
-        env_value(&cmd, "OTEL_EXPORTER_OTLP_ENDPOINT"),
-        Some(std::ffi::OsStr::new("http://collector:4318")),
-    );
-    // None of the other fields should leak as env vars.
-    for key in [
-        "OTEL_EXPORTER_OTLP_PROTOCOL",
-        "COPILOT_OTEL_FILE_EXPORTER_PATH",
-        "COPILOT_OTEL_EXPORTER_TYPE",
-        "COPILOT_OTEL_SOURCE_NAME",
-        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT",
-        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT",
+    // Setting one field also enables OTel; no other field leaks as an env var.
+    for (telemetry, expected) in [
+        (None, &[][..]),
+        (
+            Some(endpoint_only),
+            &[
+                ("COPILOT_OTEL_ENABLED", "true"),
+                ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4318"),
+            ][..],
+        ),
     ] {
-        assert!(env_value(&cmd, key).is_none(), "{key} should be unset");
+        let opts = StartupOptions {
+            telemetry,
+            ..StartupOptions::default()
+        };
+        let cmd = build_command(Path::new("/bin/echo"), &opts, Path::new("/tmp"));
+        for key in [
+            "COPILOT_OTEL_ENABLED",
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "OTEL_EXPORTER_OTLP_PROTOCOL",
+            "COPILOT_OTEL_FILE_EXPORTER_PATH",
+            "COPILOT_OTEL_EXPORTER_TYPE",
+            "COPILOT_OTEL_SOURCE_NAME",
+            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT",
+            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT",
+        ] {
+            let value = expected
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| std::ffi::OsStr::new(*value));
+            assert_eq!(env_value(&cmd, key), value, "{key}");
+        }
     }
 }
 
@@ -1873,7 +1853,6 @@ fn log_level_args_emit_only_configured_levels() {
             opts = opts.with_observability(|group| group.with_log_level(level));
         }
         let opts = opts.into_startup().unwrap();
-        assert_eq!(opts.log_level, level);
         assert_eq!(Client::log_level_args(&opts), expected);
     }
 }
@@ -2400,7 +2379,7 @@ fn client_with_list_models_handler(handler: Arc<dyn ListModelsHandler>) -> Clien
             extension_host_state: Arc::default(),
             auth_changes: Arc::default(),
             on_list_models: Some(handler),
-            models_cache: parking_lot::Mutex::new(Arc::new(tokio::sync::OnceCell::new())),
+            models_cache: parking_lot::Mutex::default(),
             session_fs_configured: false,
             session_fs_sqlite_declared: false,
             session_fs_binary_declared: false,

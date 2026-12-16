@@ -1389,13 +1389,12 @@ impl CopilotRequestDispatcher {
         };
         exchange.set_context(params);
 
-        let handler = self.handler.clone();
         let dispatcher = Arc::clone(self);
         let exchange_for_task = exchange;
         tokio::spawn(async move {
             // Tokio isolates a panic to this task; catch it so the runtime
             // still gets an answer for this request.
-            let result = AssertUnwindSafe(drive_exchange(&exchange_for_task, &handler))
+            let result = AssertUnwindSafe(drive_exchange(&exchange_for_task, &dispatcher.handler))
                 .catch_unwind()
                 .await
                 .unwrap_or_else(|_| {

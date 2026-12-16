@@ -7777,10 +7777,8 @@ impl From<PermissionRequestData> for Value {
 impl PermissionRequestData {
     /// Returns the derived user-facing prompt supplied by newer runtimes.
     ///
-    /// The raw request retains managed-policy provenance. Only `commands`,
-    /// `read`, `write`, `url`, and `workflow` prompts can clear that human
-    /// requirement after Assisted approval. For missing or other prompt kinds,
-    /// keep the raw marker authoritative.
+    /// Prefer [`Self::requires_human_approval`], [`Self::can_accept_assisted_approval`],
+    /// and [`Self::host_auto_approval_allowed`] to decide how a request may be settled.
     ///
     /// `Ok(None)` indicates an older runtime without the derived prompt.
     /// Unknown future prompt kinds return a deserialization error.
@@ -7792,6 +7790,71 @@ impl PermissionRequestData {
             .cloned()
             .map(serde_json::from_value)
             .transpose()
+    }
+
+    /// Returns the effective approval policy for this request, preferring the
+    /// runtime-computed `approvalPolicy` when present and falling back
+    /// conservatively for older runtimes (`can_accept_assisted_approval: false`,
+    /// `host_auto_approval_allowed: !managed && !sandbox_bypass`).
+    ///
+    /// [`Self::host_auto_approval_allowed`], [`Self::can_accept_assisted_approval`],
+    /// and [`Self::requires_human_approval`] all derive from this value. For raw
+    /// wire inspection, read `self.extra.get("approvalPolicy")`.
+    pub fn approval_policy(&self) -> crate::session_events::PermissionApprovalPolicy {
+        if let Some(raw_policy) = self.extra.get("approvalPolicy") {
+            return match serde_json::from_value::<crate::session_events::PermissionApprovalPolicy>(
+                raw_policy.clone(),
+            ) {
+                Ok(policy) => policy,
+                // Present but unparseable: fail closed.
+                Err(_) => crate::session_events::PermissionApprovalPolicy {
+                    host_auto_approval_allowed: false,
+                    can_accept_assisted_approval: false,
+                },
+            };
+        }
+
+        let is_truthy = |v: Option<&Value>| matches!(v, Some(val) if !val.is_null() && val != &Value::Bool(false));
+        let raw_req = self.extra.get("permissionRequest").unwrap_or(&self.extra);
+        let prompt_req = self.extra.get("promptRequest");
+        // Missing or malformed raw/prompt objects fail closed to human approval.
+        if !raw_req.is_object() || matches!(prompt_req, Some(p) if !p.is_null() && !p.is_object()) {
+            return crate::session_events::PermissionApprovalPolicy {
+                host_auto_approval_allowed: false,
+                can_accept_assisted_approval: false,
+            };
+        }
+        let managed = self.managed_approval_required == Some(true)
+            || is_truthy(raw_req.get("managedApprovalRequired"))
+            || is_truthy(prompt_req.and_then(|p| p.get("managedApprovalRequired")));
+        let sandbox_bypass = is_truthy(raw_req.get("requestSandboxBypass"))
+            || is_truthy(prompt_req.and_then(|p| p.get("requestSandboxBypass")));
+        crate::session_events::PermissionApprovalPolicy {
+            host_auto_approval_allowed: !managed && !sandbox_bypass,
+            can_accept_assisted_approval: false,
+        }
+    }
+
+    /// Whether the host may approve this request using its own non-human policy
+    /// without asking a human. `false` when enterprise managed policy or
+    /// sandbox-bypass escalation forbids host auto-approval.
+    pub fn host_auto_approval_allowed(&self) -> bool {
+        self.approval_policy().host_auto_approval_allowed
+    }
+
+    /// Whether the host may approve this request by returning
+    /// [`crate::handler::PermissionResult::accept_assisted_approval`] without
+    /// asking a human. `true` only when Assisted Permissions recommended
+    /// `approve` and policy permits Assisted settlement.
+    pub fn can_accept_assisted_approval(&self) -> bool {
+        self.approval_policy().can_accept_assisted_approval
+    }
+
+    /// Whether a human decision is required
+    /// (`!self.host_auto_approval_allowed() && !self.can_accept_assisted_approval()`).
+    pub fn requires_human_approval(&self) -> bool {
+        let policy = self.approval_policy();
+        !policy.host_auto_approval_allowed && !policy.can_accept_assisted_approval
     }
 
     /// Returns the canonical runtime-owned Assisted Permissions assessment.

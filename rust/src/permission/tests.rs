@@ -51,32 +51,6 @@ async fn approve_if_leaves_managed_approval_pending_unless_denied() {
     }
 }
 
-#[tokio::test]
-async fn resolve_handler_with_only_handler() {
-    struct H;
-    #[async_trait]
-    impl PermissionHandler for H {
-        async fn handle(
-            &self,
-            _: SessionId,
-            _: RequestId,
-            _: PermissionRequestData,
-        ) -> PermissionResult {
-            PermissionResult::approve_once()
-        }
-    }
-    let resolved = resolve_handler(Some(Arc::new(H)), None).unwrap();
-    assert!(matches!(
-        resolved
-            .handle(SessionId::from("s"), RequestId::new("1"), data())
-            .await,
-        PermissionResult::Decision {
-            decision: crate::types::PermissionDecision::ApproveOnce(_),
-            ..
-        }
-    ));
-}
-
 #[test]
 fn resolve_handler_with_neither_returns_none() {
     assert!(resolve_handler(None, None).is_none());

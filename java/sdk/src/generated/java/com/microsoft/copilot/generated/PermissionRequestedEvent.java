@@ -44,6 +44,8 @@ public final class PermissionRequestedEvent extends SessionEvent {
         @JsonProperty("permissionRequest") Object permissionRequest,
         /** Derived user-facing permission prompt details for UI consumers */
         @JsonProperty("promptRequest") Object promptRequest,
+        /** Runtime-computed approval policy stating whether host auto-approval and/or accepting the Assisted Permissions recommendation are permitted for this request. Absent on older runtimes and historical events. */
+        @JsonProperty("approvalPolicy") PermissionApprovalPolicy approvalPolicy,
         /** Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result. */
         @CopilotExperimental
         @JsonProperty("assistedApprovalAssessment") AssistedApprovalAssessment assistedApprovalAssessment,
@@ -93,6 +95,7 @@ public final class PermissionRequestedEvent extends SessionEvent {
             private String requestId;
             private Object permissionRequest;
             private Object promptRequest;
+            private PermissionApprovalPolicy approvalPolicy;
             private AssistedApprovalAssessment assistedApprovalAssessment;
             private String commandSummary;
             private PermissionMode permissionMode;
@@ -100,7 +103,7 @@ public final class PermissionRequestedEvent extends SessionEvent {
             private String ownerSessionId;
             private String ownerAgentId;
             private Object riskAssessment;
-            private boolean $presence10;
+            private boolean $presence11;
             private Boolean resolvedByHook;
             private String recoveryEpisodeId;
             private FusionAttribution fusion;
@@ -146,6 +149,17 @@ public final class PermissionRequestedEvent extends SessionEvent {
              */
             public Builder promptRequest(Object value) {
                 this.promptRequest = value;
+                return this;
+            }
+
+            /**
+             * Sets the {@code approvalPolicy} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            public Builder approvalPolicy(PermissionApprovalPolicy value) {
+                this.approvalPolicy = value;
                 return this;
             }
 
@@ -225,7 +239,7 @@ public final class PermissionRequestedEvent extends SessionEvent {
              */
             public Builder riskAssessment(Object value) {
                 this.riskAssessment = value;
-                this.$presence10 = true;
+                this.$presence11 = true;
                 return this;
             }
 
@@ -273,8 +287,8 @@ public final class PermissionRequestedEvent extends SessionEvent {
                 if (requestId == null) throw new IllegalStateException("Missing required property: requestId");
                 if (permissionRequest == null) throw new IllegalStateException("Missing required property: permissionRequest");
                 java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
-                if ($presence10 && riskAssessment == null) $explicitNulls.add("riskAssessment");
-                return new PermissionRequestedEventData(programToolCallId, requestId, permissionRequest, promptRequest, assistedApprovalAssessment, commandSummary, permissionMode, agentMode, ownerSessionId, ownerAgentId, riskAssessment, resolvedByHook, recoveryEpisodeId, fusion, $explicitNulls);
+                if ($presence11 && riskAssessment == null) $explicitNulls.add("riskAssessment");
+                return new PermissionRequestedEventData(programToolCallId, requestId, permissionRequest, promptRequest, approvalPolicy, assistedApprovalAssessment, commandSummary, permissionMode, agentMode, ownerSessionId, ownerAgentId, riskAssessment, resolvedByHook, recoveryEpisodeId, fusion, $explicitNulls);
             }
         }
 
@@ -294,7 +308,7 @@ public final class PermissionRequestedEvent extends SessionEvent {
                 if (!tree.isObject()) return context.reportInputMismatch(PermissionRequestedEventData.class, "Expected a JSON object");
                 java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
                 if (tree.has("riskAssessment") && tree.get("riskAssessment").isNull()) $explicitNulls.add("riskAssessment");
-                return new PermissionRequestedEventData(readProperty(context, tree, "programToolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "requestId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "permissionRequest", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "promptRequest", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "assistedApprovalAssessment", new com.fasterxml.jackson.core.type.TypeReference<AssistedApprovalAssessment>() {}), readProperty(context, tree, "commandSummary", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "permissionMode", new com.fasterxml.jackson.core.type.TypeReference<PermissionMode>() {}), readProperty(context, tree, "agentMode", new com.fasterxml.jackson.core.type.TypeReference<SessionMode>() {}), readProperty(context, tree, "ownerSessionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "ownerAgentId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "riskAssessment", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "resolvedByHook", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "recoveryEpisodeId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "fusion", new com.fasterxml.jackson.core.type.TypeReference<FusionAttribution>() {}), $explicitNulls);
+                return new PermissionRequestedEventData(readProperty(context, tree, "programToolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "requestId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "permissionRequest", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "promptRequest", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "approvalPolicy", new com.fasterxml.jackson.core.type.TypeReference<PermissionApprovalPolicy>() {}), readProperty(context, tree, "assistedApprovalAssessment", new com.fasterxml.jackson.core.type.TypeReference<AssistedApprovalAssessment>() {}), readProperty(context, tree, "commandSummary", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "permissionMode", new com.fasterxml.jackson.core.type.TypeReference<PermissionMode>() {}), readProperty(context, tree, "agentMode", new com.fasterxml.jackson.core.type.TypeReference<SessionMode>() {}), readProperty(context, tree, "ownerSessionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "ownerAgentId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "riskAssessment", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "resolvedByHook", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "recoveryEpisodeId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "fusion", new com.fasterxml.jackson.core.type.TypeReference<FusionAttribution>() {}), $explicitNulls);
             }
 
             private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

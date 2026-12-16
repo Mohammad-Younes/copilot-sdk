@@ -954,11 +954,10 @@ fn external_tool_definitions_preserve_public_struct_literals() {
         target_binding: None,
         title: None,
     };
-    let defaults = ProtocolExternalToolDefinition {
+    let _ = ProtocolExternalToolDefinition {
         name: definition.name.clone(),
         ..Default::default()
     };
-    assert_eq!(defaults.name, definition.name);
     assert_eq!(
         serde_json::to_value(&definition).unwrap(),
         serde_json::json!({

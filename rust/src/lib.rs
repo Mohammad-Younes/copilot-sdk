@@ -27,6 +27,8 @@ mod canvas_dispatch;
 #[cfg(feature = "local-runtime")]
 #[doc(hidden)]
 pub mod cli_host;
+/// Ask decision models questions about shared context.
+pub mod decisions;
 /// Sessionless diagnostic collection without full runtime host startup.
 #[cfg(all(copilot_cli_host, feature = "runtime", feature = "in-process"))]
 #[doc(hidden)]
@@ -1640,6 +1642,23 @@ impl std::error::Error for SpawnError {
     }
 }
 
+/// Model lists cached per connection. Each cell serializes its own cache
+/// misses so concurrent callers share one load. A custom
+/// [`ListModelsHandler`] loads into its own cell, so a handler that calls
+/// [`Client::list_decision_models`] never waits on the cell it is filling.
+#[derive(Default)]
+struct ModelsCache {
+    /// Conversation models from [`ClientModelOptions::on_list_models`].
+    custom_models: Arc<tokio::sync::OnceCell<Vec<Model>>>,
+    /// One `models.list` response, filling both lists.
+    runtime_catalog: Arc<tokio::sync::OnceCell<RuntimeModelCatalog>>,
+}
+
+struct RuntimeModelCatalog {
+    models: Vec<Model>,
+    decision_models: Vec<rpc::DecisionModelInfo>,
+}
+
 struct ClientInner {
     notification_handlers: Arc<
         parking_lot::Mutex<
@@ -1673,7 +1692,7 @@ struct ClientInner {
     extension_host_state: Arc<extension_host_state::Notifications<SessionId>>,
     auth_changes: Arc<extension_host_state::Notifications<extension_host_state::AuthChange>>,
     on_list_models: Option<Arc<dyn ListModelsHandler>>,
-    models_cache: parking_lot::Mutex<Arc<tokio::sync::OnceCell<Vec<Model>>>>,
+    models_cache: parking_lot::Mutex<ModelsCache>,
     session_fs_configured: bool,
     session_fs_sqlite_declared: bool,
     session_fs_binary_declared: bool,
@@ -3114,7 +3133,7 @@ impl Client {
                 extension_host_state,
                 auth_changes,
                 on_list_models,
-                models_cache: parking_lot::Mutex::new(Arc::new(tokio::sync::OnceCell::new())),
+                models_cache: parking_lot::Mutex::default(),
                 session_fs_configured,
                 session_fs_sqlite_declared,
                 session_fs_binary_declared,
@@ -4483,7 +4502,10 @@ impl Client {
             .await
     }
 
-    /// List available models.
+    /// List available conversation models.
+    ///
+    /// Decision models, which answer [`Self::decisions`] questions rather than
+    /// chat, are not included; use [`Self::list_decision_models`] for those.
     ///
     /// The returned `auto` model carries no routing tiers. Its Auto routing
     /// preferences, including the Copilot Fusion tiers, are in the `auto`
@@ -4535,17 +4557,68 @@ impl Client {
     /// # }
     /// ```
     pub async fn list_models(&self) -> Result<Vec<Model>> {
-        let cache = self.inner.models_cache.lock().clone();
-        let models = cache
+        let Some(handler) = &self.inner.on_list_models else {
+            return self
+                .read_runtime_model_catalog(|catalog| &catalog.models)
+                .await;
+        };
+        let cache = self.inner.models_cache.lock().custom_models.clone();
+        let models = cache.get_or_try_init(|| handler.list_models()).await?;
+        Ok(models.clone())
+    }
+
+    /// List the decision models that [`Self::decisions`] can use.
+    ///
+    /// Decision models answer yes/no, pick-one, and rating questions; they
+    /// cannot run a chat session, so [`Self::list_models`] does not return
+    /// them. The list is empty when the decisions feature is disabled or the
+    /// account has no decision models.
+    ///
+    /// Always asks the CLI, even when [`ClientModelOptions::on_list_models`]
+    /// is set; that handler remains the only source of [`Self::list_models`]
+    /// and may call this method. Without a handler, one `models.list` request
+    /// fills both lists. Results are cached until the client stops.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub async fn list_decision_models(&self) -> Result<Vec<rpc::DecisionModelInfo>> {
+        self.read_runtime_model_catalog(|catalog| &catalog.decision_models)
+            .await
+    }
+
+    /// Ask decision models questions about shared context.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub fn decisions(&self) -> decisions::ClientDecisions<'_> {
+        decisions::ClientDecisions { client: self }
+    }
+
+    /// Return a copy of one list from the runtime catalog, fetching
+    /// `models.list` once per connection to fill both lists.
+    async fn read_runtime_model_catalog<T: Clone>(
+        &self,
+        read: impl FnOnce(&RuntimeModelCatalog) -> &Vec<T>,
+    ) -> Result<Vec<T>> {
+        let cache = self.inner.models_cache.lock().runtime_catalog.clone();
+        let catalog = cache
             .get_or_try_init(|| async {
-                if let Some(handler) = &self.inner.on_list_models {
-                    handler.list_models().await
-                } else {
-                    Ok(self.rpc().models().list().await?.models)
-                }
+                let list = self.rpc().models().list().await?;
+                Ok::<_, Error>(RuntimeModelCatalog {
+                    models: list.models,
+                    decision_models: list.decision_models.unwrap_or_default(),
+                })
             })
             .await?;
-        Ok(models.clone())
+        Ok(read(catalog).clone())
     }
 
     /// Invoke [`StartupOptions::on_get_trace_context`] when configured,
@@ -4688,7 +4761,7 @@ impl Client {
         }
 
         *self.inner.state.lock() = ConnectionState::Disconnected;
-        *self.inner.models_cache.lock() = Arc::new(tokio::sync::OnceCell::new());
+        *self.inner.models_cache.lock() = ModelsCache::default();
         if self.inner.owns_stdio && self.inner.child.lock().is_some() {
             let mut guard = StdioShutdownGuard {
                 client: self,
@@ -4878,7 +4951,7 @@ impl Client {
         self.inner.router.clear();
         self.inner.github_token_registry.clear();
         *self.inner.state.lock() = ConnectionState::Disconnected;
-        *self.inner.models_cache.lock() = Arc::new(tokio::sync::OnceCell::new());
+        *self.inner.models_cache.lock() = ModelsCache::default();
     }
 
     /// Observes canonical extension-state changes for this runtime controller.

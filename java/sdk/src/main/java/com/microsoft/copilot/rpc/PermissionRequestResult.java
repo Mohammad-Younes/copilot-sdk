@@ -11,6 +11,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.microsoft.copilot.generated.rpc.PermissionDecisionContext;
+import com.microsoft.copilot.generated.rpc.PermissionDecisionOutcome;
+import com.microsoft.copilot.generated.rpc.PermissionDecisionSource;
+import com.microsoft.copilot.generated.rpc.PermissionDecisionSurface;
 
 /**
  * Result of a permission request decision.
@@ -66,6 +69,22 @@ public final class PermissionRequestResult {
      */
     public static PermissionRequestResult approveOnce() {
         return new PermissionRequestResult().setKind(PermissionRequestResultKind.APPROVED);
+    }
+
+    /**
+     * Creates a one-shot approval explicitly attributed to Assisted Permissions
+     * ({@code source: "assisted_approval"}) for telemetry and audit clarity.
+     * <p>
+     * Return this when {@link PermissionInvocation#canAcceptAssistedApproval()} is
+     * {@code true}. {@code responseCapability} is omitted because the helper does
+     * not know whether the host can prompt interactively.
+     *
+     * @return a new Assisted-attributed one-shot approval result
+     */
+    public static PermissionRequestResult acceptAssistedApproval() {
+        return approveOnce().setDecisionContext(PermissionDecisionContext.builder()
+                .source(PermissionDecisionSource.ASSISTED_APPROVAL).surface(PermissionDecisionSurface.SDK)
+                .outcome(PermissionDecisionOutcome.AUTO_APPROVED).build());
     }
 
     /**

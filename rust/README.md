@@ -605,6 +605,41 @@ The [Rust SDK example](examples/azure_ml_acquisition.rs) shows a lease and
 status query without a network request or a model download. Build the matching
 CLI first, then set `COPILOT_CLI_PATH` to that CLI when you run the example.
 
+### Decision models (experimental)
+
+`client.list_models()` returns conversation models only. Use
+`client.list_decision_models()` to discover decision models, then
+`client.decisions().ask(request)` to ask them yes/no, pick-one, or rating
+questions. A rejected request returns an `ErrorKind::Decision` error;
+`err.decision_error()` exposes its `kind()` and full `data()`.
+
+```rust,no_run
+# async fn example(
+#     client: &copilot_sdk::Client,
+#     request: copilot_sdk::rpc::DecisionsAskRequest,
+# ) -> Result<(), copilot_sdk::Error> {
+use copilot_sdk::rpc::DecisionErrorKind;
+
+let models = client.list_decision_models().await?;
+println!("{} decision models", models.len());
+match client.decisions().ask(request).await {
+    Ok(result) => println!("{result:?}"),
+    Err(err) => match err.decision_error() {
+        Some(decision) if decision.kind() == &DecisionErrorKind::RateLimited => {
+            match decision.data().retry_after_ms {
+                Some(delay) => println!("Rate limited; retry after {delay} ms"),
+                None => println!("Rate limited"),
+            }
+        }
+        _ => return Err(err),
+    },
+}
+# Ok(())
+# }
+```
+
+See [Decision models](../docs/features/decision-models.md) for details.
+
 ### Session
 
 Created via `Client::create_session` or `Client::resume_session`. Owns an internal event loop that dispatches CLI callbacks to the focused handler traits you install on `CreateSessionOptions`, and delivers every session event to each `subscribe()` subscription.
@@ -963,7 +998,7 @@ The SDK exposes six focused handler traits, one per CLI callback type. Install e
 
 The nested `permissions.request` and `interaction.requestElicitation`, `requestUserInput`, and `requestShellAuthentication` wire flags are derived from installed handlers. Clients without a handler are skipped, letting another connected client handle the request.
 
-`Session::subscribe()` exposes permission events through an observation-only stream, and `PermissionHandler` receives the same `PermissionRequestData`. Call `data.prompt_request()` for optional derived prompt context. The raw `managed_approval_required` field remains managed-policy provenance and enforces one-shot restrictions. Only derived `Commands`, `Read`, `Write`, `Url`, and `Workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative.
+`Session::subscribe()` exposes permission events through an observation-only stream, and `PermissionHandler` receives the same `PermissionRequestData`. Check `data.requires_human_approval()`, `data.can_accept_assisted_approval()`, and `data.host_auto_approval_allowed()` (backed by `approvalPolicy`, with a conservative fallback for older runtimes) before applying host auto-approval, and return `PermissionResult::accept_assisted_approval()` to record Assisted attribution (`source: "assisted_approval"`); for automated host-policy approvals when `host_auto_approval_allowed()` is `true`, attach `.with_context(...)` with `PermissionDecisionSource::HostPolicy` (an unattributed approval is recorded as a user decision). Call `data.prompt_request()` for optional derived prompt context.
 
 ```rust,no_run
 use std::sync::Arc;
@@ -981,15 +1016,17 @@ impl PermissionHandler for MyPermissions {
         _rid: RequestId,
         data: PermissionRequestData,
     ) -> PermissionResult {
-        if data.managed_approval_required == Some(true) {
+        // Apply application-specific denials before any automatic approval.
+        if data.extra.get("tool").and_then(|v| v.as_str()) != Some("view") {
+            return PermissionResult::reject(None);
+        }
+        if data.requires_human_approval() {
             return PermissionResult::no_result();
         }
-
-        if data.extra.get("tool").and_then(|v| v.as_str()) == Some("view") {
-            PermissionResult::approve_once()
-        } else {
-            PermissionResult::reject(None)
+        if data.can_accept_assisted_approval() {
+            return PermissionResult::accept_assisted_approval();
         }
+        PermissionResult::approve_once()
     }
 }
 
@@ -2121,6 +2158,11 @@ path.
 
 Binary reads and writes are limited to 50,330,880 raw bytes (approximately 48 MiB);
 larger results return a filesystem error before encoding or decoding.
+
+- **Decision request failures are an `Error`, not a separate error type.**
+  Where other SDKs raise a `DecisionError` from `decisions.ask`, the Rust SDK
+  returns the shared `copilot_sdk::Error` with `ErrorKind::Decision(kind)`;
+  `err.decision_error()` returns the `DecisionError` carrying the full data.
 
 - **Canvas action dispatch is a single trait method, not per-action closures.**
   The Node SDK binds an optional `handler` closure on each entry of a canvas's

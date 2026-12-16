@@ -203,6 +203,91 @@ async def test_list_models_accepts_partial_vision_metadata(client, vision):
     client._client.request.assert_awaited_once_with("models.list", {})
 
 
+DECISION_MODEL = {
+    "id": "luna",
+    "name": "Luna",
+    "isDefault": True,
+    "limits": {
+        "maxJsonDepth": 8,
+        "maxLevels": 5,
+        "maxOptions": 10,
+        "maxQuestions": 4,
+        "maxRequestBytes": 65536,
+        "minLevels": 2,
+        "minOptions": 2,
+    },
+    "supportsRefusals": False,
+}
+
+
+async def test_list_decision_models_shares_one_models_list_fetch(client):
+    chat_model = {"id": "chat", "name": "Chat", "capabilities": {}}
+    client._client = Mock(
+        request=AsyncMock(return_value={"models": [chat_model], "decisionModels": [DECISION_MODEL]})
+    )
+
+    decision_models = await client.list_decision_models()
+    models = await client.list_models()
+
+    assert [model.to_dict() for model in decision_models] == [DECISION_MODEL]
+    assert [model.id for model in models] == ["chat"]
+    client._client.request.assert_awaited_once_with("models.list", {})
+
+
+async def test_list_decision_models_keeps_custom_chat_models(client):
+    custom = [copilot.Model.from_dict({"id": "custom", "name": "Custom", "capabilities": {}})]
+    client._on_list_models = Mock(return_value=custom)
+    runtime_model = {"id": "runtime", "name": "Runtime", "capabilities": {}}
+    client._client = Mock(request=AsyncMock(return_value={"models": [runtime_model]}))
+
+    assert await client.list_decision_models() == []
+    assert await client.list_models() == custom
+    client._client.request.assert_awaited_once_with("models.list", {})
+
+
+async def test_custom_model_handler_can_list_decision_models(client):
+    custom = [copilot.Model.from_dict({"id": "custom", "name": "Custom", "capabilities": {}})]
+    runtime_model = {"id": "runtime", "name": "Runtime", "capabilities": {}}
+    client._client = Mock(
+        request=AsyncMock(
+            return_value={"models": [runtime_model], "decisionModels": [DECISION_MODEL]}
+        )
+    )
+    seen = []
+
+    async def on_list_models():
+        seen.extend(await client.list_decision_models())
+        return custom
+
+    client._on_list_models = on_list_models
+
+    # A handler that waited on the lock it runs under would hang here.
+    assert await client.list_models() == custom
+    assert [model.to_dict() for model in seen] == [DECISION_MODEL]
+    assert [model.to_dict() for model in await client.list_decision_models()] == [DECISION_MODEL]
+    client._client.request.assert_awaited_once_with("models.list", {})
+
+
+async def test_decisions_ask_raises_decision_error(client):
+    error = JsonRpcError(-32000, "no decision model", {"kind": "noModel", "statusCode": 400})
+    client._client = Mock(request=AsyncMock(side_effect=error))
+    request = copilot.DecisionsAskRequest.from_dict(
+        {
+            "context": {"kind": "text", "text": "hello"},
+            "questions": [{"name": "greeting", "kind": "boolean", "instructions": "Greeting?"}],
+        }
+    )
+
+    with pytest.raises(copilot.DecisionError) as caught:
+        await client.decisions.ask(request)
+
+    assert caught.value.kind == copilot.DecisionErrorKind.NO_MODEL
+    assert caught.value.data.status_code == 400
+    assert caught.value.code == -32000
+    assert caught.value.__cause__ is error
+    client._client.request.assert_awaited_once_with("decisions.ask", request.to_dict())
+
+
 @pytest.mark.parametrize("error_reporting", [None, "pending"])
 async def test_get_status_preserves_optional_host_diagnostics(client, error_reporting):
     payload = {"version": "1.2.3", "protocolVersion": 2}

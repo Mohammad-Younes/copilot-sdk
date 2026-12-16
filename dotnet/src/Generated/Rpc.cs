@@ -10130,6 +10130,11 @@ public sealed class SandboxConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SandboxConfigAuth? Auth { get; set; }
 
+    /// <summary>Whether the built-in Computer Use MCP server may run outside the sandbox while `enabled` and `sandboxMcpServers` are both true. A host capability flag rather than part of the spawn policy: it is stripped from the effective spawn policy and only has an effect while MCP sandboxing is active. Fail-closed: omitting it disables Computer Use while MCP sandboxing is enabled. Default: false (opt-in).</summary>
+    [JsonPropertyName("computerUseBypass")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ComputerUseBypass { get; set; }
+
     /// <summary>Opt-in whole-value environment masking for sandboxed shell, MCP, and LSP children. Configured names get random sentinels; the local proxy substitutes them only in HTTPS request headers at their injection hosts. Approved bypasses skip masking and the sandbox proxy, so bypassed shells may receive the real environment values. Disabled or explicitly opted-out routes are not protected. No credential values are stored in this configuration.</summary>
     [JsonPropertyName("credentials")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -10167,7 +10172,7 @@ public sealed class SandboxConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? SandboxLspServers { get; set; }
 
-    /// <summary>Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).</summary>
+    /// <summary>Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. While enabled, the built-in Computer Use MCP server is disabled unless `computerUseBypass` is true. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).</summary>
     [JsonPropertyName("sandboxMcpServers")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? SandboxMcpServers { get; set; }
@@ -47771,6 +47776,20 @@ public sealed class ConnectorCatalogResult
     public long Revision { get; set; }
 }
 
+/// <summary>Account-targeted requirement to choose which account pays for Copilot before Connectors can be used. Only a settings change satisfies it: signing in again, changing credentials or reconnecting a Connector cannot. Connectors stay unavailable until the payer is chosen and Connectors are refreshed.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class ConnectorPayerSelectionRequirement
+{
+    /// <summary>Exact opaque account selection that made the Connector request.</summary>
+    [JsonPropertyName("accountId")]
+    public string AccountId { get; set; } = string.Empty;
+
+    /// <summary>Validated HTTPS GitHub settings URL where the user chooses the paying account, when the service supplied one. Hosts must not construct one when absent.</summary>
+    [JsonPropertyName("settingsUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SettingsUrl { get; set; }
+}
+
 /// <summary>Live status of one session-owned MCP projection.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class ConnectorRuntimeStatus
@@ -47786,6 +47805,47 @@ public sealed class ConnectorRuntimeStatus
     /// <summary>Current live MCP host status.</summary>
     [JsonPropertyName("status")]
     public ConnectorMcpStatus Status { get; set; }
+}
+
+/// <summary>Service-identified Copilot license owner requiring SSO. An ID alone does not identify a browser authorization URL.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class ConnectorSsoOwner
+{
+    /// <summary>GitHub database ID of the Copilot license owner.</summary>
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    /// <summary>Owner login or slug, when supplied by the service; never inferred from organization membership.</summary>
+    [JsonPropertyName("login")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Login { get; set; }
+
+    /// <summary>Whether the Copilot license owner is an organization or an enterprise.</summary>
+    [JsonPropertyName("type")]
+    public ConnectorSsoOwnerType Type { get; set; }
+}
+
+/// <summary>Account-targeted single sign-on (SSO) authorization required by the Connector service. The selected credential is valid but not authorized for the SSO enforced by the organization or enterprise that provides Copilot access; reconnecting a Connector cannot satisfy it. Connectors stay unavailable until the credential is authorized for SSO and Connectors are refreshed.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class ConnectorSsoRequirement
+{
+    /// <summary>Exact opaque account selection that made the Connector request.</summary>
+    [JsonPropertyName("accountId")]
+    public string AccountId { get; set; } = string.Empty;
+
+    /// <summary>Organization or enterprise providing Copilot, only when identified by the service.</summary>
+    [JsonPropertyName("owner")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConnectorSsoOwner? Owner { get; set; }
+
+    /// <summary>Recovery required for the selected credential; individual Connector consent cannot satisfy it.</summary>
+    [JsonPropertyName("recovery")]
+    public ConnectorSsoRecovery Recovery { get; set; }
+
+    /// <summary>Validated HTTPS GitHub URL where the user can authorize the credential for SSO, when the service supplied one.</summary>
+    [JsonPropertyName("ssoUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SsoUrl { get; set; }
 }
 
 /// <summary>Authoritative session connector state. Account IDs are opaque routing identifiers and credentials are never included.</summary>
@@ -47815,6 +47875,11 @@ public sealed class ConnectorStatus
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConnectorCatalogResult? Catalog { get; set; }
 
+    /// <summary>Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.</summary>
+    [JsonPropertyName("payerSelectionRequirement")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConnectorPayerSelectionRequirement? PayerSelectionRequirement { get; set; }
+
     /// <summary>Number of active opaque connection continuations.</summary>
     [JsonPropertyName("pendingConnections")]
     public long PendingConnections { get; set; }
@@ -47822,6 +47887,11 @@ public sealed class ConnectorStatus
     /// <summary>Live MCP status for every Connector-owned runtime server.</summary>
     [JsonPropertyName("runtimeServers")]
     public IList<ConnectorRuntimeStatus> RuntimeServers { get => field ??= []; set; }
+
+    /// <summary>Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.</summary>
+    [JsonPropertyName("ssoRequirement")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConnectorSsoRequirement? SsoRequirement { get; set; }
 }
 
 /// <summary>Identifies the target session.</summary>
@@ -50548,6 +50618,36 @@ internal sealed class SessionMemoryImportRecordRequest
     /// <summary>Short description of the memory's subject.</summary>
     [JsonPropertyName("subject")]
     public string Subject { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Result of asking for the session's repository to be indexed. Describes the
+/// repository as a whole.
+/// </summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class SessionIndexRequestResult
+{
+    /// <summary>What came of the request.</summary>
+    [JsonPropertyName("outcome")]
+    public IndexRequestOutcome Outcome { get; set; }
+
+    /// <summary>The repository as `owner/name`, absent when the session has none the index covers.</summary>
+    [JsonPropertyName("repository")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Repository { get; set; }
+}
+
+/// <summary>Which of the session's repository indexes to request.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionIndexRequestRequest
+{
+    /// <summary>The index to request.</summary>
+    [JsonPropertyName("index")]
+    public IndexKind Index { get; set; }
+
+    /// <summary>Target session identifier.</summary>
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = string.Empty;
 }
 
 /// <summary>RPC data type for SessionCommandsList operations.</summary>
@@ -53620,6 +53720,11 @@ internal sealed class PermissionDecisionRequest
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class PendingPermissionRequest
 {
+    /// <summary>Runtime-computed approval policy captured on the originating permission request. Absent for older runtimes and historical events.</summary>
+    [JsonPropertyName("approvalPolicy")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PermissionApprovalPolicy? ApprovalPolicy { get; set; }
+
     /// <summary>Canonical runtime-owned Assisted Permissions assessment captured on the originating permission request. Absent for historical events.</summary>
     [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
     [JsonPropertyName("assistedApprovalAssessment")]
@@ -81118,6 +81223,129 @@ public readonly struct ConnectorMcpStatus : IEquatable<ConnectorMcpStatus>
 }
 
 
+/// <summary>Type of Copilot license owner requiring SSO.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct ConnectorSsoOwnerType : IEquatable<ConnectorSsoOwnerType>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="ConnectorSsoOwnerType"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="ConnectorSsoOwnerType"/>.</param>
+    [JsonConstructor]
+    public ConnectorSsoOwnerType(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="ConnectorSsoOwnerType"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>A GitHub organization.</summary>
+    public static ConnectorSsoOwnerType Organization { get; } = new("organization");
+
+    /// <summary>A GitHub enterprise.</summary>
+    public static ConnectorSsoOwnerType Enterprise { get; } = new("enterprise");
+
+    /// <summary>Returns a value indicating whether two <see cref="ConnectorSsoOwnerType"/> instances are equivalent.</summary>
+    public static bool operator ==(ConnectorSsoOwnerType left, ConnectorSsoOwnerType right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="ConnectorSsoOwnerType"/> instances are not equivalent.</summary>
+    public static bool operator !=(ConnectorSsoOwnerType left, ConnectorSsoOwnerType right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is ConnectorSsoOwnerType other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(ConnectorSsoOwnerType other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{ConnectorSsoOwnerType}"/> for serializing <see cref="ConnectorSsoOwnerType"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<ConnectorSsoOwnerType>
+    {
+        /// <inheritdoc />
+        public override ConnectorSsoOwnerType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, ConnectorSsoOwnerType value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(ConnectorSsoOwnerType));
+        }
+    }
+}
+
+
+/// <summary>Account-wide SSO recovery; hosts may offer browser SSO and sign-in or an authorized replacement token.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct ConnectorSsoRecovery : IEquatable<ConnectorSsoRecovery>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="ConnectorSsoRecovery"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="ConnectorSsoRecovery"/>.</param>
+    [JsonConstructor]
+    public ConnectorSsoRecovery(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="ConnectorSsoRecovery"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Authorize this token for the license owner's SSO or replace it with an SSO-authorized token.</summary>
+    public static ConnectorSsoRecovery AuthorizeToken { get; } = new("authorize_token");
+
+    /// <summary>Returns a value indicating whether two <see cref="ConnectorSsoRecovery"/> instances are equivalent.</summary>
+    public static bool operator ==(ConnectorSsoRecovery left, ConnectorSsoRecovery right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="ConnectorSsoRecovery"/> instances are not equivalent.</summary>
+    public static bool operator !=(ConnectorSsoRecovery left, ConnectorSsoRecovery right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is ConnectorSsoRecovery other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(ConnectorSsoRecovery other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{ConnectorSsoRecovery}"/> for serializing <see cref="ConnectorSsoRecovery"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<ConnectorSsoRecovery>
+    {
+        /// <inheritdoc />
+        public override ConnectorSsoRecovery Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, ConnectorSsoRecovery value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(ConnectorSsoRecovery));
+        }
+    }
+}
+
+
 /// <summary>Context tier for models with tiered pricing. The session uses this to derive effective `modelCapabilitiesOverrides` so compaction, truncation, token display, and request limits honor the selected tier.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 [JsonConverter(typeof(Converter))]
@@ -82073,6 +82301,141 @@ public readonly struct MemoryImportScope : IEquatable<MemoryImportScope>
         public override void Write(Utf8JsonWriter writer, MemoryImportScope value, JsonSerializerOptions options)
         {
             GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(MemoryImportScope));
+        }
+    }
+}
+
+
+/// <summary>Outcome of asking for the session's repository to be indexed.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct IndexRequestOutcome : IEquatable<IndexRequestOutcome>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="IndexRequestOutcome"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="IndexRequestOutcome"/>.</param>
+    [JsonConstructor]
+    public IndexRequestOutcome(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="IndexRequestOutcome"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>The forge queued the repository for indexing.</summary>
+    public static IndexRequestOutcome Queued { get; } = new("queued");
+
+    /// <summary>The repository is already indexed or being indexed, so nothing was requested.</summary>
+    public static IndexRequestOutcome AlreadyIndexed { get; } = new("alreadyIndexed");
+
+    /// <summary>The forge will not index the repository for this account.</summary>
+    public static IndexRequestOutcome NotIndexable { get; } = new("notIndexable");
+
+    /// <summary>The forge declined the request.</summary>
+    public static IndexRequestOutcome Refused { get; } = new("refused");
+
+    /// <summary>The request could not be made: no credential for the repository's host, a rate limit is in effect, or the forge did not respond.</summary>
+    public static IndexRequestOutcome Unavailable { get; } = new("unavailable");
+
+    /// <summary>The session's working directory is not a repository the requested index covers.</summary>
+    public static IndexRequestOutcome NoRepository { get; } = new("noRepository");
+
+    /// <summary>Returns a value indicating whether two <see cref="IndexRequestOutcome"/> instances are equivalent.</summary>
+    public static bool operator ==(IndexRequestOutcome left, IndexRequestOutcome right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="IndexRequestOutcome"/> instances are not equivalent.</summary>
+    public static bool operator !=(IndexRequestOutcome left, IndexRequestOutcome right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is IndexRequestOutcome other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(IndexRequestOutcome other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{IndexRequestOutcome}"/> for serializing <see cref="IndexRequestOutcome"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<IndexRequestOutcome>
+    {
+        /// <inheritdoc />
+        public override IndexRequestOutcome Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, IndexRequestOutcome value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(IndexRequestOutcome));
+        }
+    }
+}
+
+
+/// <summary>A search index of the session's repository.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct IndexKind : IEquatable<IndexKind>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="IndexKind"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="IndexKind"/>.</param>
+    [JsonConstructor]
+    public IndexKind(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="IndexKind"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>The code search index on the forge that hosts the repository: GitHub or a GHE.com tenant.</summary>
+    public static IndexKind Remote { get; } = new("remote");
+
+    /// <summary>Returns a value indicating whether two <see cref="IndexKind"/> instances are equivalent.</summary>
+    public static bool operator ==(IndexKind left, IndexKind right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="IndexKind"/> instances are not equivalent.</summary>
+    public static bool operator !=(IndexKind left, IndexKind right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is IndexKind other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(IndexKind other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{IndexKind}"/> for serializing <see cref="IndexKind"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<IndexKind>
+    {
+        /// <inheritdoc />
+        public override IndexKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, IndexKind value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(IndexKind));
         }
     }
 }
@@ -95026,6 +95389,12 @@ public sealed class SessionRpc
         Interlocked.CompareExchange(ref field, new(_session), null) ??
         field;
 
+    /// <summary>Index APIs.</summary>
+    public IndexApi Index =>
+        field ??
+        Interlocked.CompareExchange(ref field, new(_session), null) ??
+        field;
+
     /// <summary>Commands APIs.</summary>
     public CommandsApi Commands =>
         field ??
@@ -100969,6 +101338,33 @@ public sealed class MemoryApi
     }
 }
 
+/// <summary>Provides session-scoped Index APIs.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class IndexApi
+{
+    private readonly CopilotSession _session;
+
+    internal IndexApi(CopilotSession session)
+    {
+        _session = session;
+    }
+
+    /// <summary>Requests an index of the session's repository, as an explicit user request. For the remote index, asks the forge that hosts the repository to index it for code search: checks the index status first and requests nothing when the repository is already indexed or being indexed. Independent of automatic remote indexing, which only a code search miss triggers.</summary>
+    /// <param name="index">The index to request.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>
+    /// Result of asking for the session's repository to be indexed. Describes the
+    /// repository as a whole.
+    /// </returns>
+    public async Task<SessionIndexRequestResult> RequestAsync(IndexKind index, CancellationToken cancellationToken = default)
+    {
+        _session.ThrowIfDisposed();
+
+        var request = new SessionIndexRequestRequest { SessionId = _session.SessionId, Index = index };
+        return await CopilotClient.InvokeRpcAsync<SessionIndexRequestResult>(_session.Rpc, "session.index.request", [request], cancellationToken);
+    }
+}
+
 /// <summary>Provides session-scoped Commands APIs.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class CommandsApi
@@ -104209,6 +104605,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(Microsoft.Copilot.PendingMessagesModifiedData), TypeInfoPropertyName = "SessionEventsPendingMessagesModifiedData")]
 [JsonSerializable(typeof(Microsoft.Copilot.PendingMessagesModifiedEvent), TypeInfoPropertyName = "SessionEventsPendingMessagesModifiedEvent")]
 [JsonSerializable(typeof(Microsoft.Copilot.PermissionApprovalEvaluation), TypeInfoPropertyName = "SessionEventsPermissionApprovalEvaluation")]
+[JsonSerializable(typeof(Microsoft.Copilot.PermissionApprovalPolicy), TypeInfoPropertyName = "SessionEventsPermissionApprovalPolicy")]
 [JsonSerializable(typeof(Microsoft.Copilot.PermissionAssentDetectedData), TypeInfoPropertyName = "SessionEventsPermissionAssentDetectedData")]
 [JsonSerializable(typeof(Microsoft.Copilot.PermissionAssentDetectedEvent), TypeInfoPropertyName = "SessionEventsPermissionAssentDetectedEvent")]
 [JsonSerializable(typeof(Microsoft.Copilot.PermissionAssistedApproval), TypeInfoPropertyName = "SessionEventsPermissionAssistedApproval")]
@@ -104415,6 +104812,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteFileEdit), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteFileEdit")]
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteFileEditKind), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteFileEditKind")]
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteResult), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteResult")]
+[JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteSandboxEnforcement), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteSandboxEnforcement")]
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteShellExecution), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteShellExecution")]
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteToolDescription), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteToolDescription")]
 [JsonSerializable(typeof(Microsoft.Copilot.ToolExecutionCompleteToolDescriptionMeta), TypeInfoPropertyName = "SessionEventsToolExecutionCompleteToolDescriptionMeta")]
@@ -104812,9 +105210,12 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(ConnectorGitHubCliAuthorizationBegun))]
 [JsonSerializable(typeof(ConnectorGitHubCliAuthorizationOutput))]
 [JsonSerializable(typeof(ConnectorGitHubCliAuthorizationRequest))]
+[JsonSerializable(typeof(ConnectorPayerSelectionRequirement))]
 [JsonSerializable(typeof(ConnectorReconcileRequest))]
 [JsonSerializable(typeof(ConnectorRuntimeStatus))]
 [JsonSerializable(typeof(ConnectorSessionAccount))]
+[JsonSerializable(typeof(ConnectorSsoOwner))]
+[JsonSerializable(typeof(ConnectorSsoRequirement))]
 [JsonSerializable(typeof(ConnectorStatus))]
 [JsonSerializable(typeof(ContentExclusionCheckPathsRequest))]
 [JsonSerializable(typeof(ContentExclusionCheckPathsResult))]
@@ -106199,6 +106600,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionHostUpdateControlsResult))]
 [JsonSerializable(typeof(SessionHostWatchCloseRequest))]
 [JsonSerializable(typeof(SessionImportCounts))]
+[JsonSerializable(typeof(SessionIndexRequestRequest))]
+[JsonSerializable(typeof(SessionIndexRequestResult))]
 [JsonSerializable(typeof(SessionInstalledPlugin))]
 [JsonSerializable(typeof(SessionInstructionsGetSourcesRequest))]
 [JsonSerializable(typeof(SessionInstructionsReloadRequest))]

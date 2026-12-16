@@ -3,24 +3,20 @@
 use super as download;
 
 #[test]
-fn retries_server_and_connection_failures() {
-    assert!(download::is_transient(&ureq::Error::StatusCode(503)));
-    assert!(download::is_transient(&ureq::Error::Io(
-        std::io::Error::other("disconnected")
-    )));
-    assert!(download::is_transient(&ureq::Error::HostNotFound));
-    assert!(download::is_transient(&ureq::Error::BodyStalled));
-}
-
-#[test]
-fn rejects_client_and_configuration_failures() {
-    assert!(!download::is_transient(&ureq::Error::StatusCode(407)));
-    assert!(!download::is_transient(&ureq::Error::BadUri(
-        "invalid".into()
-    )));
-    assert!(!download::is_transient(&ureq::Error::InvalidProxyUrl));
-    assert!(!download::is_transient(&ureq::Error::TooManyRedirects));
-    assert!(!download::is_transient(&ureq::Error::TlsRequired));
+fn retries_only_server_and_connection_failures() {
+    for (error, transient) in [
+        (ureq::Error::StatusCode(503), true),
+        (ureq::Error::Io(std::io::Error::other("disconnected")), true),
+        (ureq::Error::HostNotFound, true),
+        (ureq::Error::BodyStalled, true),
+        (ureq::Error::StatusCode(407), false),
+        (ureq::Error::BadUri("invalid".into()), false),
+        (ureq::Error::InvalidProxyUrl, false),
+        (ureq::Error::TooManyRedirects, false),
+        (ureq::Error::TlsRequired, false),
+    ] {
+        assert_eq!(download::is_transient(&error), transient, "{error}");
+    }
 }
 
 #[cfg(not(target_os = "macos"))]

@@ -573,14 +573,18 @@ async fn client_call_preserves_structured_rpc_error_data() {
 }
 
 #[tokio::test]
-async fn client_call_preserves_non_object_rpc_error_data() {
+async fn client_call_preserves_non_object_or_absent_rpc_error_data() {
     let (client, mut server) = make_client();
-    for data in [
+    for (data, expected) in [
         json!([{"detail": "example"}, null, false, 42]),
         json!("detail"),
         json!(0),
         json!(false),
-    ] {
+    ]
+    .into_iter()
+    .map(|data| (Some(data.clone()), Some(data)))
+    .chain([(None, None), (Some(Value::Null), None)])
+    {
         let call = tokio::spawn({
             let client = client.clone();
             async move { client.call("session.raw", None).await }
@@ -588,35 +592,11 @@ async fn client_call_preserves_non_object_rpc_error_data() {
 
         let request = server.read_request().await;
         server
-            .respond_error_with_data(&request, -32001, "request failed", Some(data.clone()))
+            .respond_error_with_data(&request, -32001, "request failed", data)
             .await;
 
         let error = timeout(TIMEOUT, call).await.unwrap().unwrap().unwrap_err();
-        assert_eq!(error.rpc_data(), Some(&data));
-    }
-}
-
-#[tokio::test]
-async fn client_call_handles_rpc_error_without_data() {
-    let (client, mut server) = make_client();
-    for data in [None, Some(Value::Null)] {
-        let call = tokio::spawn({
-            let client = client.clone();
-            async move { client.call("session.raw", None).await }
-        });
-
-        let request = server.read_request().await;
-        server
-            .respond_error_with_data(&request, -32002, "request failed", data)
-            .await;
-
-        let error = timeout(TIMEOUT, call).await.unwrap().unwrap().unwrap_err();
-        assert_eq!(error.kind(), &ErrorKind::Rpc { code: -32002 });
-        assert_eq!(error.rpc_code(), Some(-32002));
-        assert_eq!(error.message(), Some("request failed"));
-        assert_eq!(error.rpc_data(), None);
-        assert!(std::error::Error::source(&error).is_none());
-        assert_eq!(error.to_string(), "RPC error -32002: request failed");
+        assert_eq!(error.rpc_data(), expected.as_ref());
     }
 }
 

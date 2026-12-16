@@ -8,17 +8,29 @@ import pytest
 from copilot._jsonrpc import JsonRpcClient
 from copilot.rpc import (
     PermissionDecisionApproveOnce,
+    PermissionDecisionOutcome,
+    PermissionDecisionSource,
+    PermissionDecisionSurface,
     PermissionDecisionUserNotAvailable,
     SessionPermissionsManagedReviewRequiredRequest,
     SessionRpc,
 )
-from copilot.session import CopilotSession, PermissionHandler, PermissionNoResult
+from copilot.session import (
+    CopilotSession,
+    PermissionHandler,
+    PermissionNoResult,
+    _resolve_permission_approval_policy,
+    accept_assisted_approval,
+)
 from copilot.session_events import (
     AssistedApprovalAssessmentCompleted,
     AssistedApprovalCompletedRecommendation,
     AssistedApprovalRecommendation,
+    PermissionApprovalPolicy,
+    PermissionAssistedApproval,
     PermissionPromptRequestCommands,
     PermissionRequestedData,
+    PermissionRequestMcp,
     PermissionRequestRead,
     PermissionRequestShell,
     PermissionRequestShellCommand,
@@ -236,6 +248,10 @@ async def test_broadcast_permission_callback_preserves_program_ownership(
             "path": "/workspace/file.txt",
             "intention": "Read content",
         },
+        "approvalPolicy": {
+            "hostAutoApprovalAllowed": False,
+            "canAcceptAssistedApproval": True,
+        },
     }
     if program_tool_call_id is not None:
         data["programToolCallId"] = program_tool_call_id
@@ -263,3 +279,85 @@ async def test_broadcast_permission_callback_preserves_program_ownership(
 
     assert captured.get("program_tool_call_id") == program_tool_call_id
     assert ("program_tool_call_id" in captured) == (program_tool_call_id is not None)
+    assert captured["host_auto_approval_allowed"] is False
+    assert captured["can_accept_assisted_approval"] is True
+    assert captured["requires_human_approval"] is False
+
+
+def test_accept_assisted_approval_attributes_decision() -> None:
+    attributed = accept_assisted_approval()
+    assert isinstance(attributed.result, PermissionDecisionApproveOnce)
+    ctx = attributed.decision_context
+    assert ctx.source is PermissionDecisionSource.ASSISTED_APPROVAL
+    assert ctx.response_capability is None
+    assert ctx.surface is PermissionDecisionSurface.SDK
+    assert ctx.outcome is PermissionDecisionOutcome.AUTO_APPROVED
+
+
+def test_approval_policy_prefers_runtime_and_fails_closed_on_older_runtimes() -> None:
+    managed_mcp = PermissionRequestMcp(
+        read_only=True,
+        server_name="srv",
+        tool_name="read",
+        tool_title="Read",
+        managed_approval_required=True,
+    )
+    runtime_policy = _resolve_permission_approval_policy(
+        managed_mcp,
+        None,
+        PermissionApprovalPolicy(
+            host_auto_approval_allowed=False, can_accept_assisted_approval=True
+        ),
+    )
+    assert runtime_policy.host_auto_approval_allowed is False
+    assert runtime_policy.can_accept_assisted_approval is True
+
+    # Under `python -O`, generated from_none skips its assert and leaves approval_policy as a dict.
+    raw_dict_policy = _resolve_permission_approval_policy(
+        managed_mcp,
+        None,
+        {"hostAutoApprovalAllowed": False, "canAcceptAssistedApproval": True},  # type: ignore[arg-type]
+    )
+    assert raw_dict_policy.host_auto_approval_allowed is False
+    assert raw_dict_policy.can_accept_assisted_approval is True
+
+    # Older runtimes without approvalPolicy allow host auto-approval on unmanaged non-bypass
+    # requests, and fail closed to human approval on managed or sandbox-bypass requests.
+    plain_shell = PermissionRequestShell(
+        can_offer_session_approval=False,
+        commands=[],
+        full_command_text="ls",
+        has_write_file_redirection=False,
+        intention="List",
+        possible_paths=[],
+        possible_urls=[],
+    )
+    assisted_commands = PermissionPromptRequestCommands(
+        can_offer_session_approval=False,
+        command_identifiers=["ls"],
+        full_command_text="ls",
+        intention="List",
+        assisted_approval=PermissionAssistedApproval(
+            recommendation=AssistedApprovalRecommendation.APPROVE
+        ),
+    )
+    older_plain = _resolve_permission_approval_policy(plain_shell, assisted_commands, None)
+    assert older_plain.host_auto_approval_allowed is True
+    assert older_plain.can_accept_assisted_approval is False
+
+    older_managed = _resolve_permission_approval_policy(
+        PermissionRequestShell(
+            can_offer_session_approval=False,
+            commands=[],
+            full_command_text="ls",
+            has_write_file_redirection=False,
+            intention="List",
+            possible_paths=[],
+            possible_urls=[],
+            managed_approval_required=True,
+        ),
+        assisted_commands,
+        None,
+    )
+    assert older_managed.host_auto_approval_allowed is False
+    assert older_managed.can_accept_assisted_approval is False

@@ -7575,6 +7575,20 @@ type ConnectorGitHubCLIAuthorizationRequest struct {
 	FlowID string `json:"flowId"`
 }
 
+// Account-targeted requirement to choose which account pays for Copilot before Connectors
+// can be used. Only a settings change satisfies it: signing in again, changing credentials
+// or reconnecting a Connector cannot. Connectors stay unavailable until the payer is chosen
+// and Connectors are refreshed.
+// Experimental: ConnectorPayerSelectionRequirement is part of an experimental API and may
+// change or be removed.
+type ConnectorPayerSelectionRequirement struct {
+	// Exact opaque account selection that made the Connector request.
+	AccountID string `json:"accountId"`
+	// Validated HTTPS GitHub settings URL where the user chooses the paying account, when the
+	// service supplied one. Hosts must not construct one when absent.
+	SettingsURL *string `json:"settingsUrl,omitempty"`
+}
+
 // Requests authoritative Connector-to-MCP reconciliation for the pinned account.
 // Experimental: ConnectorReconcileRequest is part of an experimental API and may change or
 // be removed.
@@ -7616,6 +7630,40 @@ type ConnectorSessionAccount struct {
 // or be removed.
 type ConnectorSessionAccountResult = *ConnectorSessionAccount
 
+// Service-identified Copilot license owner requiring SSO. An ID alone does not identify a
+// browser authorization URL.
+// Experimental: ConnectorSsoOwner is part of an experimental API and may change or be
+// removed.
+type ConnectorSsoOwner struct {
+	// GitHub database ID of the Copilot license owner.
+	ID int64 `json:"id"`
+	// Owner login or slug, when supplied by the service; never inferred from organization
+	// membership.
+	Login *string `json:"login,omitempty"`
+	// Whether the Copilot license owner is an organization or an enterprise.
+	Type ConnectorSsoOwnerType `json:"type"`
+}
+
+// Account-targeted single sign-on (SSO) authorization required by the Connector service.
+// The selected credential is valid but not authorized for the SSO enforced by the
+// organization or enterprise that provides Copilot access; reconnecting a Connector cannot
+// satisfy it. Connectors stay unavailable until the credential is authorized for SSO and
+// Connectors are refreshed.
+// Experimental: ConnectorSsoRequirement is part of an experimental API and may change or be
+// removed.
+type ConnectorSsoRequirement struct {
+	// Exact opaque account selection that made the Connector request.
+	AccountID string `json:"accountId"`
+	// Organization or enterprise providing Copilot, only when identified by the service.
+	Owner *ConnectorSsoOwner `json:"owner,omitempty"`
+	// Recovery required for the selected credential; individual Connector consent cannot
+	// satisfy it.
+	Recovery ConnectorSsoRecovery `json:"recovery"`
+	// Validated HTTPS GitHub URL where the user can authorize the credential for SSO, when the
+	// service supplied one.
+	SsoURL *string `json:"ssoUrl,omitempty"`
+}
+
 // Authoritative session connector state. Account IDs are opaque routing identifiers and
 // credentials are never included.
 // Experimental: ConnectorStatus is part of an experimental API and may change or be removed.
@@ -7631,10 +7679,17 @@ type ConnectorStatus struct {
 	Availability ConnectorAvailability `json:"availability"`
 	// Latest validated catalog snapshot, when available.
 	Catalog *ConnectorCatalogResult `json:"catalog,omitempty"`
+	// Exact selected account that must choose which account pays for Copilot, when proven by
+	// the Connector service. All Connector calls are blocked until the payer is chosen.
+	PayerSelectionRequirement *ConnectorPayerSelectionRequirement `json:"payerSelectionRequirement,omitempty"`
 	// Number of active opaque connection continuations.
 	PendingConnections int64 `json:"pendingConnections"`
 	// Live MCP status for every Connector-owned runtime server.
 	RuntimeServers []ConnectorRuntimeStatus `json:"runtimeServers"`
+	// Exact selected account requiring single sign-on (SSO) authorization, when proven by the
+	// Connector service. All Connector calls are blocked until the credential is authorized or
+	// replaced.
+	SsoRequirement *ConnectorSsoRequirement `json:"ssoRequirement,omitempty"`
 }
 
 // Remote session connection parameters.
@@ -15146,6 +15201,25 @@ type ImportDiagnostic struct {
 	Line int64 `json:"line"`
 	// Description of the input problem.
 	Message string `json:"message"`
+}
+
+// Which of the session's repository indexes to request.
+// Experimental: IndexRequestParams is part of an experimental API and may change or be
+// removed.
+type IndexRequestParams struct {
+	// The index to request.
+	Index IndexKind `json:"index"`
+}
+
+// Result of asking for the session's repository to be indexed. Describes the
+// repository as a whole.
+// Experimental: IndexRequestResult is part of an experimental API and may change or be
+// removed.
+type IndexRequestResult struct {
+	// What came of the request.
+	Outcome IndexRequestOutcome `json:"outcome"`
+	// The repository as `owner/name`, absent when the session has none the index covers.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // Catalogue identity retained from a bound candidate or plan at installation time.
@@ -26072,6 +26146,9 @@ type PendingExternalToolRequestList struct {
 // Experimental: PendingPermissionRequest is part of an experimental API and may change or
 // be removed.
 type PendingPermissionRequest struct {
+	// Runtime-computed approval policy captured on the originating permission request. Absent
+	// for older runtimes and historical events.
+	ApprovalPolicy *PermissionApprovalPolicy `json:"approvalPolicy,omitempty"`
 	// Canonical runtime-owned Assisted Permissions assessment captured on the originating
 	// permission request. Absent for historical events.
 	// Experimental: AssistedApprovalAssessment is part of an experimental API and may change or
@@ -32584,6 +32661,12 @@ type SandboxConfig struct {
 	AllowTempStorage *bool `json:"allowTempStorage,omitempty"`
 	// Credential-injection capability flags.
 	Auth *SandboxConfigAuth `json:"auth,omitempty"`
+	// Whether the built-in Computer Use MCP server may run outside the sandbox while `enabled`
+	// and `sandboxMcpServers` are both true. A host capability flag rather than part of the
+	// spawn policy: it is stripped from the effective spawn policy and only has an effect while
+	// MCP sandboxing is active. Fail-closed: omitting it disables Computer Use while MCP
+	// sandboxing is enabled. Default: false (opt-in).
+	ComputerUseBypass *bool `json:"computerUseBypass,omitempty"`
 	// Opt-in whole-value environment masking for sandboxed shell, MCP, and LSP children.
 	// Configured names get random sentinels; the local proxy substitutes them only in HTTPS
 	// request headers at their injection hosts. Approved bypasses skip masking and the sandbox
@@ -32618,8 +32701,9 @@ type SandboxConfig struct {
 	SandboxLspServers *bool `json:"sandboxLspServers,omitempty"`
 	// Whether MCP servers the session launches are confined by the sandbox. Only an explicit
 	// `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and
-	// `enabled` are always read together. Ignored while `enabled` is false. Default: true
-	// (enabled by default; set to false to opt out).
+	// `enabled` are always read together. While enabled, the built-in Computer Use MCP server
+	// is disabled unless `computerUseBypass` is true. Ignored while `enabled` is false.
+	// Default: true (enabled by default; set to false to opt out).
 	SandboxMCPServers *bool `json:"sandboxMcpServers,omitempty"`
 	// User-managed sandbox policy fragment merged into the auto-discovered base policy.
 	UserPolicy *SandboxConfigUserPolicy `json:"userPolicy,omitempty"`
@@ -36190,6 +36274,25 @@ type SessionImportResult struct {
 	Ok bool `json:"ok"`
 	// Created native session identifier.
 	SessionID *string `json:"sessionId,omitempty"`
+}
+
+// Which of the session's repository indexes to request.
+// Experimental: SessionIndexRequestRequest is part of an experimental API and may change or
+// be removed.
+type SessionIndexRequestRequest struct {
+	// The index to request.
+	Index IndexKind `json:"index"`
+}
+
+// Result of asking for the session's repository to be indexed. Describes the
+// repository as a whole.
+// Experimental: SessionIndexRequestResult is part of an experimental API and may change or
+// be removed.
+type SessionIndexRequestResult struct {
+	// What came of the request.
+	Outcome IndexRequestOutcome `json:"outcome"`
+	// The repository as `owner/name`, absent when the session has none the index covers.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // Installed plugin record for a session, with marketplace, version, install time, enabled
@@ -49983,6 +50086,30 @@ const (
 	ConnectorMCPStatusStopped ConnectorMCPStatus = "stopped"
 )
 
+// Type of Copilot license owner requiring SSO.
+// Experimental: ConnectorSsoOwnerType is part of an experimental API and may change or be
+// removed.
+type ConnectorSsoOwnerType string
+
+const (
+	// A GitHub enterprise.
+	ConnectorSsoOwnerTypeEnterprise ConnectorSsoOwnerType = "enterprise"
+	// A GitHub organization.
+	ConnectorSsoOwnerTypeOrganization ConnectorSsoOwnerType = "organization"
+)
+
+// Account-wide SSO recovery; hosts may offer browser SSO and sign-in or an authorized
+// replacement token.
+// Experimental: ConnectorSsoRecovery is part of an experimental API and may change or be
+// removed.
+type ConnectorSsoRecovery string
+
+const (
+	// Authorize this token for the license owner's SSO or replace it with an SSO-authorized
+	// token.
+	ConnectorSsoRecoveryAuthorizeToken ConnectorSsoRecovery = "authorize_token"
+)
+
 // Controls how MCP tool result content is filtered: none leaves content unchanged, markdown
 // sanitizes HTML while preserving Markdown-friendly output, and hidden_characters removes
 // characters that can hide directives.
@@ -51430,6 +51557,36 @@ const (
 	IndexedSearchStateReady IndexedSearchState = "ready"
 	// Indexed-search startup is in progress.
 	IndexedSearchStateStarting IndexedSearchState = "starting"
+)
+
+// A search index of the session's repository.
+// Experimental: IndexKind is part of an experimental API and may change or be removed.
+type IndexKind string
+
+const (
+	// The code search index on the forge that hosts the repository: GitHub or a GHE.com tenant.
+	IndexKindRemote IndexKind = "remote"
+)
+
+// Outcome of asking for the session's repository to be indexed.
+// Experimental: IndexRequestOutcome is part of an experimental API and may change or be
+// removed.
+type IndexRequestOutcome string
+
+const (
+	// The repository is already indexed or being indexed, so nothing was requested.
+	IndexRequestOutcomeAlreadyIndexed IndexRequestOutcome = "alreadyIndexed"
+	// The session's working directory is not a repository the requested index covers.
+	IndexRequestOutcomeNoRepository IndexRequestOutcome = "noRepository"
+	// The forge will not index the repository for this account.
+	IndexRequestOutcomeNotIndexable IndexRequestOutcome = "notIndexable"
+	// The forge queued the repository for indexing.
+	IndexRequestOutcomeQueued IndexRequestOutcome = "queued"
+	// The forge declined the request.
+	IndexRequestOutcomeRefused IndexRequestOutcome = "refused"
+	// The request could not be made: no credential for the repository's host, a rate limit is
+	// in effect, or the forge did not respond.
+	IndexRequestOutcomeUnavailable IndexRequestOutcome = "unavailable"
 )
 
 // Explicit user decisions, never inferred from a permission grant or model response.
@@ -73015,6 +73172,37 @@ func (a *HistoryAPI) Truncate(ctx context.Context, params *HistoryTruncateReques
 	return &result, nil
 }
 
+// Experimental: IndexAPI contains experimental APIs that may change or be removed.
+type IndexAPI sessionAPI
+
+// Requests an index of the session's repository, as an explicit user request. For the
+// remote index, asks the forge that hosts the repository to index it for code search:
+// checks the index status first and requests nothing when the repository is already indexed
+// or being indexed. Independent of automatic remote indexing, which only a code search miss
+// triggers.
+//
+// RPC method: session.index.request.
+//
+// Parameters: Which of the session's repository indexes to request.
+//
+// Returns: Result of asking for the session's repository to be indexed. Describes the
+// repository as a whole.
+func (a *IndexAPI) Request(ctx context.Context, params *SessionIndexRequestRequest) (*SessionIndexRequestResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["index"] = params.Index
+	}
+	raw, err := a.client.Request(ctx, "session.index.request", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionIndexRequestResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Experimental: InstructionsAPI contains experimental APIs that may change or be removed.
 type InstructionsAPI sessionAPI
 
@@ -80419,6 +80607,7 @@ type SessionRPC struct {
 	Fleet                *FleetAPI
 	GitHubAuth           *GitHubAuthAPI
 	History              *HistoryAPI
+	Index                *IndexAPI
 	Instructions         *InstructionsAPI
 	LimitPrediction      *LimitPredictionAPI
 	Lsp                  *LspAPI
@@ -80798,6 +80987,7 @@ func NewSessionRPC(client *jsonrpc2.Client, sessionID string) *SessionRPC {
 	r.Fleet = (*FleetAPI)(&r.common)
 	r.GitHubAuth = (*GitHubAuthAPI)(&r.common)
 	r.History = (*HistoryAPI)(&r.common)
+	r.Index = (*IndexAPI)(&r.common)
 	r.Instructions = (*InstructionsAPI)(&r.common)
 	r.LimitPrediction = (*LimitPredictionAPI)(&r.common)
 	r.Lsp = (*LspAPI)(&r.common)

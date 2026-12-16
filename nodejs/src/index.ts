@@ -9,6 +9,7 @@
  */
 
 export { CopilotClient } from "./client.js";
+export { DecisionError, type CopilotDecisions } from "./decisions.js";
 export type {
     AgentsValidateSpawnAgentNameRequest,
     AgentsValidateSpawnAgentNameResult,
@@ -120,6 +121,12 @@ export type {
 export type {
     FolderTrustAddTrustedParams,
     PermissionsFolderTrustAddTrustedResult,
+} from "./generated/rpc.js";
+export type {
+    IndexKind,
+    IndexRequestOutcome,
+    IndexRequestParams,
+    IndexRequestResult,
 } from "./generated/rpc.js";
 export type { RemoteGetFrontendUrlRequest, RemoteGetFrontendUrlResult } from "./generated/rpc.js";
 export type {
@@ -351,6 +358,7 @@ export {
 export {
     defineTool,
     approveAll,
+    acceptAssistedApproval,
     createAttributedPermissionResult,
     createAttributedResult,
     convertMcpCallToolResult,
@@ -400,10 +408,15 @@ export type {
     ConnectorContinueRequest,
     ConnectorDisconnectResult,
     ConnectorMcpStatus,
+    ConnectorPayerSelectionRequirement,
     ConnectorReconcileRequest,
     ConnectorRuntimeStatus,
     ConnectorSessionAccount,
     ConnectorSessionAccountResult,
+    ConnectorSsoOwner,
+    ConnectorSsoOwnerType,
+    ConnectorSsoRecovery,
+    ConnectorSsoRequirement,
     ConnectorStatus,
     AutoModeSwitchHandler,
     AutoModeRecoveryContext,
@@ -534,6 +547,7 @@ export type {
     NetworkResolveProxyRequest,
     NetworkScope,
     PermissionHandler,
+    PermissionHandlerInvocation,
     PermissionRequest,
     PermissionRequestedData,
     PermissionRequestedEvent,

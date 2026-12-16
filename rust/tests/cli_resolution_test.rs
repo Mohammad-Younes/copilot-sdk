@@ -443,11 +443,15 @@ fn bundled_cli_is_distinct_from_runtime_and_supports_version_probe() {
 /// build-time-extracted dev-cache path that `CliProgram::Resolve` uses.
 #[cfg(not(all(feature = "bundled-cli", has_bundled_cli)))]
 #[test]
-fn install_bundled_cli_is_none_without_embed() {
+fn install_bundled_apis_are_none_without_embed() {
     const { assert!(!HAS_BUNDLED_CLI) };
     assert!(
         install_bundled_cli().is_none(),
         "install_bundled_cli must not fall back to the dev-cache path"
+    );
+    assert!(
+        install_bundled_runtime().is_none(),
+        "install_bundled_runtime must not fall back to the dev-cache path"
     );
 }
 
@@ -555,14 +559,5 @@ async fn bundled_runtime_clean_extract_starts_without_cli_host() {
                 "copilot"
             })
             .exists()
-    );
-}
-
-#[cfg(not(all(feature = "bundled-cli", has_bundled_cli)))]
-#[test]
-fn install_bundled_runtime_is_none_without_embed() {
-    assert!(
-        install_bundled_runtime().is_none(),
-        "install_bundled_runtime must not fall back to the dev-cache path"
     );
 }

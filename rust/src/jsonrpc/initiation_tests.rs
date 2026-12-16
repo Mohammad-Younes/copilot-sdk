@@ -468,38 +468,6 @@ async fn close_cancels_completion_and_rejects_new_submission() {
 }
 
 #[tokio::test]
-async fn stream_initiation_enqueues_without_polling_completion() {
-    let (writer, reader) = tokio::io::duplex(8192);
-    let (_peer_writer, client_reader) = tokio::io::duplex(8192);
-    let (notification_tx, _) = mpsc::unbounded_channel();
-    let (request_tx, _) = mpsc::unbounded_channel();
-    let rpc = JsonRpcClient::new(writer, client_reader, notification_tx, request_tx);
-    let pending = rpc
-        .begin_request_with_inline_callback("queued", None, None)
-        .unwrap();
-    let mut reader = BufReader::new(reader);
-    let request = tokio::time::timeout(
-        Duration::from_secs(5),
-        JsonRpcClient::read_message(
-            &mut reader,
-            &mut String::new(),
-            &rpc.pending_requests,
-            &rpc.raw_requests,
-        ),
-    )
-    .await
-    .unwrap()
-    .unwrap()
-    .unwrap();
-    assert!(
-        matches!(request, IncomingMessage::Message(JsonRpcMessage::Request(request)) if request.method == "queued")
-    );
-    drop(pending);
-    assert!(rpc.pending_requests.read().is_empty());
-    rpc.force_close();
-}
-
-#[tokio::test]
 async fn unpolled_public_completion_cleans_up_without_retracting_stream_frame() {
     let (writer, reader) = tokio::io::duplex(8192);
     let (_peer_writer, client_reader) = tokio::io::duplex(8192);

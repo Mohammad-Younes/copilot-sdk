@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 
+from copilot.rpc import PendingPermissionRequest
 from copilot.session_events import (
     AssistantMessageDeltaData,
     AssistantTurnStartData,
@@ -32,11 +33,13 @@ from copilot.session_events import (
     ModelCallWebSocketFallbackErrorKind,
     ModelCallWebSocketFallbackReason,
     PermissionApprovalEvaluationReasonCode,
+    PermissionApprovalPolicy,
     PermissionPromptRequestMemory,
     PermissionRecoveryAttempt,
     PermissionRecoveryAttemptDisposition,
     PermissionRecoveryAttemptReason,
     PermissionRecoveryAttemptRelation,
+    PermissionRequestCustomTool,
     PermissionRequestedData,
     PermissionRequestMemory,
     RawSessionEventData,
@@ -690,6 +693,59 @@ class TestEventForwardCompatibility:
         assert event.data.reason == AutoTierSwitchFailureReason(reason)
         assert event.data.effective_auto_tier == AutoTier.BALANCE
         assert event.data.requested_auto_tier == AutoTier.FAST
+
+    def test_approval_policy_does_not_shift_permission_requested_data_positional_args(self):
+        request = PermissionRequestCustomTool(tool_description="desc", tool_name="tool")
+        data = PermissionRequestedData(request, "req-1", None, None, None, "owner-agent")
+        assert data.owner_agent_id == "owner-agent"
+        assert data.approval_policy is None
+
+        policy = PermissionApprovalPolicy(
+            can_accept_assisted_approval=True, host_auto_approval_allowed=False
+        )
+        with_policy = PermissionRequestedData(request, "req-2", approval_policy=policy)
+        assert with_policy.to_dict()["approvalPolicy"] == {
+            "canAcceptAssistedApproval": True,
+            "hostAutoApprovalAllowed": False,
+        }
+
+        # PendingPermissionRequest (RPC): positional construction and from_dict round-trip
+        pending_pos = PendingPermissionRequest(request, "req-3", None, "ep-1")
+        assert pending_pos.recovery_episode_id == "ep-1"
+        assert pending_pos.approval_policy is None
+
+        pending_without_policy = PendingPermissionRequest.from_dict(
+            {
+                "requestId": "req-4",
+                "request": {
+                    "kind": "custom-tool",
+                    "toolDescription": "desc",
+                    "toolName": "tool",
+                },
+            }
+        )
+        assert pending_without_policy.request_id == "req-4"
+        assert pending_without_policy.approval_policy is None
+
+        pending_with_policy = PendingPermissionRequest.from_dict(
+            {
+                "requestId": "req-5",
+                "request": {
+                    "kind": "custom-tool",
+                    "toolDescription": "desc",
+                    "toolName": "tool",
+                },
+                "approvalPolicy": {
+                    "hostAutoApprovalAllowed": False,
+                    "canAcceptAssistedApproval": True,
+                },
+            }
+        )
+        assert pending_with_policy.approval_policy == policy
+        assert pending_with_policy.to_dict()["approvalPolicy"] == {
+            "canAcceptAssistedApproval": True,
+            "hostAutoApprovalAllowed": False,
+        }
 
     def test_auto_tier_switch_failed_event_allows_null_requested_tier(self):
         # A null requested tier means the attempt to return to provider-default

@@ -67,7 +67,10 @@ from ._generated.rpc import (
     PermissionDecision,
     PermissionDecisionApproveOnce,
     PermissionDecisionContext,
+    PermissionDecisionOutcome,
     PermissionDecisionRequest,
+    PermissionDecisionSource,
+    PermissionDecisionSurface,
     PermissionDecisionUserNotAvailable,
     PermissionsSetModeResult,
     ProtocolExternalToolDefinition,
@@ -108,6 +111,7 @@ from ._generated.session_events import (
     ExternalToolCompletedData,
     ExternalToolRequestedData,
     McpOauthRequiredData,
+    PermissionApprovalPolicy,
     PermissionPromptRequest,
     PermissionRequest,
     PermissionRequestedData,
@@ -738,19 +742,83 @@ def create_attributed_result(
     )
 
 
+def _is_truthy_policy_flag(value: Any) -> bool:
+    return value is not None and value is not False
+
+
+def _resolve_permission_approval_policy(
+    request: Any,
+    prompt_request: PermissionPromptRequest | None = None,
+    approval_policy: PermissionApprovalPolicy | None = None,
+) -> PermissionApprovalPolicy:
+    """Resolve effective approval policy, falling back conservatively on older runtimes."""
+    if approval_policy is not None:
+        if isinstance(approval_policy, dict):
+            return PermissionApprovalPolicy(
+                host_auto_approval_allowed=approval_policy.get("hostAutoApprovalAllowed") is True,
+                can_accept_assisted_approval=(
+                    approval_policy.get("canAcceptAssistedApproval") is True
+                ),
+            )
+        if isinstance(approval_policy, PermissionApprovalPolicy):
+            return PermissionApprovalPolicy(
+                host_auto_approval_allowed=approval_policy.host_auto_approval_allowed is True,
+                can_accept_assisted_approval=approval_policy.can_accept_assisted_approval is True,
+            )
+        return PermissionApprovalPolicy(
+            host_auto_approval_allowed=False,
+            can_accept_assisted_approval=False,
+        )
+    if request is None:
+        return PermissionApprovalPolicy(
+            host_auto_approval_allowed=False,
+            can_accept_assisted_approval=False,
+        )
+    managed = _is_truthy_policy_flag(
+        getattr(request, "managed_approval_required", None)
+    ) or _is_truthy_policy_flag(getattr(prompt_request, "managed_approval_required", None))
+    sandbox_bypass = _is_truthy_policy_flag(
+        getattr(request, "request_sandbox_bypass", None)
+    ) or _is_truthy_policy_flag(getattr(prompt_request, "request_sandbox_bypass", None))
+    return PermissionApprovalPolicy(
+        host_auto_approval_allowed=not managed and not sandbox_bypass,
+        can_accept_assisted_approval=False,
+    )
+
+
+def accept_assisted_approval() -> AttributedPermissionResult:
+    """One-shot approval explicitly attributed to Assisted Permissions.
+
+    Return this from a permission handler when
+    ``invocation.get("can_accept_assisted_approval")`` is ``True`` to record
+    ``source="assisted_approval"`` for telemetry and audit clarity.
+    ``response_capability`` is omitted because the helper does not know whether
+    the host can prompt interactively.
+    """
+    return create_attributed_permission_result(
+        PermissionDecisionApproveOnce(),
+        PermissionDecisionContext(
+            source=PermissionDecisionSource.ASSISTED_APPROVAL,
+            surface=PermissionDecisionSurface.SDK,
+            outcome=PermissionDecisionOutcome.AUTO_APPROVED,
+        ),
+    )
+
+
 class PermissionInvocation(TypedDict, total=False):
     session_id: Required[str]
     request_id: NotRequired[str]
     managed_settings_enabled: NotRequired[bool]
     # Owning program invocation, absent for ordinary requests.
     program_tool_call_id: NotRequired[str]
+    host_auto_approval_allowed: NotRequired[bool]
+    can_accept_assisted_approval: NotRequired[bool]
+    requires_human_approval: NotRequired[bool]
     assisted_approval_assessment: NotRequired[AssistedApprovalAssessment]
     # Experimental: heuristic, display-only plain-language summary for qualifying
     # interactive shell prompts. May be incomplete; not a safety verdict,
     # approval signal, or part of approval identity.
     command_summary: NotRequired[str]
-    # Only standard prompt kinds can clear a raw managed-approval requirement.
-    # Missing and other prompt kinds must remain conservative.
     prompt_request: NotRequired[PermissionPromptRequest]
 
 
@@ -3404,6 +3472,7 @@ class CopilotSession:
                         data.assisted_approval_assessment,
                         data.program_tool_call_id,
                         data.command_summary,
+                        data.approval_policy,
                     )
                 )
 
@@ -3733,14 +3802,24 @@ class CopilotSession:
         assisted_approval_assessment: AssistedApprovalAssessment | None = None,
         program_tool_call_id: str | None = None,
         command_summary: str | None = None,
+        approval_policy: PermissionApprovalPolicy | None = None,
     ) -> None:
         """Execute a permission handler and respond via RPC."""
         try:
             handler_start = time.perf_counter()
+            resolved_policy = _resolve_permission_approval_policy(
+                permission_request, prompt_request, approval_policy
+            )
             invocation: PermissionInvocation = {
                 "session_id": self.session_id,
                 "request_id": request_id,
                 "managed_settings_enabled": self._managed_settings_enabled,
+                "host_auto_approval_allowed": resolved_policy.host_auto_approval_allowed,
+                "can_accept_assisted_approval": resolved_policy.can_accept_assisted_approval,
+                "requires_human_approval": (
+                    not resolved_policy.host_auto_approval_allowed
+                    and not resolved_policy.can_accept_assisted_approval
+                ),
             }
             if prompt_request is not None:
                 invocation["prompt_request"] = prompt_request
@@ -4290,11 +4369,18 @@ class CopilotSession:
 
         try:
             handler_start = time.perf_counter()
+            resolved_policy = _resolve_permission_approval_policy(request)
             result = handler(
                 request,
                 {
                     "session_id": self.session_id,
                     "managed_settings_enabled": self._managed_settings_enabled,
+                    "host_auto_approval_allowed": resolved_policy.host_auto_approval_allowed,
+                    "can_accept_assisted_approval": resolved_policy.can_accept_assisted_approval,
+                    "requires_human_approval": (
+                        not resolved_policy.host_auto_approval_allowed
+                        and not resolved_policy.can_accept_assisted_approval
+                    ),
                 },
             )
             if inspect.isawaitable(result):

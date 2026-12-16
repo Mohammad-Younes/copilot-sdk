@@ -3864,7 +3864,7 @@ pub struct SessionFusionResolvedData {
     pub turn_id: String,
 }
 
-/// Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+/// Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
 ///
 /// <div class="warning">
 ///
@@ -3926,7 +3926,7 @@ pub struct SessionFusionCompletedData {
     pub fusion_id: String,
     /// Total input tokens consumed by the turn.
     pub input_tokens: i64,
-    /// Stable aggregate outcome. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+    /// Stable aggregate outcome. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
     pub outcome: String,
     /// Total output tokens produced by the turn.
     pub output_tokens: i64,
@@ -6123,6 +6123,33 @@ pub struct ToolExecutionCompleteResult {
 }
 crate::record_serde::wire_record!(ToolExecutionCompleteResult { binary_results_for_llm: "binaryResultsForLlm" if is_none, citable_sources: "citableSources" if is_none, content: "content", contents: "contents" if is_none, detailed_content: "detailedContent" if is_none, mcp_meta: "mcpMeta" if is_none, mcp_result_meta: "mcpResultMeta" if is_none, sensitivity_label: "sensitivityLabel" if is_none, structured_content: "structuredContent" if is_none, tool_references: "toolReferences" if is_none, ui_resource: "uiResource" if is_none });
 
+/// Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ToolExecutionCompleteSandboxEnforcement {
+    /// Sandbox decisions this call produced, whether or not their delivery then succeeded. A consumer that received fewer `sandbox.decision` events for this call lost the difference. Zero when the call reported nothing, which includes tools that have no sandbox enforcement point.
+    pub decision_count: i64,
+    /// Accesses an enforcement point refused.
+    pub denied_count: Option<i64>,
+    /// Processes started under an enforcing sandbox.
+    pub engaged_count: Option<i64>,
+    /// Sandboxed launches that failed before the process started.
+    pub failed_count: Option<i64>,
+    /// Processes started with no sandbox governing them.
+    pub inactive_count: Option<i64>,
+    /// Whether the runtime saw every sandboxed process this call started finish and checked its result for sandbox denials. False when the call returned while a sandboxed process kept running in the background, or ended before its result was checked, so a denial was not reported. Absent when the call started no sandboxed process.
+    pub outcome_observed: Option<bool>,
+    /// Sandboxed processes started in record-and-allow mode, which keeps the network policy but does not enforce the filesystem policy.
+    pub permissive_count: Option<i64>,
+}
+crate::record_serde::wire_record!(ToolExecutionCompleteSandboxEnforcement { decision_count: "decisionCount", denied_count: "deniedCount" if is_none, engaged_count: "engagedCount" if is_none, failed_count: "failedCount" if is_none, inactive_count: "inactiveCount" if is_none, outcome_observed: "outcomeObserved" if is_none, permissive_count: "permissiveCount" if is_none });
+
 /// Experimental shell completion facts retained independently of the full tool result.
 ///
 /// <div class="warning">
@@ -6220,11 +6247,14 @@ pub struct ToolExecutionUsage {
 crate::record_serde::wire_record!(ToolExecutionUsage { accounting: "accounting" if is_none, copilot_usage: "copilotUsage" if is_none, input_tokens: "inputTokens" if is_none, input_tokens_details: "inputTokensDetails" if is_none, model: "model", output_tokens: "outputTokens" if is_none, output_tokens_details: "outputTokensDetails" if is_none, provider: "provider" if is_none, quota_snapshots: "quotaSnapshots" if is_none, request_id: "requestId", total_tokens: "totalTokens" if is_none });
 
 /// Session event "tool.execution_complete". Tool execution completion results including success status, detailed output, and error information
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ToolExecutionCompleteData {
     /// IDs of accepted assistant messages whose output this tool result consumed, referring to assistant.message.data.messageId across the agent tree. Captured from the returned snapshot, including partial agent reads. An empty list means no model-produced dependency; absence means provenance is unavailable.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub causal_dependencies: Option<Vec<String>>,
     /// Error details when the tool execution failed
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ToolExecutionCompleteError>,
     /// Experimental. File mutations actually committed by a built-in file editing tool, in execution order. Present on successful edits and on partial failures when earlier mutations were committed. Paths are absolute in the session filesystem namespace.
     ///
@@ -6234,6 +6264,7 @@ pub struct ToolExecutionCompleteData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub file_edits: Option<Vec<ToolExecutionCompleteFileEdit>>,
     /// Experimental HydraFusion attribution for this tool completion.
     ///
@@ -6243,10 +6274,13 @@ pub struct ToolExecutionCompleteData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fusion: Option<FusionAttribution>,
     /// CAPI interaction ID for correlating this tool execution with upstream telemetry
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub interaction_id: Option<String>,
     /// Whether this tool call was explicitly requested by the user rather than the assistant
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub is_user_requested: Option<bool>,
     /// FIDES IFC label projected from tool ingress metadata (MCP `CallToolResult._meta` or synthesized built-in ingress labels). Persisted as `{ ifc: ... }` so the label survives session resume, including model-visible failure results. Experimental.
     ///
@@ -6256,15 +6290,30 @@ pub struct ToolExecutionCompleteData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mcp_meta: Option<serde_json::Value>,
     /// Model identifier that generated this tool call
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     /// Tool execution result on success
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub result: Option<ToolExecutionCompleteResult>,
     /// Per-request treatment/eligibility signal returned by the Copilot API in the `X-GitHub-Copilot-Request-TE` response header for the associated model call; `false` when the header was absent or unparseable.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rte: Option<bool>,
-    /// Whether this tool execution ran inside a sandbox container
+    /// Whether sandboxing was enabled for the session when this tool call completed. Describes the session, not this call: it does not mean the call ran in a sandbox. See `sandboxEnforcement` for what the call reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sandboxed: Option<bool>,
+    /// Experimental. What this tool call reported to the sandbox decision stream. Present on live completions whenever the session's sandbox was enabled or the call reported a decision; absent when nothing observed the call, such as a completion recovered on resume.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sandbox_enforcement: Option<ToolExecutionCompleteSandboxEnforcement>,
     /// Experimental shell completion facts captured before the persisted result contents are stripped.
     ///
     /// <div class="warning">
@@ -6273,14 +6322,17 @@ pub struct ToolExecutionCompleteData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shell_execution: Option<ToolExecutionCompleteShellExecution>,
     /// Whether the tool execution completed successfully
     pub success: bool,
     /// Unique identifier for the completed tool call
     pub tool_call_id: String,
     /// Tool definition metadata, present for MCP tools with MCP Apps support
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_description: Option<ToolExecutionCompleteToolDescription>,
     /// Tool-specific telemetry data (e.g., CodeQL check counts, grep match counts)
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_telemetry: Option<HashMap<String, serde_json::Value>>,
     /// Provider-reported usage of a separately metered runtime-owned tool operation, independent of the conversation model. Present on success or failure when usage is known. Experimental.
     ///
@@ -6290,11 +6342,12 @@ pub struct ToolExecutionCompleteData {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_usage: Option<Box<ToolExecutionUsage>>,
     /// Identifier for the agent loop turn this tool was invoked in, matching the corresponding assistant.turn_start event
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub turn_id: Option<String>,
 }
-crate::record_serde::wire_record!(ToolExecutionCompleteData { causal_dependencies: "causalDependencies" if is_none, error: "error" if is_none, file_edits: "fileEdits" if is_none, fusion: "fusion" if is_none, interaction_id: "interactionId" if is_none, is_user_requested: "isUserRequested" if is_none, mcp_meta: "mcpMeta" if is_none, model: "model" if is_none, result: "result" if is_none, rte: "rte" if is_none, sandboxed: "sandboxed" if is_none, shell_execution: "shellExecution" if is_none, success: "success", tool_call_id: "toolCallId", tool_description: "toolDescription" if is_none, tool_telemetry: "toolTelemetry" if is_none, tool_usage: "toolUsage" if is_none, turn_id: "turnId" if is_none });
 
 /// Session event "tool_search.activated". Persisted generic client-side tool activations restored when a session resumes.
 #[derive(Debug, Clone, Default)]
@@ -6961,6 +7014,19 @@ pub struct SystemNotificationData {
     pub responses_text_format: Option<ResponsesTextFormat>,
 }
 crate::record_serde::wire_record!(SystemNotificationData { causal_dependencies: "causalDependencies" if is_none, content: "content", kind: "kind", responses_reasoning: "responsesReasoning" if is_none, responses_text_format: "responsesTextFormat" if is_none });
+
+/// Runtime-computed approval policy for a permission request, stating which non-human approval paths policy permits. When both fields are false, a human decision is required.
+#[derive(Debug, Clone, Default)]
+pub struct PermissionApprovalPolicy {
+    /// Whether the host may approve this request by accepting the Assisted Permissions recommendation (one-shot, attributed to `assisted_approval`) without asking a human. True only when Assisted Permissions recommended `approve` and policy permits Assisted settlement.
+    pub can_accept_assisted_approval: bool,
+    /// Whether the host may approve this request using its own non-human host policy without asking a human. False when enterprise managed policy or sandbox-bypass escalation forbids host auto-approval.
+    pub host_auto_approval_allowed: bool,
+}
+crate::record_serde::wire_record!(PermissionApprovalPolicy {
+    can_accept_assisted_approval: "canAcceptAssistedApproval",
+    host_auto_approval_allowed: "hostAutoApprovalAllowed"
+});
 
 /// No trusted Assisted Permissions assessment is available, including for historical events.
 ///
@@ -8034,6 +8100,9 @@ pub struct PermissionRequestedData {
     /// Agent mode captured from the owning turn when permission evaluation began.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_mode: Option<SessionMode>,
+    /// Runtime-computed approval policy stating whether host auto-approval and/or accepting the Assisted Permissions recommendation are permitted for this request. Absent on older runtimes and historical events.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_policy: Option<PermissionApprovalPolicy>,
     /// Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result.
     ///
     /// <div class="warning">
@@ -9205,7 +9274,7 @@ crate::record_serde::wire_record!(SessionLimitsExhaustedCompletedData {
     response: "response"
 });
 
-/// Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+/// Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
 ///
 /// <div class="warning">
 ///
@@ -9231,9 +9300,9 @@ pub struct SessionAutoModeResolvedData {
     pub confidence: Option<f64>,
     /// End-to-end client wait time for the router request in milliseconds
     pub end_to_end_latency_ms: Option<f64>,
-    /// Whether the router fell back to the standard Auto selection
+    /// Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
     pub fallback: Option<bool>,
-    /// Server-provided reason for falling back, when available
+    /// Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback)
     pub fallback_reason: Option<String>,
     /// Whether the routed prompt contained an image
     pub has_image: Option<bool>,

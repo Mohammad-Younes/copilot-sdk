@@ -34,6 +34,14 @@ Configured BYOK and older, unattributed rows omit `provider`; do not infer Copil
 branding from a model ID or fill it from the active account. This metadata identifies
 the model source, not the agent harness, an account, or a new routing/selection API.
 
+## Decision models
+
+`client.listModels()` returns conversation models only. Experimental decision models,
+which answer yes/no, choice, and score questions with probabilities, are listed by
+`client.listDecisionModels()` and called with `client.decisions.ask()`, which throws a
+`DecisionError` whose `kind` says why a request failed. See
+[Decision models](../docs/features/decision-models.md).
+
 ## Utility models
 
 `client.rpc.models.list({ includeUtilityModels: true })` also lists the utility models the
@@ -2159,7 +2167,7 @@ Inbound trace context from the CLI is available on the `ToolInvocation` object p
 
 A `permissions.onRequest` handler is optional when you create or resume a session. When provided, it handles tool (file writes, shell commands, custom tools, etc.) and `extension-launch` approval and returns a decision. Replace `extension-permission-access` handler branches and approval objects with `extension-launch`. Existing reusable grants retain their scopes; historical one-time answers stay spent. Sensitive-variable consent remains separate. When omitted, this client doesn't handle permission requests; if no other connected client does, the runtime denies requests that need approval with `user-not-available` and doesn't emit `permission.requested`. To leave requests pending for later resolution with the pending permission RPC, provide a handler that returns `{ kind: "no-result" }`.
 
-Callbacks receive optional derived prompt context as `invocation.promptRequest`. The raw request's `managedApprovalRequired` remains managed-policy provenance and enforces one-shot restrictions. Only derived `commands`, `read`, `write`, `url`, and `workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative.
+Callbacks receive runtime-computed approval policy fields on `invocation`: `requiresHumanApproval`, `canAcceptAssistedApproval`, and `hostAutoApprovalAllowed` (backed by `event.data.approvalPolicy`, with a conservative fallback for older runtimes), plus optional derived prompt context as `invocation.promptRequest`. Return `acceptAssistedApproval()` when `invocation.canAcceptAssistedApproval` is `true` to record Assisted Permissions attribution (`source: "assisted_approval"`) for telemetry and audit clarity; for automated host-policy approvals when `hostAutoApprovalAllowed` is `true`, use `createAttributedPermissionResult({ kind: "approve-once" }, { source: "host_policy", surface: "sdk", outcome: "auto_approved" })` (an unattributed `approve-once` is recorded as a user decision).
 
 ### Approve All (simplest)
 
@@ -2196,20 +2204,35 @@ When `github.fetchManagedSettings` is true for the session, `approveAll` throws.
 
 ### Custom Permission Handler
 
-Provide your own function to inspect each request and apply custom logic. Check `managedApprovalRequired` before any automatic approval:
+Provide your own function to inspect each request and apply custom logic. Check `invocation.requiresHumanApproval` and `invocation.canAcceptAssistedApproval` before applying host auto-approval:
 
 <!-- docs-validate: strict -->
 
 ```typescript
-import type { PermissionRequest, PermissionRequestResult } from "@microsoft/copilot-sdk";
+import {
+    acceptAssistedApproval,
+    type AttributedPermissionResult,
+    type PermissionRequest,
+    type PermissionRequestResult,
+} from "@microsoft/copilot-sdk";
 
 const session = await client.createSession({
     model: "gpt-5",
     permissions: {
-        onRequest: (request: PermissionRequest, invocation): PermissionRequestResult => {
-            if ("managedApprovalRequired" in request && request.managedApprovalRequired === true) {
+        onRequest: (
+            request: PermissionRequest,
+            invocation
+        ): PermissionRequestResult | AttributedPermissionResult => {
+            // Apply application-specific denials before any automatic approval.
+            if (request.kind === "shell") {
+                return { kind: "reject", feedback: "Shell commands are not allowed." };
+            }
+            if (invocation.requiresHumanApproval ?? true) {
                 // Leave the request pending for the host's human-facing confirmation flow.
                 return { kind: "no-result" };
+            }
+            if (invocation.canAcceptAssistedApproval) {
+                return acceptAssistedApproval();
             }
 
             // request.kind — what type of operation is being requested:
@@ -2226,11 +2249,6 @@ const session = await client.createSession({
             // request.toolName   — name of the tool (for custom-tool / mcp)
             // request.fileName   — file being written (for write)
             // request.fullCommandText — full shell command (for shell)
-
-            if (request.kind === "shell") {
-                // Deny shell commands, optionally telling the model why
-                return { kind: "reject", feedback: "Shell commands are not allowed." };
-            }
 
             return { kind: "approve-once" };
         },

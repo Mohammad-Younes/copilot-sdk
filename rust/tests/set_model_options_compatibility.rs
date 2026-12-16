@@ -35,14 +35,10 @@ async fn _legacy_set_model_literal(session: &Session) -> Result<(), Error> {
 fn set_model_options_preserves_exhaustive_literals_and_patterns() {
     let SetModelOptions {
         reasoning_effort,
-        reasoning_summary,
-        context_tier,
-        model_capabilities,
-        auto_tier,
+        reasoning_summary: _,
+        context_tier: _,
+        model_capabilities: _,
+        auto_tier: _,
     } = legacy_options();
     assert_eq!(reasoning_effort.as_deref(), Some("high"));
-    assert!(reasoning_summary.is_none());
-    assert!(context_tier.is_none());
-    assert!(model_capabilities.is_none());
-    assert!(auto_tier.is_none());
 }

@@ -6,6 +6,7 @@ package com.microsoft.copilot.rpc;
 
 import com.microsoft.copilot.CopilotExperimental;
 import com.microsoft.copilot.generated.AssistedApprovalAssessment;
+import com.microsoft.copilot.generated.PermissionApprovalPolicy;
 
 /**
  * Context information for a permission request invocation.
@@ -21,6 +22,7 @@ public final class PermissionInvocation {
     private String sessionId;
     private String requestId;
     private boolean managedSettingsEnabled;
+    private PermissionApprovalPolicy approvalPolicy;
     private AssistedApprovalAssessment assistedApprovalAssessment;
     private String commandSummary;
     private PermissionRequest promptRequest;
@@ -112,6 +114,64 @@ public final class PermissionInvocation {
     }
 
     /**
+     * Gets the effective runtime-computed approval policy (or a fail-closed
+     * fallback synthesized by the SDK for older runtimes).
+     *
+     * @return the approval policy, or {@code null} if unset
+     */
+    public PermissionApprovalPolicy getApprovalPolicy() {
+        return approvalPolicy;
+    }
+
+    /**
+     * Sets the effective approval policy.
+     *
+     * @param approvalPolicy
+     *            the approval policy, or {@code null}
+     * @return this invocation for method chaining
+     */
+    public PermissionInvocation setApprovalPolicy(PermissionApprovalPolicy approvalPolicy) {
+        this.approvalPolicy = approvalPolicy;
+        return this;
+    }
+
+    /**
+     * Reports whether the host may approve this request using its own non-human
+     * policy without asking a human. Returns {@code false} (fail-closed) when
+     * {@link #getApprovalPolicy()} is {@code null}.
+     *
+     * @return {@code true} if host auto-approval is permitted
+     */
+    public boolean isHostAutoApprovalAllowed() {
+        return approvalPolicy != null && Boolean.TRUE.equals(approvalPolicy.hostAutoApprovalAllowed());
+    }
+
+    /**
+     * Reports whether the host may approve this request by returning
+     * {@link PermissionRequestResult#acceptAssistedApproval()} without asking a
+     * human. Returns {@code false} (fail-closed) when {@link #getApprovalPolicy()}
+     * is {@code null}.
+     *
+     * @return {@code true} if accepting the Assisted Permissions recommendation is
+     *         permitted
+     */
+    public boolean canAcceptAssistedApproval() {
+        return approvalPolicy != null && Boolean.TRUE.equals(approvalPolicy.canAcceptAssistedApproval());
+    }
+
+    /**
+     * Reports whether a human decision is required
+     * ({@code !isHostAutoApprovalAllowed() && !canAcceptAssistedApproval()}).
+     * Returns {@code true} (fail-closed) when {@link #getApprovalPolicy()} is
+     * {@code null}.
+     *
+     * @return {@code true} if a human decision is required
+     */
+    public boolean requiresHumanApproval() {
+        return !isHostAutoApprovalAllowed() && !canAcceptAssistedApproval();
+    }
+
+    /**
      * Gets the canonical runtime-owned Assisted Permissions assessment.
      * <p>
      * This explains the assisted review only; {@code permission.completed} remains
@@ -169,11 +229,10 @@ public final class PermissionInvocation {
     /**
      * Gets the derived user-facing permission prompt supplied by newer runtimes.
      * <p>
-     * The raw request retains managed-policy provenance. Only {@code commands},
-     * {@code read}, {@code write}, {@code url}, and {@code workflow} prompts can
-     * clear that human requirement after Assisted approval. For missing or other
-     * prompt kinds, keep the raw marker authoritative. Prompt-only fields such as
-     * {@code assistedApproval} are available through
+     * Prefer {@link #requiresHumanApproval()},
+     * {@link #canAcceptAssistedApproval()}, and
+     * {@link #isHostAutoApprovalAllowed()} to decide how a request may be settled.
+     * Prompt-only fields are available through
      * {@link PermissionRequest#getExtensionData()}; use
      * {@link UrlPermissionPrompt#from(PermissionRequest)} to read {@code url}
      * prompt fields with their types.

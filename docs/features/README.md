@@ -23,6 +23,7 @@ These guides cover the capabilities you can add to your Copilot SDK application.
 | [AI content provenance](./content-provenance.md) | What the SDK does and does not do to mark AI-generated text, images, and files |
 | [Streaming Events](./streaming-events.md) | Subscribe to real-time session events (40+ event types) |
 | [Usage and Billing](./usage-and-billing.md) | Read token counts, context-window utilization, AI credit cost, and account quota |
+| [Decision models](./decision-models.md) | Ask decision models yes/no, choice, and score questions about a piece of context |
 | [Client info](./client-info.md) | Declare application and integration identity for runtime telemetry attribution |
 | [Offline task analytics](./task-analytics.md) | Classify archived ATIF or Copilot trajectories, validate input, and retry failed measurements |
 | [Steering & Queueing](./steering-and-queueing.md) | Control message delivery—immediate steering vs. sequential queueing |

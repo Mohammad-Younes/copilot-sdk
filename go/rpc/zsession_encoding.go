@@ -2694,26 +2694,28 @@ func (r PermissionPromptRequestWrite) MarshalJSON() ([]byte, error) {
 
 func (r *PermissionRequestedData) UnmarshalJSON(data []byte) error {
 	type rawPermissionRequestedData struct {
-		AgentMode                  *SessionMode       `json:"agentMode,omitempty"`
-		AssistedApprovalAssessment json.RawMessage    `json:"assistedApprovalAssessment,omitempty"`
-		CommandSummary             *string            `json:"commandSummary,omitempty"`
-		Fusion                     *FusionAttribution `json:"fusion,omitempty"`
-		OwnerAgentID               *string            `json:"ownerAgentId,omitempty"`
-		OwnerSessionID             *string            `json:"ownerSessionId,omitempty"`
-		PermissionMode             *PermissionMode    `json:"permissionMode,omitempty"`
-		PermissionRequest          json.RawMessage    `json:"permissionRequest"`
-		ProgramToolCallID          *string            `json:"programToolCallId,omitempty"`
-		PromptRequest              json.RawMessage    `json:"promptRequest,omitempty"`
-		RecoveryEpisodeID          *string            `json:"recoveryEpisodeId,omitempty"`
-		RequestID                  string             `json:"requestId"`
-		ResolvedByHook             *bool              `json:"resolvedByHook,omitempty"`
-		RiskAssessment             any                `json:"riskAssessment,omitempty"`
+		AgentMode                  *SessionMode              `json:"agentMode,omitempty"`
+		ApprovalPolicy             *PermissionApprovalPolicy `json:"approvalPolicy,omitempty"`
+		AssistedApprovalAssessment json.RawMessage           `json:"assistedApprovalAssessment,omitempty"`
+		CommandSummary             *string                   `json:"commandSummary,omitempty"`
+		Fusion                     *FusionAttribution        `json:"fusion,omitempty"`
+		OwnerAgentID               *string                   `json:"ownerAgentId,omitempty"`
+		OwnerSessionID             *string                   `json:"ownerSessionId,omitempty"`
+		PermissionMode             *PermissionMode           `json:"permissionMode,omitempty"`
+		PermissionRequest          json.RawMessage           `json:"permissionRequest"`
+		ProgramToolCallID          *string                   `json:"programToolCallId,omitempty"`
+		PromptRequest              json.RawMessage           `json:"promptRequest,omitempty"`
+		RecoveryEpisodeID          *string                   `json:"recoveryEpisodeId,omitempty"`
+		RequestID                  string                    `json:"requestId"`
+		ResolvedByHook             *bool                     `json:"resolvedByHook,omitempty"`
+		RiskAssessment             any                       `json:"riskAssessment,omitempty"`
 	}
 	var raw rawPermissionRequestedData
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	r.AgentMode = raw.AgentMode
+	r.ApprovalPolicy = raw.ApprovalPolicy
 	if raw.AssistedApprovalAssessment != nil {
 		value, err := unmarshalAssistedApprovalAssessment(raw.AssistedApprovalAssessment)
 		if err != nil {

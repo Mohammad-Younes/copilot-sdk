@@ -43,6 +43,22 @@ async fn approve_all_handler_leaves_managed_approval_pending() {
 }
 
 #[test]
+fn accept_assisted_approval_returns_attributed_approve_once() {
+    match PermissionResult::accept_assisted_approval() {
+        PermissionResult::Decision {
+            decision: PermissionDecision::ApproveOnce(_),
+            context: Some(ctx),
+        } => {
+            assert_eq!(ctx.source, PermissionDecisionSource::AssistedApproval);
+            assert_eq!(ctx.response_capability, None);
+            assert_eq!(ctx.surface, PermissionDecisionSurface::Sdk);
+            assert_eq!(ctx.outcome, PermissionDecisionOutcome::AutoApproved);
+        }
+        other => panic!("unexpected result: {other:?}"),
+    }
+}
+
+#[test]
 fn legacy_mcp_request_literals_and_exhaustive_results_remain_source_compatible() {
     let request = McpAuthRequest {
         request_id: RequestId::new("legacy"),
@@ -54,21 +70,14 @@ fn legacy_mcp_request_literals_and_exhaustive_results_remain_source_compatible()
         static_client_config: None,
     };
     let McpAuthRequest {
-        request_id,
-        server_name,
-        server_url,
-        reason,
-        www_authenticate_params,
-        resource_metadata,
-        static_client_config,
+        request_id: _,
+        server_name: _,
+        server_url: _,
+        reason: _,
+        www_authenticate_params: _,
+        resource_metadata: _,
+        static_client_config: _,
     } = request;
-    assert_eq!(&*request_id, "legacy");
-    assert_eq!(server_name, "remote");
-    assert_eq!(server_url, "https://example.test/mcp");
-    assert!(matches!(reason, McpOauthRequestReason::Refresh));
-    assert!(www_authenticate_params.is_none());
-    assert!(resource_metadata.is_none());
-    assert!(static_client_config.is_none());
     let legacy = McpAuthResult::Cancelled;
     match legacy {
         McpAuthResult::Token { .. } => panic!("expected legacy cancellation"),

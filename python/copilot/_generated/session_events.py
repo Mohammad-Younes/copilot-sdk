@@ -2461,7 +2461,7 @@ class ServiceTierOptions:
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
 class SessionAutoModeResolvedData:
-    "Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability."
+    "Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability."
     chosen_model: str
     auto_tier: AutoTier | None = None
     available_models: list[str] | None = None
@@ -2862,7 +2862,7 @@ class SessionFeedbackNudgeData:
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
 class SessionFusionCompletedData:
-    "Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion."
+    "Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion."
     cached_tokens: int
     commit_id: str
     degraded_reason: str | None
@@ -3538,6 +3538,56 @@ class ToolExecutionCompleteFileEdit:
         result: dict = {}
         result["kind"] = to_enum(ToolExecutionCompleteFileEditKind, self.kind)
         result["path"] = from_str(self.path)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class ToolExecutionCompleteSandboxEnforcement:
+    "Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier."
+    decision_count: int
+    denied_count: int | None = None
+    engaged_count: int | None = None
+    failed_count: int | None = None
+    inactive_count: int | None = None
+    outcome_observed: bool | None = None
+    permissive_count: int | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "ToolExecutionCompleteSandboxEnforcement":
+        assert isinstance(obj, dict)
+        decision_count = from_int(obj.get("decisionCount"))
+        denied_count = from_union([from_none, from_int], obj.get("deniedCount"))
+        engaged_count = from_union([from_none, from_int], obj.get("engagedCount"))
+        failed_count = from_union([from_none, from_int], obj.get("failedCount"))
+        inactive_count = from_union([from_none, from_int], obj.get("inactiveCount"))
+        outcome_observed = from_union([from_none, from_bool], obj.get("outcomeObserved"))
+        permissive_count = from_union([from_none, from_int], obj.get("permissiveCount"))
+        return ToolExecutionCompleteSandboxEnforcement(
+            decision_count=decision_count,
+            denied_count=denied_count,
+            engaged_count=engaged_count,
+            failed_count=failed_count,
+            inactive_count=inactive_count,
+            outcome_observed=outcome_observed,
+            permissive_count=permissive_count,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["decisionCount"] = to_int(self.decision_count)
+        if self.denied_count is not None:
+            result["deniedCount"] = from_union([from_none, to_int], self.denied_count)
+        if self.engaged_count is not None:
+            result["engagedCount"] = from_union([from_none, to_int], self.engaged_count)
+        if self.failed_count is not None:
+            result["failedCount"] = from_union([from_none, to_int], self.failed_count)
+        if self.inactive_count is not None:
+            result["inactiveCount"] = from_union([from_none, to_int], self.inactive_count)
+        if self.outcome_observed is not None:
+            result["outcomeObserved"] = from_union([from_none, from_bool], self.outcome_observed)
+        if self.permissive_count is not None:
+            result["permissiveCount"] = from_union([from_none, to_int], self.permissive_count)
         return result
 
 
@@ -8891,6 +8941,29 @@ class PermissionApprovalEvaluation:
 
 
 @dataclass
+class PermissionApprovalPolicy:
+    "Runtime-computed approval policy for a permission request, stating which non-human approval paths policy permits. When both fields are false, a human decision is required."
+    can_accept_assisted_approval: bool
+    host_auto_approval_allowed: bool
+
+    @staticmethod
+    def from_dict(obj: Any) -> "PermissionApprovalPolicy":
+        assert isinstance(obj, dict)
+        can_accept_assisted_approval = from_bool(obj.get("canAcceptAssistedApproval"))
+        host_auto_approval_allowed = from_bool(obj.get("hostAutoApprovalAllowed"))
+        return PermissionApprovalPolicy(
+            can_accept_assisted_approval=can_accept_assisted_approval,
+            host_auto_approval_allowed=host_auto_approval_allowed,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["canAcceptAssistedApproval"] = from_bool(self.can_accept_assisted_approval)
+        result["hostAutoApprovalAllowed"] = from_bool(self.host_auto_approval_allowed)
+        return result
+
+
+@dataclass
 class PermissionApproved:
     "Permission response variant indicating the request was approved without persisting an approval rule."
     kind: ClassVar[str] = "approved"
@@ -10778,6 +10851,7 @@ class PermissionRequestedData:
     permission_request: PermissionRequest
     request_id: str
     agent_mode: SessionMode | None = None
+    approval_policy: PermissionApprovalPolicy | None = field(default=None, kw_only=True)
     # Experimental: this field is part of an experimental API and may change or be removed.
     assisted_approval_assessment: AssistedApprovalAssessment | None = None
     # Experimental: this field is part of an experimental API and may change or be removed.
@@ -10799,6 +10873,7 @@ class PermissionRequestedData:
         permission_request = _load_PermissionRequest(obj.get("permissionRequest"))
         request_id = from_str(obj.get("requestId"))
         agent_mode = from_union([from_none, lambda x: parse_enum(SessionMode, x)], obj.get("agentMode"))
+        approval_policy = from_union([from_none, PermissionApprovalPolicy.from_dict], obj.get("approvalPolicy"))
         assisted_approval_assessment = from_union([from_none, _load_AssistedApprovalAssessment], obj.get("assistedApprovalAssessment"))
         command_summary = from_union([from_none, from_str], obj.get("commandSummary"))
         fusion = from_union([from_none, FusionAttribution.from_dict], obj.get("fusion"))
@@ -10814,6 +10889,7 @@ class PermissionRequestedData:
             permission_request=permission_request,
             request_id=request_id,
             agent_mode=agent_mode,
+            approval_policy=approval_policy,
             assisted_approval_assessment=assisted_approval_assessment,
             command_summary=command_summary,
             fusion=fusion,
@@ -10833,6 +10909,8 @@ class PermissionRequestedData:
         result["requestId"] = from_str(self.request_id)
         if self.agent_mode is not None:
             result["agentMode"] = from_union([from_none, lambda x: to_enum(SessionMode, x)], self.agent_mode)
+        if self.approval_policy is not None:
+            result["approvalPolicy"] = from_union([from_none, lambda x: to_class(PermissionApprovalPolicy, x)], self.approval_policy)
         if self.assisted_approval_assessment is not None:
             result["assistedApprovalAssessment"] = from_union([from_none, lambda x: x.to_dict()], self.assisted_approval_assessment)
         if self.command_summary is not None:
@@ -15786,6 +15864,8 @@ class ToolExecutionCompleteData:
     rte: bool | None = None
     sandboxed: bool | None = None
     # Experimental: this field is part of an experimental API and may change or be removed.
+    sandbox_enforcement: ToolExecutionCompleteSandboxEnforcement | None = field(default=None, kw_only=True)
+    # Experimental: this field is part of an experimental API and may change or be removed.
     shell_execution: ToolExecutionCompleteShellExecution | None = None
     tool_description: ToolExecutionCompleteToolDescription | None = None
     tool_telemetry: dict[str, Any] | None = None
@@ -15810,6 +15890,7 @@ class ToolExecutionCompleteData:
         result = from_union([from_none, ToolExecutionCompleteResult.from_dict], obj.get("result"))
         rte = from_union([from_none, from_bool], obj.get("rte"))
         sandboxed = from_union([from_none, from_bool], obj.get("sandboxed"))
+        sandbox_enforcement = from_union([from_none, ToolExecutionCompleteSandboxEnforcement.from_dict], obj.get("sandboxEnforcement"))
         shell_execution = from_union([from_none, ToolExecutionCompleteShellExecution.from_dict], obj.get("shellExecution"))
         tool_description = from_union([from_none, ToolExecutionCompleteToolDescription.from_dict], obj.get("toolDescription"))
         tool_telemetry = from_union([from_none, lambda x: from_dict(lambda x: x, x)], obj.get("toolTelemetry"))
@@ -15830,6 +15911,7 @@ class ToolExecutionCompleteData:
             result=result,
             rte=rte,
             sandboxed=sandboxed,
+            sandbox_enforcement=sandbox_enforcement,
             shell_execution=shell_execution,
             tool_description=tool_description,
             tool_telemetry=tool_telemetry,
@@ -15865,6 +15947,8 @@ class ToolExecutionCompleteData:
             result["rte"] = from_union([from_none, from_bool], self.rte)
         if self.sandboxed is not None:
             result["sandboxed"] = from_union([from_none, from_bool], self.sandboxed)
+        if self.sandbox_enforcement is not None:
+            result["sandboxEnforcement"] = from_union([from_none, lambda x: to_class(ToolExecutionCompleteSandboxEnforcement, x)], self.sandbox_enforcement)
         if self.shell_execution is not None:
             result["shellExecution"] = from_union([from_none, lambda x: to_class(ToolExecutionCompleteShellExecution, x)], self.shell_execution)
         if self.tool_description is not None:
@@ -20168,6 +20252,7 @@ __all__ = [
     "PermissionApprovalEvaluationEvaluationStage",
     "PermissionApprovalEvaluationJudgeStatus",
     "PermissionApprovalEvaluationReasonCode",
+    "PermissionApprovalPolicy",
     "PermissionApproved",
     "PermissionApprovedForLocation",
     "PermissionApprovedForSession",
@@ -20435,6 +20520,7 @@ __all__ = [
     "ToolExecutionCompleteFileEdit",
     "ToolExecutionCompleteFileEditKind",
     "ToolExecutionCompleteResult",
+    "ToolExecutionCompleteSandboxEnforcement",
     "ToolExecutionCompleteShellExecution",
     "ToolExecutionCompleteToolDescription",
     "ToolExecutionCompleteToolDescriptionMeta",

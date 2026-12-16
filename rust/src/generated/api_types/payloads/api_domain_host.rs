@@ -15,12 +15,13 @@ pub use session_events::{
     ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
     ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
     McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionDecisionSource,
-    PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant,
-    PolicyHelperCapabilities, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState,
-    ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig,
-    SessionMode, ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome,
-    UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity,
+    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
+    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
+    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
+    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
+    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
+    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
+    UserToolSessionApproval, Verbosity,
 };
 
 use super::api_domain_shared::*;

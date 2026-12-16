@@ -57,6 +57,47 @@ func TestRawPermissionRequestWithMalformedJSONRequiresManagedApproval(t *testing
 	}
 }
 
+func TestAcceptAssistedApprovalAttributesDecision(t *testing.T) {
+	result := copilot.AcceptAssistedApproval()
+	if _, ok := result.PermissionDecision.(*rpc.PermissionDecisionApproveOnce); !ok {
+		t.Fatalf("expected ApproveOnce, got %T", result.PermissionDecision)
+	}
+	if result.DecisionContext == nil {
+		t.Fatal("expected non-nil DecisionContext")
+	}
+	if result.DecisionContext.Source != copilot.PermissionDecisionSourceAssistedApproval ||
+		result.DecisionContext.Surface != copilot.PermissionDecisionSurfaceSDK ||
+		result.DecisionContext.Outcome != copilot.PermissionDecisionOutcomeAutoApproved ||
+		result.DecisionContext.ResponseCapability != nil {
+		t.Fatalf("unexpected DecisionContext: %+v", result.DecisionContext)
+	}
+}
+
+func TestPermissionInvocationApprovalPolicyHelpers(t *testing.T) {
+	var zero copilot.PermissionInvocation
+	if zero.HostAutoApprovalAllowed() || zero.CanAcceptAssistedApproval() || !zero.RequiresHumanApproval() {
+		t.Fatal("expected zero-value PermissionInvocation to fail closed to human approval")
+	}
+	assistedOnly := copilot.PermissionInvocation{
+		ApprovalPolicy: &copilot.PermissionApprovalPolicy{
+			HostAutoApprovalAllowed:   false,
+			CanAcceptAssistedApproval: true,
+		},
+	}
+	if assistedOnly.HostAutoApprovalAllowed() || !assistedOnly.CanAcceptAssistedApproval() || assistedOnly.RequiresHumanApproval() {
+		t.Fatalf("unexpected policy booleans for assisted-only: %+v", assistedOnly.ApprovalPolicy)
+	}
+	humanOnly := copilot.PermissionInvocation{
+		ApprovalPolicy: &copilot.PermissionApprovalPolicy{
+			HostAutoApprovalAllowed:   false,
+			CanAcceptAssistedApproval: false,
+		},
+	}
+	if humanOnly.HostAutoApprovalAllowed() || humanOnly.CanAcceptAssistedApproval() || !humanOnly.RequiresHumanApproval() {
+		t.Fatalf("unexpected policy booleans for human-only: %+v", humanOnly.ApprovalPolicy)
+	}
+}
+
 func ptrTo[T any](value T) *T {
 	return &value
 }

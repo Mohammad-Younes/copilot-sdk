@@ -108,8 +108,12 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
 
     private sealed class ModelsCache
     {
-        public SemaphoreSlim Lock { get; } = new(1, 1);
+        // Guards the runtime models.list fetch, which fills both lists when no custom handler is set.
+        public SemaphoreSlim CatalogLock { get; } = new(1, 1);
+        // Guards custom handler calls separately, so a handler can await ListDecisionModelsAsync.
+        public SemaphoreSlim CustomModelsLock { get; } = new(1, 1);
         public List<Model>? Models { get; set; }
+        public List<DecisionModelInfo>? DecisionModels { get; set; }
     }
     /// <summary>
     /// Client-global RPC handlers (e.g. the LLM inference provider adapter),
@@ -2152,51 +2156,112 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Lists available models with their metadata.
+    /// Lists available conversation models with their metadata.
     /// </summary>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> that can be used to cancel the operation.</param>
     /// <returns>A task that resolves with a list of available models.</returns>
     /// <remarks>
     /// Results are cached after the first successful call to avoid rate limiting.
     /// The cache is cleared when the client disconnects.
+    /// Decision models, which answer <see cref="Decisions"/> questions rather than chat, are not included;
+    /// use <see cref="ListDecisionModelsAsync"/> for those.
     /// The returned <c>auto</c> model carries no routing tiers. Its Auto routing preferences, including the
     /// Copilot Fusion tiers, are in the <c>Auto</c> metadata of <c>Rpc.Models.ListAsync()</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">Thrown when the client is not connected or not authenticated.</exception>
-    public async Task<IList<Model>> ListModelsAsync(CancellationToken cancellationToken = default)
+    public Task<IList<Model>> ListModelsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_onListModels is not { } onListModels)
+        {
+            return ReadModelsCacheAsync(
+                static cache => cache.CatalogLock, static cache => cache.Models, FetchModelCatalogAsync, cancellationToken);
+        }
+
+        return ReadModelsCacheAsync(
+            static cache => cache.CustomModelsLock,
+            static cache => cache.Models,
+            async (cache, cancellationToken) =>
+            {
+                // Copy to prevent external mutation of the cache
+                cache.Models = [.. await onListModels(cancellationToken)];
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Lists the decision models that <see cref="Decisions"/> can use.
+    /// </summary>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> that can be used to cancel the operation.</param>
+    /// <returns>A task that resolves with the available decision models.</returns>
+    /// <remarks>
+    /// Decision models answer yes/no, pick-one, and rating questions; they cannot run a chat session,
+    /// so <see cref="ListModelsAsync"/> does not return them. The list is empty when the decisions feature
+    /// is disabled or the account has no decision models.
+    /// Always queries the runtime, even when <see cref="ClientModelOptions.OnListModels"/> is set,
+    /// and may be called from inside that handler. Without a handler, results share
+    /// <see cref="ListModelsAsync"/>'s cache: one <c>models.list</c> response fills both lists.
+    /// Results are cleared when the client disconnects. Starts the client if needed.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Thrown when the client is not connected or not authenticated.</exception>
+    [Experimental(Diagnostics.Experimental)]
+    public Task<IList<DecisionModelInfo>> ListDecisionModelsAsync(CancellationToken cancellationToken = default) =>
+        ReadModelsCacheAsync(
+            static cache => cache.CatalogLock, static cache => cache.DecisionModels, FetchModelCatalogAsync, cancellationToken);
+
+    /// <summary>
+    /// Gets the API for asking decision models questions about shared context.
+    /// </summary>
+    [Experimental(Diagnostics.Experimental)]
+    public CopilotDecisions Decisions =>
+        field ??
+        Interlocked.CompareExchange(
+            ref field,
+            new(async cancellationToken => (await EnsureConnectedAsync(cancellationToken)).Server),
+            null) ??
+        field;
+
+    /// <summary>
+    /// Returns a copy of one cached model list, filling it with <paramref name="load"/> on a miss.
+    /// Cache misses are serialized under the lock <paramref name="getLock"/> selects, so concurrent callers share one fetch.
+    /// </summary>
+    private async Task<IList<T>> ReadModelsCacheAsync<T>(
+        Func<ModelsCache, SemaphoreSlim> getLock,
+        Func<ModelsCache, List<T>?> read,
+        Func<ModelsCache, CancellationToken, Task> load,
+        CancellationToken cancellationToken)
     {
         var cache = _modelsCache;
-        await cache.Lock.WaitAsync(cancellationToken);
+        var cacheLock = getLock(cache);
+        await cacheLock.WaitAsync(cancellationToken);
         try
         {
-            // Check cache (already inside lock)
-            if (cache.Models is null)
+            if (read(cache) is null)
             {
-                IList<Model> models;
-                if (_onListModels is not null)
-                {
-                    // Use custom handler instead of CLI RPC
-                    models = await _onListModels(cancellationToken);
-                }
-                else
-                {
-                    var connection = await EnsureConnectedAsync(cancellationToken);
-
-                    // Cache miss - fetch from backend while holding lock
-                    var response = await InvokeRpcAsync<ModelList>(
-                        connection.Rpc, "models.list", [], cancellationToken);
-                    models = response.Models;
-                }
-
-                // Update cache before releasing lock (copy to prevent external mutation)
-                cache.Models = [.. models];
+                await load(cache, cancellationToken);
             }
 
-            return [.. cache.Models]; // Return a copy to prevent cache mutation
+            return [.. read(cache)!]; // Return a copy to prevent cache mutation
         }
         finally
         {
-            cache.Lock.Release();
+            cacheLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Fetches <c>models.list</c> once under <see cref="ModelsCache.CatalogLock"/> and fills both cached lists.
+    /// With a custom <see cref="ClientModelOptions.OnListModels"/> handler, the handler stays the source of chat
+    /// models, which are written only under <see cref="ModelsCache.CustomModelsLock"/>.
+    /// </summary>
+    private async Task FetchModelCatalogAsync(ModelsCache cache, CancellationToken cancellationToken)
+    {
+        var connection = await EnsureConnectedAsync(cancellationToken);
+        var response = await InvokeRpcAsync<ModelList>(
+            connection.Rpc, "models.list", [], cancellationToken);
+        cache.DecisionModels = response.DecisionModels is { } decisionModels ? [.. decisionModels] : [];
+        if (_onListModels is null)
+        {
+            cache.Models ??= [.. response.Models];
         }
     }
 

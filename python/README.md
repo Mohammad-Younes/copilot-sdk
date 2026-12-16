@@ -260,6 +260,7 @@ asyncio.run(main())
 - ✅ Type hints throughout
 - ✅ Async/await native
 - ✅ Async context manager support for automatic resource cleanup
+- ✅ Decision models (experimental): `client.list_decision_models()` and `client.decisions.ask()`; see [Decision models](../docs/features/decision-models.md)
 
 ### Skill providers (experimental)
 
@@ -418,7 +419,7 @@ Grouped create/resume RPC payloads require protocol 4 runtimes.
 - `session_fs` (dict | None): Connection-level session filesystem provider configuration. To let `view` read provider-only images, set `capabilities.binary` to `True` and return a provider implementing `SessionFsBinaryProvider` (`read_file_bytes(path)` and `write_file_bytes(path, content, mode=None)`) from `state.create_session_fs_provider`; image reads do not fall back to local files. Binary reads and writes are limited to 50,330,880 raw bytes (approximately 48 MiB); larger results return a filesystem error before encoding or decoding.
 - `resolve_session_fs_provider` (callable | None): Resolves filesystem callbacks for unopened sessions, including fork destinations. Requires `session_fs`. For example, use `resolve_session_fs_provider=lambda session_id: MyProvider(session_id)`. The resolver and `state.create_session_fs_provider` must use the same storage for each ID. Other callback groups do not use this resolver.
 - `runtime.session_idle_timeout_seconds` (int | None): Server-wide session idle timeout in seconds. Set to `None` or `0` to disable.
-- `models.on_list_models` (callable | None): Custom handler for `list_models()`. When provided, the handler is called instead of querying the runtime.
+- `models.on_list_models` (callable | None): Custom handler for `list_models()`. When provided, the handler is called instead of querying the runtime. `list_decision_models()` still queries the runtime.
 - `mode` (str, required): Select `"coding-agent"` for CLI-like behavior or `"empty"` to opt into features explicitly.
 
 **RuntimeConnection variants:**
@@ -1555,7 +1556,7 @@ Install with telemetry extras: `pip install "microsoft-copilot-sdk[telemetry]"` 
 
 A `permissions.on_request` handler is optional when you create or resume a session. When provided, it is called before the agent executes each tool (file writes, shell commands, custom tools, etc.) and returns a decision. When omitted, this client doesn't handle permission requests; if no other connected client does, the runtime denies requests that need approval with `user-not-available` and doesn't emit `permission.requested`. To leave requests pending for later resolution with the pending permission RPC, provide a handler that returns `PermissionNoResult()`.
 
-Callbacks receive optional derived prompt context as `invocation["prompt_request"]`, matching `PermissionRequestedData.prompt_request`. The raw request's `managed_approval_required` remains managed-policy provenance and enforces one-shot restrictions. Only derived `interaction.commands`, `read`, `write`, `url`, and `workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative.
+Callbacks receive runtime-computed approval policy fields on `invocation`: `requires_human_approval`, `can_accept_assisted_approval`, and `host_auto_approval_allowed` (backed by `PermissionRequestedData.approval_policy`, with a conservative fallback for older runtimes), plus optional derived prompt context as `invocation["prompt_request"]`. Return `accept_assisted_approval()` when `invocation.get("can_accept_assisted_approval")` is `True` to record Assisted Permissions attribution (`source="assisted_approval"`) for telemetry and audit clarity; for automated host-policy approvals when `host_auto_approval_allowed` is `True`, use `create_attributed_permission_result(..., PermissionDecisionContext(source=PermissionDecisionSource.HOST_POLICY, ...))` (an unattributed approval is recorded as a user decision).
 
 ### Approve All (simplest)
 
@@ -1574,14 +1575,16 @@ When `github.fetch_managed_settings` is true for the session, `approve_all` rais
 
 ### Custom Permission Handler
 
-Provide your own function to inspect each request and apply custom logic (sync or async). Check `managed_approval_required` before any automatic approval:
+Provide your own function to inspect each request and apply custom logic (sync or async). Check `invocation.get("requires_human_approval")` and `invocation.get("can_accept_assisted_approval")` before applying host auto-approval:
 
 ```python
 from copilot import (
+    AttributedPermissionResult,
     CopilotClient,
     PermissionNoResult,
     PermissionRequest,
     PermissionRequestResult,
+    accept_assisted_approval,
 )
 from copilot.rpc import (
     PermissionDecisionApproveOnce,
@@ -1593,18 +1596,20 @@ from copilot.session_events import PermissionRequestShell
 
 def on_permission_request(
     request: PermissionRequest, invocation: PermissionInvocation
-) -> PermissionRequestResult:
-    if getattr(request, "managed_approval_required", False) is True:
-        return PermissionNoResult()
-
-    # ``PermissionRequest`` is a discriminated union — pattern-match on
-    # the variant class to access the per-kind fields.
+) -> PermissionRequestResult | AttributedPermissionResult:
+    # Apply application-specific denials before any automatic approval.
     match request:
         case PermissionRequestShell(full_command_text=cmd):
-            # Deny shell commands
             return PermissionDecisionReject(feedback=f"Shell denied: {cmd}")
         case _:
-            return PermissionDecisionApproveOnce()
+            pass
+
+    if invocation.get("requires_human_approval", True):
+        return PermissionNoResult()
+    if invocation.get("can_accept_assisted_approval"):
+        return accept_assisted_approval()
+
+    return PermissionDecisionApproveOnce()
 
 
 async with CopilotClient(mode="coding-agent") as client:
@@ -1618,16 +1623,24 @@ Async handlers are also supported:
 ```python
 import asyncio
 
-from copilot import PermissionNoResult, PermissionRequest, PermissionRequestResult
+from copilot import (
+    AttributedPermissionResult,
+    PermissionNoResult,
+    PermissionRequest,
+    PermissionRequestResult,
+    accept_assisted_approval,
+)
 from copilot.rpc import PermissionDecisionApproveOnce
 from copilot.session import PermissionInvocation
 
 
 async def on_permission_request(
     request: PermissionRequest, invocation: PermissionInvocation
-) -> PermissionRequestResult:
-    if getattr(request, "managed_approval_required", False) is True:
+) -> PermissionRequestResult | AttributedPermissionResult:
+    if invocation.get("requires_human_approval", True):
         return PermissionNoResult()
+    if invocation.get("can_accept_assisted_approval"):
+        return accept_assisted_approval()
 
     # Simulate an async approval check (e.g., prompting a user over a network)
     await asyncio.sleep(0)

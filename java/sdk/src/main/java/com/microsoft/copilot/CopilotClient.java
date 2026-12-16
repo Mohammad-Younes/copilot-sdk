@@ -61,11 +61,12 @@ import com.microsoft.copilot.rpc.DeleteSessionResponse;
 import com.microsoft.copilot.rpc.GetAuthStatusResponse;
 import com.microsoft.copilot.rpc.GetLastSessionIdResponse;
 import com.microsoft.copilot.rpc.GetSessionMetadataResponse;
-import com.microsoft.copilot.rpc.GetModelsResponse;
 import com.microsoft.copilot.rpc.GetStatusResponse;
 import com.microsoft.copilot.rpc.ListSessionsResponse;
 import com.microsoft.copilot.rpc.MemoryConfiguration;
 import com.microsoft.copilot.generated.rpc.Model;
+import com.microsoft.copilot.generated.rpc.ModelsListResult;
+import com.microsoft.copilot.generated.rpc.DecisionModelInfo;
 import com.microsoft.copilot.rpc.PingResponse;
 import com.microsoft.copilot.rpc.ResumeSessionOptions;
 import com.microsoft.copilot.rpc.ResumeSessionResponse;
@@ -159,10 +160,23 @@ public final class CopilotClient implements AutoCloseable {
     private final String effectiveConnectionToken;
     private final Runnable closeHook;
     private volatile ModelsCache modelsCache = new ModelsCache();
+    private final CopilotDecisions decisions = new CopilotDecisions(
+            params -> ensureConnected().thenCompose(connection -> connection.serverRpc().decisions.ask(params)));
 
+    /**
+     * Cached model lists for one connection lifecycle.
+     * <p>
+     * {@code catalogTail} serializes {@code models.list} fetches, which fill both
+     * lists. {@code handlerTail} separately serializes calls to a custom
+     * {@code onListModels} handler, so a handler can await
+     * {@link #listDecisionModels()} without waiting on its own lock.
+     */
     private static final class ModelsCache {
         private volatile List<Model> models;
-        private final AtomicReference<CompletableFuture<Void>> fetchTail = new AtomicReference<>(
+        private volatile List<DecisionModelInfo> decisionModels;
+        private final AtomicReference<CompletableFuture<Void>> catalogTail = new AtomicReference<>(
+                CompletableFuture.completedFuture(null));
+        private final AtomicReference<CompletableFuture<Void>> handlerTail = new AtomicReference<>(
                 CompletableFuture.completedFuture(null));
     }
 
@@ -2101,7 +2115,10 @@ public final class CopilotClient implements AutoCloseable {
     }
 
     /**
-     * Lists available models with their metadata.
+     * Lists available conversation models with their metadata.
+     * <p>
+     * Decision models, which answer {@code decisions.ask} questions rather than
+     * chat, are not included; use {@link #listDecisionModels()} for those.
      * <p>
      * The returned {@code auto} model carries no routing tiers. Its Auto routing
      * preferences, including the Copilot Fusion tiers, are in the {@code auto()}
@@ -2128,39 +2145,93 @@ public final class CopilotClient implements AutoCloseable {
         // If a custom handler is configured, use it instead of querying the CLI server
         var onListModels = options.getModels().getOnListModels();
         if (onListModels != null) {
-            return loadModels(cache, onListModels);
+            return readModelsCache(cache.handlerTail, () -> cache.models,
+                    () -> onListModels.get().thenAccept(models -> cache.models = new ArrayList<>(models)));
         }
 
-        return ensureConnected().thenCompose(connection -> loadModels(cache, () -> connection.rpc
-                .invoke("models.list", Map.of(), GetModelsResponse.class).thenApply(GetModelsResponse::getModels)));
+        return ensureConnected().thenCompose(connection -> readModelsCache(cache.catalogTail, () -> cache.models,
+                () -> fetchModelCatalog(connection, cache)));
     }
 
     /**
-     * Fills the models cache with {@code fetch}, one call at a time.
+     * Lists the decision models that {@link #getDecisions()} can use.
      * <p>
-     * Each call waits for the previous one to finish, as if it held a lock across
-     * the fetch: a call that waited for a successful fetch is served from the
-     * cache, and after a failed fetch the next waiting call retries.
+     * Decision models answer yes/no, pick-one, and rating questions; they cannot
+     * run a chat session, so {@link #listModels()} does not return them. The list
+     * is empty when the decisions feature is disabled or the account has no
+     * decision models.
+     * <p>
+     * Always queries the runtime, even when an {@code onListModels} handler is set,
+     * and may be called from inside that handler. Without a handler, results share
+     * {@link #listModels()}' cache: one {@code models.list} response fills both
+     * lists. Results are cleared when the client disconnects. Starts the client if
+     * needed.
+     *
+     * @return a future that resolves with a list of available decision models
+     * @see DecisionModelInfo
      */
-    private CompletableFuture<List<Model>> loadModels(ModelsCache cache,
-            Supplier<CompletableFuture<List<Model>>> fetch) {
+    @CopilotExperimental
+    public CompletableFuture<List<DecisionModelInfo>> listDecisionModels() {
+        ModelsCache cache = modelsCache;
+        List<DecisionModelInfo> cached = cache.decisionModels;
+        if (cached != null) {
+            return CompletableFuture.completedFuture(new ArrayList<>(cached));
+        }
+        return ensureConnected().thenCompose(connection -> readModelsCache(cache.catalogTail,
+                () -> cache.decisionModels, () -> fetchModelCatalog(connection, cache)));
+    }
+
+    /**
+     * Returns the API for asking decision models questions about shared context.
+     *
+     * @return the decisions API
+     * @see CopilotDecisions#ask(com.microsoft.copilot.generated.rpc.DecisionsAskParams)
+     */
+    @CopilotExperimental
+    public CopilotDecisions getDecisions() {
+        return decisions;
+    }
+
+    /**
+     * Fetches {@code models.list} once and fills both cached lists. With a custom
+     * {@code onListModels} handler, the handler stays the source of chat models.
+     */
+    private CompletableFuture<Void> fetchModelCatalog(Connection connection, ModelsCache cache) {
+        return connection.rpc.invoke("models.list", Map.of(), ModelsListResult.class).thenAccept(response -> {
+            List<DecisionModelInfo> decisionModels = response.decisionModels();
+            cache.decisionModels = decisionModels == null ? new ArrayList<>() : new ArrayList<>(decisionModels);
+            if (options.getModels().getOnListModels() == null && cache.models == null) {
+                List<Model> models = response.models();
+                cache.models = models == null ? new ArrayList<>() : new ArrayList<>(models);
+            }
+        });
+    }
+
+    /**
+     * Returns a copy of one cached list, filling it with {@code load} on a miss,
+     * one call at a time per {@code tail}.
+     * <p>
+     * Each call waits for the previous one on the same tail to finish, as if it
+     * held a lock across the fetch: a call that waited for a successful fetch is
+     * served from the cache, and after a failed fetch the next waiting call
+     * retries.
+     */
+    private static <T> CompletableFuture<List<T>> readModelsCache(AtomicReference<CompletableFuture<Void>> tail,
+            Supplier<List<T>> read, Supplier<CompletableFuture<Void>> load) {
         var finished = new CompletableFuture<Void>();
-        CompletableFuture<Void> previous = cache.fetchTail.getAndSet(finished);
-        CompletableFuture<List<Model>> models = previous.thenCompose(ignored -> {
-            List<Model> cached = cache.models;
+        CompletableFuture<Void> previous = tail.getAndSet(finished);
+        CompletableFuture<List<T>> result = previous.thenCompose(ignored -> {
+            List<T> cached = read.get();
             if (cached != null) {
                 return CompletableFuture.completedFuture(cached);
             }
-            return fetch.get().thenApply(fetched -> {
-                cache.models = fetched;
-                return fetched;
-            });
+            return load.get().thenApply(loaded -> read.get());
         });
         // Release the next call from this internal future, so a caller cancelling its
         // own copy cannot let the next call start a second fetch. Dispatch the release
         // independently so queued callbacks can join this result, and failure callbacks
         // can synchronously retry, without blocking result publication.
-        return models.whenComplete((result, error) -> finished.completeAsync(() -> null)).thenApply(ArrayList::new);
+        return result.whenComplete((loaded, error) -> finished.completeAsync(() -> null)).thenApply(ArrayList::new);
     }
 
     /**

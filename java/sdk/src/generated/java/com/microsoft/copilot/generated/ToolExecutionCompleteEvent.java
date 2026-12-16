@@ -70,8 +70,11 @@ public final class ToolExecutionCompleteEvent extends SessionEvent {
         @JsonProperty("turnId") String turnId,
         /** Tool definition metadata, present for MCP tools with MCP Apps support */
         @JsonProperty("toolDescription") ToolExecutionCompleteToolDescription toolDescription,
-        /** Whether this tool execution ran inside a sandbox container */
+        /** Whether sandboxing was enabled for the session when this tool call completed. Describes the session, not this call: it does not mean the call ran in a sandbox. See `sandboxEnforcement` for what the call reported. */
         @JsonProperty("sandboxed") Boolean sandboxed,
+        /** Experimental. What this tool call reported to the sandbox decision stream. Present on live completions whenever the session's sandbox was enabled or the call reported a decision; absent when nothing observed the call, such as a completion recovered on resume. */
+        @CopilotExperimental
+        @JsonProperty("sandboxEnforcement") ToolExecutionCompleteSandboxEnforcement sandboxEnforcement,
         /** Experimental shell completion facts captured before the persisted result contents are stripped. */
         @CopilotExperimental
         @JsonProperty("shellExecution") ToolExecutionCompleteShellExecution shellExecution,
@@ -120,6 +123,7 @@ public final class ToolExecutionCompleteEvent extends SessionEvent {
             private String turnId;
             private ToolExecutionCompleteToolDescription toolDescription;
             private Boolean sandboxed;
+            private ToolExecutionCompleteSandboxEnforcement sandboxEnforcement;
             private ToolExecutionCompleteShellExecution shellExecution;
             private List<ToolExecutionCompleteFileEdit> fileEdits;
             private FusionAttribution fusion;
@@ -304,6 +308,18 @@ public final class ToolExecutionCompleteEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code sandboxEnforcement} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            @com.microsoft.copilot.CopilotExperimental
+            public Builder sandboxEnforcement(ToolExecutionCompleteSandboxEnforcement value) {
+                this.sandboxEnforcement = value;
+                return this;
+            }
+
+            /**
              * Sets the {@code shellExecution} property.
              * @param value the property value
              * @return this builder
@@ -350,7 +366,7 @@ public final class ToolExecutionCompleteEvent extends SessionEvent {
                 if (success == null) throw new IllegalStateException("Missing required property: success");
                 java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
                 if ($presence6 && mcpMeta == null) $explicitNulls.add("mcpMeta");
-                return new ToolExecutionCompleteEventData(causalDependencies, programToolCallId, toolCallId, success, model, toolUsage, mcpMeta, interactionId, rte, isUserRequested, result, error, toolTelemetry, turnId, toolDescription, sandboxed, shellExecution, fileEdits, fusion, $explicitNulls);
+                return new ToolExecutionCompleteEventData(causalDependencies, programToolCallId, toolCallId, success, model, toolUsage, mcpMeta, interactionId, rte, isUserRequested, result, error, toolTelemetry, turnId, toolDescription, sandboxed, sandboxEnforcement, shellExecution, fileEdits, fusion, $explicitNulls);
             }
         }
 
@@ -370,7 +386,7 @@ public final class ToolExecutionCompleteEvent extends SessionEvent {
                 if (!tree.isObject()) return context.reportInputMismatch(ToolExecutionCompleteEventData.class, "Expected a JSON object");
                 java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
                 if (tree.has("mcpMeta") && tree.get("mcpMeta").isNull()) $explicitNulls.add("mcpMeta");
-                return new ToolExecutionCompleteEventData(readProperty(context, tree, "causalDependencies", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "programToolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "success", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "model", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolUsage", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionUsage>() {}), readProperty(context, tree, "mcpMeta", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "interactionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "rte", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isUserRequested", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "result", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteResult>() {}), readProperty(context, tree, "error", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteError>() {}), readProperty(context, tree, "toolTelemetry", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}), readProperty(context, tree, "turnId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolDescription", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteToolDescription>() {}), readProperty(context, tree, "sandboxed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "shellExecution", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteShellExecution>() {}), readProperty(context, tree, "fileEdits", new com.fasterxml.jackson.core.type.TypeReference<List<ToolExecutionCompleteFileEdit>>() {}), readProperty(context, tree, "fusion", new com.fasterxml.jackson.core.type.TypeReference<FusionAttribution>() {}), $explicitNulls);
+                return new ToolExecutionCompleteEventData(readProperty(context, tree, "causalDependencies", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "programToolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolCallId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "success", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "model", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolUsage", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionUsage>() {}), readProperty(context, tree, "mcpMeta", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "interactionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "rte", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "isUserRequested", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "result", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteResult>() {}), readProperty(context, tree, "error", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteError>() {}), readProperty(context, tree, "toolTelemetry", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}), readProperty(context, tree, "turnId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "toolDescription", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteToolDescription>() {}), readProperty(context, tree, "sandboxed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "sandboxEnforcement", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteSandboxEnforcement>() {}), readProperty(context, tree, "shellExecution", new com.fasterxml.jackson.core.type.TypeReference<ToolExecutionCompleteShellExecution>() {}), readProperty(context, tree, "fileEdits", new com.fasterxml.jackson.core.type.TypeReference<List<ToolExecutionCompleteFileEdit>>() {}), readProperty(context, tree, "fusion", new com.fasterxml.jackson.core.type.TypeReference<FusionAttribution>() {}), $explicitNulls);
             }
 
             private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

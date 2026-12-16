@@ -16,6 +16,7 @@ import type {
     AgentModelPolicy,
     AttachmentExtensionContext as GeneratedExtensionContextAttachment,
     AutoTier,
+    PermissionApprovalPolicy,
     PermissionMode,
     PermissionRequest as GeneratedPermissionRequest,
     PermissionRequestedData as GeneratedPermissionRequestedData,
@@ -123,10 +124,15 @@ export type {
     ConnectorContinueRequest,
     ConnectorDisconnectResult,
     ConnectorMcpStatus,
+    ConnectorPayerSelectionRequirement,
     ConnectorReconcileRequest,
     ConnectorRuntimeStatus,
     ConnectorSessionAccount,
     ConnectorSessionAccountResult,
+    ConnectorSsoOwner,
+    ConnectorSsoOwnerType,
+    ConnectorSsoRecovery,
+    ConnectorSsoRequirement,
     ConnectorStatus,
     ExtensionLaunchProfile,
     ExtensionLaunchProviderResolveRequest,
@@ -1606,10 +1612,12 @@ import type { PermissionDecisionRequest, PermissionDecisionContext } from "./gen
  * `fileName`/`diff`, mcp `toolName`/`args`).
  *
  * On the raw `permissionRequest`, `managedApprovalRequired` preserves managed
- * policy provenance and one-shot restrictions. To determine whether a human
- * response is still required, hosts should prefer
- * `event.data.promptRequest?.managedApprovalRequired` when `promptRequest` is
- * present, and fall back to the raw marker for older runtimes.
+ * policy provenance and one-shot restrictions. To decide whether a human
+ * response is required or Assisted approval can settle the request, prefer
+ * `invocation.requiresHumanApproval`, `invocation.canAcceptAssistedApproval`,
+ * and `invocation.hostAutoApprovalAllowed` (backed by `event.data.approvalPolicy`,
+ * with a fail-closed fallback for older runtimes) and return
+ * {@link acceptAssistedApproval} when accepting an Assisted recommendation.
  */
 export type PermissionRequest = GeneratedPermissionRequest & {
     readonly managedApprovalRequired?: boolean;
@@ -1670,6 +1678,74 @@ export function createAttributedPermissionResult(
 ): AttributedPermissionResult {
     const inner = isAttributedPermissionResult(result) ? result.result : result;
     return { kind: "attributed", result: inner, decisionContext };
+}
+
+/**
+ * One-shot permission approval explicitly attributed to Assisted Permissions
+ * (`source: "assisted_approval"`).
+ *
+ * Return this from a {@link PermissionHandler} when
+ * `invocation.canAcceptAssistedApproval` is `true` to record Assisted
+ * attribution and telemetry cleanly. `responseCapability` is omitted because
+ * the helper does not know whether the host can prompt interactively.
+ */
+export function acceptAssistedApproval(): AttributedPermissionResult {
+    return createAttributedPermissionResult(
+        { kind: "approve-once" },
+        {
+            source: "assisted_approval",
+            surface: "sdk",
+            outcome: "auto_approved",
+        }
+    );
+}
+
+function isTruthyPolicyFlag(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== false;
+}
+
+/**
+ * Resolves the effective approval policy for a permission request, preferring
+ * the runtime-computed `approvalPolicy` when present and falling back
+ * conservatively for older runtimes that omit it (`canAcceptAssistedApproval: false`,
+ * `hostAutoApprovalAllowed: !managed && !sandboxBypass`).
+ * @internal
+ */
+export function resolvePermissionApprovalPolicy(
+    request: PermissionRequest,
+    promptRequest?: PermissionRequestedData["promptRequest"],
+    approvalPolicy?: PermissionApprovalPolicy | null
+): PermissionApprovalPolicy {
+    if (approvalPolicy !== undefined) {
+        if (approvalPolicy === null || typeof approvalPolicy !== "object") {
+            return {
+                hostAutoApprovalAllowed: false,
+                canAcceptAssistedApproval: false,
+            };
+        }
+        return {
+            hostAutoApprovalAllowed: approvalPolicy.hostAutoApprovalAllowed === true,
+            canAcceptAssistedApproval: approvalPolicy.canAcceptAssistedApproval === true,
+        };
+    }
+    if (request === null || request === undefined || typeof request !== "object") {
+        return {
+            hostAutoApprovalAllowed: false,
+            canAcceptAssistedApproval: false,
+        };
+    }
+    const rawRecord = request as unknown as Record<string, unknown>;
+    const promptRecord = promptRequest as unknown as Record<string, unknown> | undefined;
+    const managed =
+        isTruthyPolicyFlag(rawRecord.managedApprovalRequired) ||
+        isTruthyPolicyFlag(promptRecord?.managedApprovalRequired);
+    const sandboxBypass =
+        isTruthyPolicyFlag(rawRecord.requestSandboxBypass) ||
+        isTruthyPolicyFlag(promptRecord?.requestSandboxBypass);
+    return {
+        hostAutoApprovalAllowed: !managed && !sandboxBypass,
+        canAcceptAssistedApproval: false,
+    };
 }
 
 /**
@@ -1736,6 +1812,23 @@ export interface PermissionHandlerInvocation {
     /** Program invocation owning this permission request; absent for ordinary requests. */
     programToolCallId?: string;
     /**
+     * Whether the host may approve this request using its own non-human policy
+     * without asking a human. `false` when enterprise managed policy or
+     * sandbox-bypass escalation forbids host auto-approval.
+     */
+    hostAutoApprovalAllowed?: boolean;
+    /**
+     * Whether the host may approve this request by returning
+     * {@link acceptAssistedApproval} without asking a human. `true` only when
+     * Assisted Permissions recommended `approve` and policy permits Assisted
+     * settlement.
+     */
+    canAcceptAssistedApproval?: boolean;
+    /**
+     * Whether a human decision is required (`!hostAutoApprovalAllowed && !canAcceptAssistedApproval`).
+     */
+    requiresHumanApproval?: boolean;
+    /**
      * Canonical runtime-owned Assisted Permissions assessment.
      *
      * This explains the assisted review only; `permission.completed` remains
@@ -1756,10 +1849,9 @@ export interface PermissionHandlerInvocation {
     /**
      * Derived user-facing prompt context when supplied by the runtime.
      *
-     * Managed requests retain their raw `managedApprovalRequired` marker. Only
-     * standard prompt kinds (`commands`, `read`, `write`, `url`, and
-     * `workflow`) can clear that human requirement after Assisted approval.
-     * For missing or other prompt kinds, keep the raw marker authoritative.
+     * Use `requiresHumanApproval`, `canAcceptAssistedApproval`, and
+     * `hostAutoApprovalAllowed` to decide how a request may be settled without
+     * inspecting raw vs. derived `managedApprovalRequired` fields.
      */
     promptRequest?: PermissionRequestedData["promptRequest"];
 }

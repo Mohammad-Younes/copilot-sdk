@@ -12,23 +12,18 @@ fn digest_hex(digest: [u8; 32]) -> String {
 }
 
 #[test]
-fn archive_digest_matches_independent_empty_and_nonempty_known_answers() {
+fn archive_digest_matches_independent_known_answers() {
+    let multiblock: Vec<u8> = (0..131_073).map(|index| (index * 53) as u8).collect();
     for (data, expected) in [
         (
             b"".as_slice(),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         ),
         (b"abc".as_slice(), ABC_DIGEST),
+        (multiblock.as_slice(), MULTIBLOCK_DIGEST),
     ] {
-        let actual = sha256(data);
-        assert_eq!(digest_hex(actual), expected);
+        assert_eq!(digest_hex(sha256(data)), expected);
     }
-}
-
-#[test]
-fn archive_digest_matches_independent_multiblock_digest() {
-    let data: Vec<u8> = (0..131_073).map(|index| (index * 53) as u8).collect();
-    assert_eq!(digest_hex(sha256(&data)), MULTIBLOCK_DIGEST);
 }
 
 #[cfg(windows)]

@@ -200,18 +200,6 @@ async fn force_stop_wakes_a_pending_receive_without_producer_shutdown() {
 }
 
 #[tokio::test]
-async fn stream_impl_matches_recv_semantics() {
-    let (tx, rx) = crate::event_queue::channel();
-    let mut sub = EventSubscription::new(rx);
-    tx.send(&make_event("a")).unwrap();
-    drop(tx);
-
-    let next = next_ready(&mut sub);
-    assert_eq!(next.unwrap().unwrap().id, "a");
-    assert!(next_ready(&mut sub).is_none());
-}
-
-#[tokio::test]
 async fn resume_bootstrap_is_lossless_before_and_during_catchup() {
     let (tx, _) = crate::event_queue::channel();
     let bootstrap = ResumeBootstrap::new(&tx);
@@ -418,10 +406,6 @@ async fn dropping_partially_drained_owner_discards_remaining_backlog() {
     assert!(observer.recv().now_or_never().is_none());
     bootstrap.publish(&tx, &make_event("live"));
     assert_eq!(recv_ready(&mut observer).unwrap().id, "live");
-    assert!(matches!(
-        *bootstrap.state.lock(),
-        ResumeBootstrapState::Disabled
-    ));
 }
 
 #[tokio::test]

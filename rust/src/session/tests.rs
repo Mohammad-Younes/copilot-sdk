@@ -555,55 +555,29 @@ fn response_params_suppressed_for_no_result() {
 }
 
 #[test]
-fn permission_request_data_preserves_managed_flag_when_other_fields_are_malformed() {
-    let data = permission_request_data(
-        &json!({
-            "requestId": "permission-1",
-            "permissionRequest": {
-                "kind": "read",
-                "managedApprovalRequired": true,
-                "toolCallId": 42
-            }
-        }),
-        false,
-    );
-
-    assert_eq!(data.managed_approval_required, Some(true));
-    assert_eq!(data.extra["requestId"], "permission-1");
-}
-
-#[test]
-fn permission_request_data_fails_closed_for_malformed_managed_flag() {
-    let data = permission_request_data(
-        &json!({
-            "requestId": "permission-1",
-            "permissionRequest": {
-                "kind": "read",
-                "managedApprovalRequired": "yes",
-                "path": "/workspace/file.txt"
-            }
-        }),
-        false,
-    );
-
-    assert_eq!(data.managed_approval_required, Some(true));
-}
-
-#[test]
-fn permission_request_data_preserves_valid_false_managed_flag() {
-    let data = permission_request_data(
-        &json!({
-            "requestId": "permission-1",
-            "permissionRequest": {
-                "kind": "read",
-                "managedApprovalRequired": false,
-                "path": "/workspace/file.txt"
-            }
-        }),
-        false,
-    );
-
-    assert_eq!(data.managed_approval_required, Some(false));
+fn permission_request_data_fails_closed_on_malformed_managed_flag() {
+    for (request, expected) in [
+        // Other malformed fields must not drop a valid managed flag.
+        (
+            json!({"kind": "read", "managedApprovalRequired": true, "toolCallId": 42}),
+            true,
+        ),
+        (
+            json!({"kind": "read", "managedApprovalRequired": "yes", "path": "/f"}),
+            true,
+        ),
+        (
+            json!({"kind": "read", "managedApprovalRequired": false, "path": "/f"}),
+            false,
+        ),
+    ] {
+        let data = permission_request_data(
+            &json!({"requestId": "permission-1", "permissionRequest": request}),
+            false,
+        );
+        assert_eq!(data.managed_approval_required, Some(expected), "{request}");
+        assert_eq!(data.extra["requestId"], "permission-1");
+    }
 }
 
 #[test]

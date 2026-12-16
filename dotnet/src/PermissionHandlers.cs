@@ -44,4 +44,61 @@ public static class PermissionHandler
                 or "extension-launch"
                 or "extension-env-access");
     }
+
+    internal static PermissionApprovalPolicy ResolveApprovalPolicy(
+        PermissionRequest request,
+        PermissionPromptRequest? promptRequest = null,
+        PermissionApprovalPolicy? approvalPolicy = null)
+    {
+        if (approvalPolicy is not null)
+        {
+            return new PermissionApprovalPolicy
+            {
+                HostAutoApprovalAllowed = approvalPolicy.HostAutoApprovalAllowed,
+                CanAcceptAssistedApproval = approvalPolicy.CanAcceptAssistedApproval,
+            };
+        }
+
+        if (request is null)
+        {
+            return new PermissionApprovalPolicy
+            {
+                HostAutoApprovalAllowed = false,
+                CanAcceptAssistedApproval = false,
+            };
+        }
+
+        var rawManaged = RequiresManagedApproval(request);
+        var sandboxBypass = request switch
+        {
+            PermissionRequestShell s => s.RequestSandboxBypass is true,
+            PermissionRequestRead r => r.RequestSandboxBypass is true,
+            PermissionRequestWrite w => w.RequestSandboxBypass is true,
+            PermissionRequestUrl u => u.RequestSandboxBypass is true,
+            _ => false,
+        };
+
+        var promptManaged = promptRequest switch
+        {
+            PermissionPromptRequestCommands c => c.ManagedApprovalRequired is true,
+            PermissionPromptRequestRead r => r.ManagedApprovalRequired is true,
+            PermissionPromptRequestWrite w => w.ManagedApprovalRequired is true,
+            PermissionPromptRequestUrl u => u.ManagedApprovalRequired is true,
+            PermissionPromptRequestWorkflow wf => wf.ManagedApprovalRequired is true,
+            not null when promptRequest.GetType() == typeof(PermissionPromptRequest) => true,
+            _ => false,
+        };
+        sandboxBypass = sandboxBypass || promptRequest switch
+        {
+            PermissionPromptRequestCommands c => c.RequestSandboxBypass is true,
+            PermissionPromptRequestUrl u => u.RequestSandboxBypass is true,
+            _ => false,
+        };
+        var managed = rawManaged || promptManaged;
+        return new PermissionApprovalPolicy
+        {
+            HostAutoApprovalAllowed = !managed && !sandboxBypass,
+            CanAcceptAssistedApproval = false,
+        };
+    }
 }

@@ -653,67 +653,10 @@ async fn deeply_nested_messages_fail_only_their_own_operation() {
 
 /// The CLI answers a frame it could not identify with an error whose `id` is
 /// null, as an older CLI did for a request its parser refused for its nesting
-/// depth (#24583). That request's caller gets the CLI's rejection instead of
-/// waiting forever, and the connection keeps serving the next request.
-#[tokio::test]
-async fn null_id_error_fails_the_pending_request_and_keeps_the_connection() {
-    let (client_write, mut server_read) = duplex(4096);
-    let (mut server_write, client_read) = duplex(4096);
-    let (notification_tx, _) = mpsc::unbounded_channel();
-    let (request_tx, _) = mpsc::unbounded_channel();
-    let client = JsonRpcClient::new(client_write, client_read, notification_tx, request_tx);
-
-    let server_task = tokio::spawn(async move {
-        // The CLI reads the request but cannot identify it.
-        read_framed(&mut server_read).await;
-        write_framed(
-            &mut server_write,
-            br#"{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"recursion limit exceeded at line 1 column 513"}}"#,
-        )
-        .await;
-        let request: JsonRpcRequest =
-            serde_json::from_slice(&read_framed(&mut server_read).await).unwrap();
-        let response = serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": request.id,
-            "result": {"name": "still connected"}
-        });
-        write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-    });
-
-    let error = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        client.send_request("session.send", None),
-    )
-    .await
-    .expect("the rejected request completes")
-    .unwrap_err();
-    assert_eq!(
-        error.kind(),
-        &ErrorKind::Protocol(ProtocolErrorKind::UncorrelatedRejection {
-            code: -32700,
-            message: "recursion limit exceeded at line 1 column 513".to_string(),
-        })
-    );
-    assert!(!error.is_transport_failure());
-
-    let response = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        client.send_request("models.list", None),
-    )
-    .await
-    .expect("the next request is answered")
-    .unwrap();
-    assert_eq!(
-        response.result.unwrap()["name"],
-        serde_json::json!("still connected")
-    );
-    server_task.await.unwrap();
-}
-
-/// With several requests pending, a null-id error cannot say which one the CLI
-/// rejected, so every pending request fails with the rejection and none
-/// waits. The rejection repeats the CLI's message without its quoted values.
+/// depth (#24583). With requests pending, a null-id error cannot say which one
+/// the CLI rejected, so every pending request fails with the rejection and none
+/// waits, and the connection keeps serving the next request. The rejection
+/// repeats the CLI's message without its quoted values.
 #[tokio::test]
 async fn null_id_error_fails_every_pending_request() {
     let (client_write, mut server_read) = duplex(4096);
@@ -757,6 +700,7 @@ async fn null_id_error_fails_every_pending_request() {
                 message: "invalid type: string \"…\", expected u64".to_string(),
             })
         );
+        assert!(!error.is_transport_failure());
         assert!(!error.to_string().contains("ghp_secret"), "{error}");
     }
 

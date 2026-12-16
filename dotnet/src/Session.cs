@@ -1218,7 +1218,8 @@ public sealed partial class CopilotSession : IAsyncDisposable
         var invocation = new PermissionInvocation
         {
             SessionId = SessionId,
-            ManagedSettingsEnabled = _managedSettingsEnabled
+            ManagedSettingsEnabled = _managedSettingsEnabled,
+            ApprovalPolicy = PermissionHandler.ResolveApprovalPolicy(request),
         };
 
         var permissionTimestamp = Stopwatch.GetTimestamp();
@@ -1283,6 +1284,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
                             data.RequestId,
                             data.PermissionRequest,
                             data.PromptRequest,
+                            data.ApprovalPolicy,
                             data.AssistedApprovalAssessment,
                             data.CommandSummary,
                             data.ProgramToolCallId,
@@ -1850,6 +1852,7 @@ public sealed partial class CopilotSession : IAsyncDisposable
         string requestId,
         PermissionRequest permissionRequest,
         PermissionPromptRequest? promptRequest,
+        PermissionApprovalPolicy? approvalPolicy,
         AssistedApprovalAssessment? assistedApprovalAssessment,
         string? commandSummary,
         string? programToolCallId,
@@ -1862,6 +1865,8 @@ public sealed partial class CopilotSession : IAsyncDisposable
                 SessionId = SessionId,
                 RequestId = requestId,
                 ManagedSettingsEnabled = _managedSettingsEnabled,
+                ApprovalPolicy = PermissionHandler.ResolveApprovalPolicy(
+                    permissionRequest, promptRequest, approvalPolicy),
                 AssistedApprovalAssessment = assistedApprovalAssessment,
                 CommandSummary = commandSummary,
                 ProgramToolCallId = programToolCallId,

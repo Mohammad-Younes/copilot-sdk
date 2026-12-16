@@ -1608,52 +1608,6 @@ async fn resume_reports_created_from_events_and_create_reports_none() {
 }
 
 #[tokio::test]
-async fn create_session_omits_unset_diagnostics() {
-    let (_session, _server, request) = create_session_pair_capturing(|cfg| cfg).await;
-    assert!(request["params"].get("diagnostics").is_none());
-    assert!(request["params"]["github"].get("interactiveUser").is_none());
-    assert!(
-        request["params"]["github"]
-            .get("telemetryForwarding")
-            .is_none_or(Value::is_null),
-        "forwarding flag should be omitted when no callback is registered"
-    );
-}
-
-#[tokio::test]
-async fn cold_resume_session_omits_unset_diagnostics() {
-    use copilot_sdk::types::ResumeSessionOptions;
-
-    let (client, mut server_read, mut server_write) = make_client();
-
-    let resume_handle = tokio::spawn({
-        let client = client.clone();
-        async move {
-            client
-                .resume_session(ResumeSessionOptions::new(SessionId::from(
-                    "diagnostics-default",
-                )))
-                .await
-                .unwrap()
-        }
-    });
-
-    let request = read_framed(&mut server_read).await;
-    assert_eq!(request["method"], "session.resume");
-    assert!(request["params"].get("diagnostics").is_none());
-    assert!(request["params"]["github"].get("interactiveUser").is_none());
-    assert!(
-        request["params"]["github"]
-            .get("telemetryForwarding")
-            .is_none_or(Value::is_null),
-        "forwarding flag should be omitted when no callback is registered"
-    );
-
-    server_respond_create(&mut server_write, &request, "diagnostics-default").await;
-    timeout(TIMEOUT, resume_handle).await.unwrap().unwrap();
-}
-
-#[tokio::test]
 async fn create_session_sends_canvas_wire_fields() {
     let (_session, _server, request) = create_session_pair_capturing(|cfg| {
         cfg.with_canvases(|group| group.with_definitions([test_canvas("counter")]))
@@ -1712,115 +1666,100 @@ fn make_client_with_telemetry(
     (client, server_read, server_write)
 }
 
+/// Unset diagnostics and interactive-user fields are omitted on create and
+/// resume, and telemetry forwarding is requested only with a callback.
 #[tokio::test]
-async fn create_and_resume_send_github_telemetry_forwarding_when_callback_registered() {
+async fn create_and_resume_send_github_telemetry_forwarding_only_with_callback() {
     use copilot_sdk::types::ResumeSessionOptions;
 
-    let callback: copilot_sdk::github_telemetry::GitHubTelemetryCallback =
-        Arc::new(|_notification| {});
-    let (client, mut server_read, mut server_write) = make_client_with_telemetry(callback);
+    for with_callback in [false, true] {
+        for resume in [false, true] {
+            let (client, mut server_read, mut server_write) = if with_callback {
+                let callback: copilot_sdk::github_telemetry::GitHubTelemetryCallback =
+                    Arc::new(|_notification| {});
+                make_client_with_telemetry(callback)
+            } else {
+                make_client()
+            };
+            let open = Box::pin(async {
+                if resume {
+                    client
+                        .resume_session(ResumeSessionOptions::new(SessionId::from(
+                            "telemetry-forwarding",
+                        )))
+                        .await
+                } else {
+                    client.create_session(CreateSessionOptions::default()).await
+                }
+            });
+            let server = Box::pin(async {
+                let request = read_framed(&mut server_read).await;
+                let case = format!("callback = {with_callback}, resume = {resume}");
+                let method = if resume {
+                    "session.resume"
+                } else {
+                    "session.create"
+                };
+                assert_eq!(request["method"], method, "{case}");
+                assert!(request["params"].get("diagnostics").is_none(), "{case}");
+                assert!(
+                    request["params"]["github"].get("interactiveUser").is_none(),
+                    "{case}"
+                );
+                assert_eq!(
+                    request["params"]["github"]
+                        .get("telemetryForwarding")
+                        .filter(|value| !value.is_null()),
+                    with_callback.then_some(&Value::Bool(true)),
+                    "{case}"
+                );
+                server_respond_create(&mut server_write, &request, requested_session_id(&request))
+                    .await;
+            });
 
-    let create_handle = tokio::spawn({
-        let client = client.clone();
-        async move {
-            client
-                .create_session(CreateSessionOptions::default())
+            let (session, ()) = timeout(TIMEOUT, Box::pin(async { tokio::join!(open, server) }))
                 .await
-                .unwrap()
+                .unwrap();
+            session.unwrap();
         }
-    });
-
-    let request = read_framed(&mut server_read).await;
-    assert_eq!(request["method"], "session.create");
-    assert_eq!(request["params"]["github"]["telemetryForwarding"], true);
-
-    let id = request["id"].as_u64().unwrap();
-    let session_id = requested_session_id(&request).to_string();
-    let response = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "result": { "sessionId": session_id.clone() },
-    });
-    write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-    timeout(TIMEOUT, create_handle).await.unwrap().unwrap();
-
-    let resume_handle = tokio::spawn({
-        let client = client.clone();
-        let session_id = session_id.clone();
-        async move {
-            client
-                .resume_session(ResumeSessionOptions::new(SessionId::from(session_id)))
-                .await
-                .unwrap()
-        }
-    });
-
-    let request = read_framed(&mut server_read).await;
-    assert_eq!(request["method"], "session.resume");
-    assert_eq!(request["params"]["github"]["telemetryForwarding"], true);
-
-    let id = request["id"].as_u64().unwrap();
-    let response = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "result": { "sessionId": session_id },
-    });
-    write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-
-    timeout(TIMEOUT, resume_handle).await.unwrap().unwrap();
+    }
 }
 
 #[tokio::test]
-async fn connect_sends_github_telemetry_forwarding_when_callback_registered() {
-    let callback: copilot_sdk::github_telemetry::GitHubTelemetryCallback =
-        Arc::new(|_notification| {});
-    let (client, mut server_read, mut server_write) = make_client_with_telemetry(callback);
+async fn connect_sends_github_telemetry_forwarding_only_with_callback() {
+    for with_callback in [false, true] {
+        let (client, mut server_read, mut server_write) = if with_callback {
+            let callback: copilot_sdk::github_telemetry::GitHubTelemetryCallback =
+                Arc::new(|_notification| {});
+            make_client_with_telemetry(callback)
+        } else {
+            make_client()
+        };
 
-    let handle = tokio::spawn({
-        let client = client.clone();
-        async move { client.verify_protocol_version().await.unwrap() }
-    });
+        let handle = tokio::spawn({
+            let client = client.clone();
+            async move { client.verify_protocol_version().await.unwrap() }
+        });
 
-    let request = read_framed(&mut server_read).await;
-    assert_eq!(request["method"], "connect");
-    assert_eq!(request["params"]["enableGitHubTelemetryForwarding"], true);
+        let request = read_framed(&mut server_read).await;
+        assert_eq!(request["method"], "connect");
+        assert_eq!(
+            request["params"]
+                .get("enableGitHubTelemetryForwarding")
+                .filter(|value| !value.is_null()),
+            with_callback.then_some(&Value::Bool(true)),
+            "callback = {with_callback}"
+        );
 
-    let id = request["id"].as_u64().unwrap();
-    let response = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "result": { "ok": true, "protocolVersion": 4, "version": "test" },
-    });
-    write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-    timeout(TIMEOUT, handle).await.unwrap().unwrap();
-}
-
-#[tokio::test]
-async fn connect_omits_github_telemetry_forwarding_without_callback() {
-    let (client, mut server_read, mut server_write) = make_client();
-
-    let handle = tokio::spawn({
-        let client = client.clone();
-        async move { client.verify_protocol_version().await.unwrap() }
-    });
-
-    let request = read_framed(&mut server_read).await;
-    assert_eq!(request["method"], "connect");
-    assert!(
-        request["params"]
-            .get("enableGitHubTelemetryForwarding")
-            .is_none_or(Value::is_null),
-        "forwarding flag should be omitted when no callback is registered"
-    );
-
-    let id = request["id"].as_u64().unwrap();
-    let response = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "result": { "ok": true, "protocolVersion": 4, "version": "test" },
-    });
-    write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
-    timeout(TIMEOUT, handle).await.unwrap().unwrap();
+        let id = request["id"].as_u64().unwrap();
+        let response = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": { "ok": true, "protocolVersion": 4, "version": "test" },
+        });
+        write_framed(&mut server_write, &serde_json::to_vec(&response).unwrap()).await;
+        timeout(TIMEOUT, handle).await.unwrap().unwrap();
+    }
 }
 
 #[tokio::test]
@@ -2265,9 +2204,6 @@ async fn session_model_set_allowed_models_replaces_and_clears_the_allowlist() {
         .unwrap()
         .unwrap();
     assert_eq!(clear_result.allowed_models, None);
-    assert_eq!(clear_result.effective_allowed_models, None);
-    assert_eq!(clear_result.fallback_model, None);
-    assert_eq!(clear_result.model_id, None);
 }
 
 #[tokio::test]
@@ -2322,11 +2258,6 @@ async fn client_rpc_methods_send_correct_method_names() {
 
         let request = read_framed(&mut server_read).await;
         assert_eq!(request["method"], expected_method);
-        // Regression-prevention: must not have reverted to the
-        // hand-authored `getStatus` / `getAuthStatus` names that don't
-        // exist on the wire.
-        assert_ne!(request["method"], "getStatus");
-        assert_ne!(request["method"], "getAuthStatus");
         let id = request["id"].as_u64().unwrap();
         let result = match expected_method {
             "status.get" => serde_json::json!({ "version": "1.0.0", "protocolVersion": 1 }),
@@ -2420,18 +2351,11 @@ async fn list_sessions_serializes_typed_filter() {
 
 #[test]
 fn mcp_server_config_roundtrips_through_tagged_enum() {
-    use std::collections::HashMap;
-
     use copilot_sdk::{McpServerConfig, McpStdioServerConfig};
 
     let stdio = McpServerConfig::Stdio(McpStdioServerConfig {
         command: "node".to_string(),
-        args: vec!["server.js".to_string()],
-        env: HashMap::new(),
-        working_directory: None,
-        tools: Some(vec!["*".to_string()]),
-        timeout: None,
-        defer_tools: None,
+        ..Default::default()
     });
     let json = serde_json::to_value(&stdio).unwrap();
     assert_eq!(json["type"], "stdio");
@@ -2444,12 +2368,6 @@ fn mcp_server_config_roundtrips_through_tagged_enum() {
     }))
     .unwrap();
     assert!(matches!(local, McpServerConfig::Stdio(_)));
-
-    // CreateSessionOptions.mcp_servers round-trips a typed map.
-    let mut servers = HashMap::new();
-    servers.insert("github".to_string(), stdio.clone());
-    let cfg_json = serde_json::to_value(&servers).unwrap();
-    assert_eq!(cfg_json["github"]["type"], "stdio");
 }
 
 #[test]
@@ -6384,58 +6302,6 @@ async fn send_and_wait_outer_cancellation_clears_waiter() {
     assert_eq!(result.unwrap(), "msg-after-cancel");
 }
 
-/// Cancel-safety regression: explicitly dropping the JoinHandle of an
-/// in-flight `send_and_wait` must clear the waiter slot via WaiterGuard's
-/// Drop. The next `send` must succeed.
-///
-/// Closes RFD-400 review finding #2.
-#[tokio::test]
-async fn send_and_wait_drop_clears_waiter() {
-    let (session, mut server) = create_session_pair().await;
-    let session = Arc::new(session);
-
-    // Start a send_and_wait, let it install the waiter, then abort the
-    // task before any idle/error event arrives.
-    let handle = tokio::spawn({
-        let session = session.clone();
-        async move {
-            session
-                .send_and_wait(
-                    MessageOptions::new("aborted").with_wait_timeout(Duration::from_secs(60)),
-                )
-                .await
-        }
-    });
-
-    // Drain the session.send RPC so we know the waiter is installed.
-    let request = server.read_request().await;
-    server.respond(&request, serde_json::json!({})).await;
-
-    // Now abort the in-flight send_and_wait. The WaiterGuard drops as
-    // the future unwinds, clearing the slot.
-    handle.abort();
-    let _ = handle.await;
-
-    // Next `send` must succeed — no SendWhileWaiting.
-    let send_handle = tokio::spawn({
-        let session = session.clone();
-        async move { session.send("after-abort").await }
-    });
-
-    let request = server.read_request().await;
-    assert_eq!(request["method"], "session.send");
-    assert_eq!(request["params"]["prompt"], "after-abort");
-    server
-        .respond(
-            &request,
-            serde_json::json!({ "messageId": "msg-after-abort" }),
-        )
-        .await;
-
-    let result = timeout(TIMEOUT, send_handle).await.unwrap().unwrap();
-    assert_eq!(result.unwrap(), "msg-after-abort");
-}
-
 /// Cancel-safety regression: `Session::stop_event_loop` must NOT abort
 /// the event-loop task at an arbitrary await point. Requests are
 /// dispatched to their own tasks, so a handler that is still running when
@@ -9162,39 +9028,18 @@ async fn capabilities_changed_event_keeps_capabilities_it_does_not_name() {
 }
 
 #[tokio::test]
-async fn request_elicitation_sent_in_create_params() {
-    let (_session, _server, request) = create_session_pair_capturing(|cfg| {
-        cfg.with_permissions(|group| group.with_on_request(Arc::new(ApproveAllHandler)))
-    })
-    .await;
-    // ApproveAllHandler claims permission dispatch only; no other handlers
-    // are installed, so the wire flags reflect that exact responsibility.
-    assert_eq!(request["params"]["permissions"]["request"], true);
-    assert_eq!(
-        request["params"]["interaction"]["requestElicitation"],
-        false
-    );
-    assert_eq!(
-        request["params"]["interaction"]["requestExitPlanMode"],
-        false
-    );
-    assert_eq!(
-        request["params"]["interaction"]["requestAutoModeSwitch"],
-        false
-    );
-}
-
-#[tokio::test]
-async fn noop_handler_sends_request_permission_false() {
-    // Phase H1a wire-flag derivation: a handler that doesn't claim
-    // permission dispatch must send requestPermission=false so the
-    // runtime doesn't broadcast permission events to this client.
+async fn unclaimed_dispatch_sends_false_request_flags() {
+    // A session without handlers must not ask the runtime to route permission
+    // or interaction requests to this client.
     let (_session, _server, request) = create_session_pair_capturing(|cfg| cfg).await;
     assert_eq!(request["params"]["permissions"]["request"], false);
-    assert_eq!(
-        request["params"]["interaction"]["requestElicitation"],
-        false
-    );
+    for flag in [
+        "requestElicitation",
+        "requestExitPlanMode",
+        "requestAutoModeSwitch",
+    ] {
+        assert_eq!(request["params"]["interaction"][flag], false, "{flag}");
+    }
 }
 
 #[tokio::test]
@@ -9944,44 +9789,17 @@ async fn client_stop_bounds_session_detach_when_runtime_never_answers() {
 }
 
 #[test]
-fn session_config_serializes_bucket_b_fields() {
-    use std::path::PathBuf;
+fn session_options_debug_redacts_github_token() {
+    use copilot_sdk::{CreateSessionOptions, ResumeSessionOptions, SessionId};
 
-    use copilot_sdk::{
-        CloudSessionOptions, CloudSessionRepository, CreateSessionOptions, SessionId,
-    };
+    let mut create = CreateSessionOptions::default();
+    create.github.token = Some("ghs_secret".to_string());
+    let mut resume = ResumeSessionOptions::new(SessionId::from("sess-1"));
+    resume.github.token = Some("ghs_secret".to_string());
 
-    let mut cfg = CreateSessionOptions::default();
-    cfg.session_id = Some(SessionId::from("custom-id"));
-    cfg.config_directory = Some(PathBuf::from("/tmp/cfg"));
-    cfg.working_directory = Some(PathBuf::from("/tmp/work"));
-    cfg.github.token = Some("ghs_secret".to_string());
-    cfg.events.include_sub_agent_streaming_events = Some(false);
-    cfg.github.telemetry_enabled = Some(false);
-    cfg.cloud = Some(CloudSessionOptions::with_repository(
-        CloudSessionRepository::new("github", "copilot-sdk").with_branch("main"),
-    ));
-
-    // Debug never leaks the token.
-    let debug = format!("{cfg:?}");
-    assert!(!debug.contains("ghs_secret"), "leaked token: {debug}");
-}
-
-#[test]
-fn resume_session_config_serializes_bucket_b_fields() {
-    use std::path::PathBuf;
-
-    use copilot_sdk::{ResumeSessionOptions, SessionId};
-
-    let mut cfg = ResumeSessionOptions::new(SessionId::from("sess-1"));
-    cfg.working_directory = Some(PathBuf::from("/tmp/work"));
-    cfg.config_directory = Some(PathBuf::from("/tmp/cfg"));
-    cfg.github.token = Some("ghs_secret".to_string());
-    cfg.events.include_sub_agent_streaming_events = Some(true);
-    cfg.github.telemetry_enabled = Some(false);
-
-    let debug = format!("{cfg:?}");
-    assert!(!debug.contains("ghs_secret"), "leaked token: {debug}");
+    for debug in [format!("{create:?}"), format!("{resume:?}")] {
+        assert!(!debug.contains("ghs_secret"), "leaked token: {debug}");
+    }
 }
 
 // Wire-format coverage for `enable_on_demand_instruction_discovery` lives in

@@ -35,6 +35,10 @@ public record SessionConnectorsGetStatusResult(
     @JsonProperty("catalog") ConnectorCatalogResult catalog,
     /** Exact selected account and stable scope requiring an authorization update, when proven by the Connector service. */
     @JsonProperty("authorizationRequirement") ConnectorAuthorizationRequirement authorizationRequirement,
+    /** Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced. */
+    @JsonProperty("ssoRequirement") ConnectorSsoRequirement ssoRequirement,
+    /** Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen. */
+    @JsonProperty("payerSelectionRequirement") ConnectorPayerSelectionRequirement payerSelectionRequirement,
     /** Live MCP status for every Connector-owned runtime server. */
     @JsonProperty("runtimeServers") List<ConnectorRuntimeStatus> runtimeServers,
     /** Number of active opaque connection continuations. */
@@ -67,6 +71,8 @@ public record SessionConnectorsGetStatusResult(
         private String accountId;
         private ConnectorCatalogResult catalog;
         private ConnectorAuthorizationRequirement authorizationRequirement;
+        private ConnectorSsoRequirement ssoRequirement;
+        private ConnectorPayerSelectionRequirement payerSelectionRequirement;
         private List<ConnectorRuntimeStatus> runtimeServers;
         private Long pendingConnections;
 
@@ -131,6 +137,30 @@ public record SessionConnectorsGetStatusResult(
         }
 
         /**
+         * Sets the {@code ssoRequirement} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder ssoRequirement(ConnectorSsoRequirement value) {
+            this.ssoRequirement = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code payerSelectionRequirement} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder payerSelectionRequirement(ConnectorPayerSelectionRequirement value) {
+            this.payerSelectionRequirement = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code runtimeServers} property.
          * @param value the property value
          * @return this builder
@@ -165,7 +195,7 @@ public record SessionConnectorsGetStatusResult(
             if (availability == null) throw new IllegalStateException("Missing required property: availability");
             if (runtimeServers == null) throw new IllegalStateException("Missing required property: runtimeServers");
             if (pendingConnections == null) throw new IllegalStateException("Missing required property: pendingConnections");
-            return new SessionConnectorsGetStatusResult(apiVersion, availability, accountId, catalog, authorizationRequirement, runtimeServers, pendingConnections);
+            return new SessionConnectorsGetStatusResult(apiVersion, availability, accountId, catalog, authorizationRequirement, ssoRequirement, payerSelectionRequirement, runtimeServers, pendingConnections);
         }
     }
 }

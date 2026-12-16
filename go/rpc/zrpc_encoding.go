@@ -11155,16 +11155,18 @@ func (r NetworkAuthenticateNegotiateResult) GoString() string {
 
 func (r *PendingPermissionRequest) UnmarshalJSON(data []byte) error {
 	type rawPendingPermissionRequest struct {
-		AssistedApprovalAssessment json.RawMessage `json:"assistedApprovalAssessment,omitempty"`
-		CommandSummary             *string         `json:"commandSummary,omitempty"`
-		RecoveryEpisodeID          *string         `json:"recoveryEpisodeId,omitempty"`
-		Request                    json.RawMessage `json:"request"`
-		RequestID                  string          `json:"requestId"`
+		ApprovalPolicy             *PermissionApprovalPolicy `json:"approvalPolicy,omitempty"`
+		AssistedApprovalAssessment json.RawMessage           `json:"assistedApprovalAssessment,omitempty"`
+		CommandSummary             *string                   `json:"commandSummary,omitempty"`
+		RecoveryEpisodeID          *string                   `json:"recoveryEpisodeId,omitempty"`
+		Request                    json.RawMessage           `json:"request"`
+		RequestID                  string                    `json:"requestId"`
 	}
 	var raw rawPendingPermissionRequest
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	r.ApprovalPolicy = raw.ApprovalPolicy
 	if raw.AssistedApprovalAssessment != nil {
 		value, err := unmarshalAssistedApprovalAssessment(raw.AssistedApprovalAssessment)
 		if err != nil {

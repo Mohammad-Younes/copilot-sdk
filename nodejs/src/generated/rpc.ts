@@ -9,7 +9,7 @@ import { sendCancellableRequest } from "../rpcCancellation.js";
 import { sendRequestWithSignal } from "../jsonrpcTypes.js";
 import { assertStrictJson, validateMaxToolTurns } from "../jsonValue.js";
 import { settingsResponseParams, type SettingsResponse, type SettingsResponseOptions } from "../settingsJson.js";
-import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
+import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
 import type { LifecycleDiagnosticEvent } from "./lifecycle-diagnostics.js";
 
 import type { PermissionRequest } from "./session-events.js";
@@ -3341,6 +3341,28 @@ export type ConnectorConnectResult =
       continuationId: string;
     };
 /**
+ * Type of Copilot license owner requiring SSO.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ConnectorSsoOwnerType".
+ */
+/** @experimental */
+export type ConnectorSsoOwnerType =
+  /** A GitHub organization. */
+  | "organization"
+  /** A GitHub enterprise. */
+  | "enterprise";
+/**
+ * Account-wide SSO recovery; hosts may offer browser SSO and sign-in or an authorized replacement token.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ConnectorSsoRecovery".
+ */
+/** @experimental */
+export type ConnectorSsoRecovery =
+  /** Authorize this token for the license owner's SSO or replace it with an SSO-authorized token. */
+  "authorize_token";
+/**
  * Live MCP status of one Connector-owned runtime server.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -5623,6 +5645,36 @@ export type ImageToolModelAvailability =
   | "available"
   /** The runtime default is not available to this account; enabling the tool cannot grant access. */
   | "unavailable";
+/**
+ * A search index of the session's repository.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "IndexKind".
+ */
+/** @experimental */
+export type IndexKind =
+  /** The code search index on the forge that hosts the repository: GitHub or a GHE.com tenant. */
+  "remote";
+/**
+ * Outcome of asking for the session's repository to be indexed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "IndexRequestOutcome".
+ */
+/** @experimental */
+export type IndexRequestOutcome =
+  /** The forge queued the repository for indexing. */
+  | "queued"
+  /** The repository is already indexed or being indexed, so nothing was requested. */
+  | "alreadyIndexed"
+  /** The forge will not index the repository for this account. */
+  | "notIndexable"
+  /** The forge declined the request. */
+  | "refused"
+  /** The request could not be made: no credential for the repository's host, a rate limit is in effect, or the forge did not respond. */
+  | "unavailable"
+  /** The session's working directory is not a repository the requested index covers. */
+  | "noRepository";
 /**
  * Only resource kinds with an implemented installation engine have a review variant.
  *
@@ -22078,6 +22130,14 @@ export interface ConnectorStatus {
    */
   authorizationRequirement?: ConnectorAuthorizationRequirement;
   /**
+   * Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+   */
+  ssoRequirement?: ConnectorSsoRequirement;
+  /**
+   * Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+   */
+  payerSelectionRequirement?: ConnectorPayerSelectionRequirement;
+  /**
    * Live MCP status for every Connector-owned runtime server.
    */
   runtimeServers: ConnectorRuntimeStatus[];
@@ -22085,6 +22145,69 @@ export interface ConnectorStatus {
    * Number of active opaque connection continuations.
    */
   pendingConnections: number;
+}
+/**
+ * Account-targeted single sign-on (SSO) authorization required by the Connector service. The selected credential is valid but not authorized for the SSO enforced by the organization or enterprise that provides Copilot access; reconnecting a Connector cannot satisfy it. Connectors stay unavailable until the credential is authorized for SSO and Connectors are refreshed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ConnectorSsoRequirement".
+ */
+/** @experimental */
+export interface ConnectorSsoRequirement {
+  /**
+   * Exact opaque account selection that made the Connector request.
+   */
+  accountId: string;
+  /**
+   * Validated HTTPS GitHub URL where the user can authorize the credential for SSO, when the service supplied one.
+   */
+  ssoUrl?: string;
+  /**
+   * Organization or enterprise providing Copilot, only when identified by the service.
+   */
+  owner?: ConnectorSsoOwner;
+  /**
+   * Recovery required for the selected credential; individual Connector consent cannot satisfy it.
+   */
+  recovery: ConnectorSsoRecovery;
+}
+/**
+ * Service-identified Copilot license owner requiring SSO. An ID alone does not identify a browser authorization URL.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ConnectorSsoOwner".
+ */
+/** @experimental */
+export interface ConnectorSsoOwner {
+  /**
+   * Whether the Copilot license owner is an organization or an enterprise.
+   */
+  type: ConnectorSsoOwnerType;
+  /**
+   * GitHub database ID of the Copilot license owner.
+   */
+  id: number;
+  /**
+   * Owner login or slug, when supplied by the service; never inferred from organization membership.
+   */
+  login?: string;
+}
+/**
+ * Account-targeted requirement to choose which account pays for Copilot before Connectors can be used. Only a settings change satisfies it: signing in again, changing credentials or reconnecting a Connector cannot. Connectors stay unavailable until the payer is chosen and Connectors are refreshed.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "ConnectorPayerSelectionRequirement".
+ */
+/** @experimental */
+export interface ConnectorPayerSelectionRequirement {
+  /**
+   * Exact opaque account selection that made the Connector request.
+   */
+  accountId: string;
+  /**
+   * Validated HTTPS GitHub settings URL where the user chooses the paying account, when the service supplied one. Hosts must not construct one when absent.
+   */
+  settingsUrl?: string;
 }
 /**
  * Live status of one session-owned MCP projection.
@@ -31697,6 +31820,37 @@ export interface ImportDiagnostic {
    * External record identifier, when available.
    */
   externalId?: string | null;
+}
+/**
+ * Which of the session's repository indexes to request.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "IndexRequestParams".
+ */
+/** @experimental */
+export interface IndexRequestParams {
+  /**
+   * The index to request.
+   */
+  index: IndexKind;
+}
+/**
+ * Result of asking for the session's repository to be indexed. Describes the
+ * repository as a whole.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "IndexRequestResult".
+ */
+/** @experimental */
+export interface IndexRequestResult {
+  /**
+   * What came of the request.
+   */
+  outcome: IndexRequestOutcome;
+  /**
+   * The repository as `owner/name`, absent when the session has none the index covers.
+   */
+  repository?: string;
 }
 /**
  * One connection-owned, expiring request for a trusted host's explicit user decision.
@@ -43861,6 +44015,10 @@ export interface PendingPermissionRequest {
    */
   request: PermissionPromptRequest;
   /**
+   * Runtime-computed approval policy captured on the originating permission request. Absent for older runtimes and historical events.
+   */
+  approvalPolicy?: PermissionApprovalPolicy;
+  /**
    * Canonical runtime-owned Assisted Permissions assessment captured on the originating permission request. Absent for historical events.
    *
    * @experimental
@@ -50538,9 +50696,13 @@ export interface SandboxConfig {
    */
   addCurrentWorkingDirectory?: boolean;
   /**
-   * Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
+   * Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. While enabled, the built-in Computer Use MCP server is disabled unless `computerUseBypass` is true. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
    */
   sandboxMcpServers?: boolean;
+  /**
+   * Whether the built-in Computer Use MCP server may run outside the sandbox while `enabled` and `sandboxMcpServers` are both true. A host capability flag rather than part of the spawn policy: it is stripped from the effective spawn policy and only has an effect while MCP sandboxing is active. Fail-closed: omitting it disables Computer Use while MCP sandboxing is enabled. Default: false (opt-in).
+   */
+  computerUseBypass?: boolean;
   /**
    * Whether language servers the session launches are confined by the sandbox. Only an explicit `false` opts out. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
    */
@@ -71951,6 +72113,37 @@ export interface SessionMemoryImportRecordRequest {
    */
   citations: string;
 }
+/**
+ * Result of asking for the session's repository to be indexed. Describes the
+ * repository as a whole.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionIndexRequestResult".
+ */
+/** @experimental */
+export interface SessionIndexRequestResult {
+  /**
+   * What came of the request.
+   */
+  outcome: IndexRequestOutcome;
+  /**
+   * The repository as `owner/name`, absent when the session has none the index covers.
+   */
+  repository?: string;
+}
+/**
+ * Which of the session's repository indexes to request.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionIndexRequestRequest".
+ */
+/** @experimental */
+export interface SessionIndexRequestRequest {
+  /**
+   * The index to request.
+   */
+  index: IndexKind;
+}
 
 /** @experimental */
 export interface SessionCommandsListRequest {
@@ -80592,6 +80785,19 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
              */
             importRecord: async (params: SessionMemoryImportRecordRequest): Promise<SessionMemoryImportRecordResult> =>
                 connection.sendRequest("session.memory.importRecord", { ...params, sessionId }),
+        },
+        /** @experimental */
+        index: {
+            /**
+             * Requests an index of the session's repository, as an explicit user request. For the remote index, asks the forge that hosts the repository to index it for code search: checks the index status first and requests nothing when the repository is already indexed or being indexed. Independent of automatic remote indexing, which only a code search miss triggers.
+             *
+             * @param params Which of the session's repository indexes to request.
+             *
+             * @returns Result of asking for the session's repository to be indexed. Describes the
+             * repository as a whole.
+             */
+            request: async (params: SessionIndexRequestRequest): Promise<SessionIndexRequestResult> =>
+                connection.sendRequest("session.index.request", { ...params, sessionId }),
         },
         /** @experimental */
         commands: {

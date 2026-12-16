@@ -25,6 +25,8 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.microsoft.copilot.generated.PermissionApprovalPolicy;
+import com.microsoft.copilot.generated.rpc.PermissionDecisionSource;
 import com.microsoft.copilot.rpc.PermissionHandler;
 import com.microsoft.copilot.rpc.PermissionInvocation;
 import com.microsoft.copilot.rpc.PermissionRequest;
@@ -55,8 +57,10 @@ class DocumentationSamplesTest {
             factory.setAccessible(true);
             handler = (PermissionHandler) factory.invoke(null);
         }
+        var assistedApprove = Map.of("recommendation", "approve");
+        var assistedRequireApproval = Map.of("recommendation", "requireApproval");
         var urlPrompt = Map.<String, Object>of("kind", "url", "url", "https://api.example.com/a", "parentDomainPattern",
-                "https://*.example.com");
+                "https://*.example.com", "assistedApproval", assistedApprove);
         var managedUrlPrompt = new HashMap<>(urlPrompt);
         managedUrlPrompt.put("managedApprovalRequired", true);
 
@@ -65,21 +69,77 @@ class DocumentationSamplesTest {
                 "a managed non-URL request must reach a human");
         assertEquals("no-result", decide(handler, true, managedUrlPrompt).getKind(),
                 "a URL prompt that still requires a human must not get the domain scope");
-        assertEquals("approve-once", decide(handler, false, Map.of("kind", "read")).getKind());
-        assertEquals("approve-once", decide(handler, true, Map.of("kind", "commands")).getKind(),
-                "Assisted approval cleared this commands prompt");
+        var unmanagedRead = decide(handler, false, Map.of("kind", "read"));
+        assertEquals("approve-once", unmanagedRead.getKind());
+        assertEquals(null, unmanagedRead.getDecisionContext());
+        var clearedCommands = decideWithPolicy(handler, true,
+                Map.of("kind", "commands", "assistedApproval", assistedApprove), PermissionApprovalPolicy.builder()
+                        .hostAutoApprovalAllowed(false).canAcceptAssistedApproval(true).build());
+        assertEquals("approve-once", clearedCommands.getKind(), "Assisted approval cleared this commands prompt");
+        assertEquals(PermissionDecisionSource.ASSISTED_APPROVAL, clearedCommands.getDecisionContext().source());
+        assertEquals(null, clearedCommands.getDecisionContext().responseCapability());
+        assertEquals("no-result",
+                decide(handler, true, Map.of("kind", "commands", "assistedApproval", assistedApprove)).getKind(),
+                "an older-runtime managed commands prompt without approvalPolicy must fail closed to a human");
+        var clearedMcpWithPolicy = decideWithPolicy(handler, true,
+                Map.of("kind", "mcp", "assistedApproval", assistedApprove), PermissionApprovalPolicy.builder()
+                        .hostAutoApprovalAllowed(false).canAcceptAssistedApproval(true).build());
+        assertEquals("approve-once", clearedMcpWithPolicy.getKind(),
+                "Runtime approvalPolicy clears Assisted-approved managed mcp prompt");
+        assertEquals(PermissionDecisionSource.ASSISTED_APPROVAL, clearedMcpWithPolicy.getDecisionContext().source());
+        assertEquals("no-result",
+                decide(handler, true, Map.of("kind", "mcp", "assistedApproval", assistedApprove)).getKind(),
+                "an older-runtime managed mcp prompt without approvalPolicy must fail closed to a human");
         assertEquals("no-result", decide(handler, true, Map.of("kind", "mcp")).getKind(),
-                "an mcp prompt cannot clear the raw requirement");
-        var cleared = decide(handler, true, urlPrompt);
-        assertEquals("approve-for-session", cleared.getKind(), "Assisted approval cleared this URL prompt");
-        assertEquals("https://*.example.com", cleared.getDomain());
+                "an older-runtime mcp prompt without an approving Assisted recommendation must reach a human");
+        assertEquals("no-result",
+                decide(handler, true, Map.of("kind", "mcp", "assistedApproval", assistedRequireApproval)).getKind(),
+                "an mcp prompt without an approve recommendation must not clear the raw requirement");
+        assertEquals("no-result",
+                decideWithPolicy(handler, true, Map.of("kind", "mcp", "assistedApproval", assistedApprove),
+                        PermissionApprovalPolicy.builder().hostAutoApprovalAllowed(false)
+                                .canAcceptAssistedApproval(false).build())
+                        .getKind(),
+                "a managed mcp prompt whose approvalPolicy requires a human must not be approved");
+        var clearedCustomWithPolicy = decideWithPolicy(handler, true,
+                Map.of("kind", "custom-tool", "assistedApproval", assistedApprove), PermissionApprovalPolicy.builder()
+                        .hostAutoApprovalAllowed(false).canAcceptAssistedApproval(true).build());
+        assertEquals("approve-once", clearedCustomWithPolicy.getKind(),
+                "Runtime approvalPolicy clears Assisted-approved managed custom-tool prompt");
+        assertEquals(PermissionDecisionSource.ASSISTED_APPROVAL, clearedCustomWithPolicy.getDecisionContext().source());
+        assertEquals("no-result", decide(handler, true, Map.of("kind", "custom-tool")).getKind(),
+                "an older-runtime custom-tool prompt without an approving Assisted recommendation must reach a human");
+        assertEquals("no-result",
+                decide(handler, true, Map.of("kind", "memory", "assistedApproval", assistedApprove)).getKind(),
+                "a memory prompt cannot clear the raw requirement");
+        assertEquals("no-result",
+                decide(handler, false,
+                        Map.of("kind", "commands", "requestSandboxBypass", true, "assistedApproval", assistedApprove))
+                        .getKind(),
+                "a sandbox-bypass prompt must always require a human even with Assisted approval");
+        var clearedManagedUrl = decideWithPolicy(handler, true, urlPrompt, PermissionApprovalPolicy.builder()
+                .hostAutoApprovalAllowed(false).canAcceptAssistedApproval(true).build());
+        assertEquals("approve-once", clearedManagedUrl.getKind(), "Assisted-cleared managed URL prompt stays one-shot");
+        assertEquals(PermissionDecisionSource.ASSISTED_APPROVAL, clearedManagedUrl.getDecisionContext().source());
+        assertEquals(null, clearedManagedUrl.getDecisionContext().responseCapability());
+        var unmanagedUrl = decide(handler, false, urlPrompt);
+        assertEquals("approve-for-session", unmanagedUrl.getKind(),
+                "Unmanaged URL prompt can use the parent domain session scope");
+        assertEquals("https://*.example.com", unmanagedUrl.getDomain());
     }
 
     private static PermissionRequestResult decide(PermissionHandler handler, boolean managed,
             Map<String, Object> prompt) {
+        return decideWithPolicy(handler, managed, prompt, null);
+    }
+
+    private static PermissionRequestResult decideWithPolicy(PermissionHandler handler, boolean managed,
+            Map<String, Object> prompt, PermissionApprovalPolicy approvalPolicy) {
         var request = PermissionRequest
                 .fromJsonValue(Map.of("kind", prompt.get("kind"), "managedApprovalRequired", managed));
-        var invocation = new PermissionInvocation().setPromptRequest(PermissionRequest.fromJsonValue(prompt));
+        var promptRequest = PermissionRequest.fromJsonValue(prompt);
+        var invocation = new PermissionInvocation().setPromptRequest(promptRequest)
+                .setApprovalPolicy(CopilotSession.resolveApprovalPolicy(request, promptRequest, approvalPolicy));
         return handler.handle(request, invocation).join();
     }
 

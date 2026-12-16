@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::generated::api_types::ModelSwitchToResult;
+use crate::generated::api_types::{DecisionErrorData, DecisionErrorKind, ModelSwitchToResult};
 use crate::types::SessionId;
 
 /// Crate-specific [`Result`](std::result::Result).
@@ -287,6 +287,16 @@ pub enum ErrorKind {
     InvalidConfig,
     /// A session-scoped GitHub token provider failed or returned invalid data.
     GitHubTokenProvider,
+    /// The runtime rejected a [`ClientDecisions::ask`](crate::decisions::ClientDecisions::ask)
+    /// request. [`Error::decision_error`] returns the full error data.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This variant is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    Decision(DecisionErrorKind),
 }
 
 impl fmt::Display for ErrorKind {
@@ -308,6 +318,7 @@ impl fmt::Display for ErrorKind {
             }
             ErrorKind::InvalidConfig => write!(f, "invalid configuration"),
             ErrorKind::GitHubTokenProvider => write!(f, "GitHub token provider error"),
+            ErrorKind::Decision(kind) => write!(f, "decision error: {}", kind.as_str()),
         }
     }
 }
@@ -463,6 +474,49 @@ impl Error {
         }
     }
 
+    /// Converts a JSON-RPC error whose `data` is a [`DecisionErrorData`] (an
+    /// object with a string `kind`) into an [`ErrorKind::Decision`] error.
+    /// Other errors are returned unchanged.
+    pub(crate) fn into_decision_error(self) -> Self {
+        if !matches!(self.kind(), ErrorKind::Rpc { .. }) {
+            return self;
+        }
+        let Some(data) = self.rpc_data() else {
+            return self;
+        };
+        if !data.get("kind").is_some_and(Value::is_string) {
+            return self;
+        }
+        let Ok(data) = serde_json::from_value::<DecisionErrorData>(data.clone()) else {
+            return self;
+        };
+        let message = self.message().unwrap_or_default().to_owned();
+        Self {
+            repr: Repr::Custom(Custom {
+                kind: ErrorKind::Decision(data.kind.clone()),
+                error: Box::new(DecisionError { message, data }),
+            }),
+            rpc_data: self.rpc_data,
+            backtrace: self.backtrace,
+        }
+    }
+
+    /// Returns the runtime's decision error when this is an
+    /// [`ErrorKind::Decision`] error.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub fn decision_error(&self) -> Option<&DecisionError> {
+        match &self.repr {
+            Repr::Custom(Custom { error, .. }) => error.downcast_ref::<DecisionError>(),
+            _ => None,
+        }
+    }
+
     /// Returns the non-null JSON-RPC error data, including terminal session error details.
     ///
     /// The value may be an object, array, or scalar. Missing and `null` data
@@ -567,6 +621,54 @@ impl fmt::Display for ModelSwitchConfirmationRequired {
 }
 
 impl std::error::Error for ModelSwitchConfirmationRequired {}
+
+/// A [`ClientDecisions::ask`](crate::decisions::ClientDecisions::ask) request
+/// failed. Branch on [`kind`](Self::kind); [`data`](Self::data) carries the
+/// full error data, including violations, the backend status code, and the
+/// retry delay.
+///
+/// Obtain one from a failed request with [`Error::decision_error`].
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone)]
+pub struct DecisionError {
+    message: String,
+    data: DecisionErrorData,
+}
+
+impl DecisionError {
+    /// Error category to branch on.
+    pub fn kind(&self) -> &DecisionErrorKind {
+        &self.data.kind
+    }
+
+    /// Full error data from the runtime.
+    pub fn data(&self) -> &DecisionErrorData {
+        &self.data
+    }
+
+    /// The runtime's error message.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for DecisionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.message.is_empty() {
+            write!(f, "decision request failed: {}", self.data.kind.as_str())
+        } else {
+            write!(f, "{}", self.message)
+        }
+    }
+}
+
+impl std::error::Error for DecisionError {}
 
 /// Aggregate of errors collected during [`crate::Client::stop`].
 ///

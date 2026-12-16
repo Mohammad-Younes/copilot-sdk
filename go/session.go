@@ -2500,6 +2500,7 @@ func (s *Session) handleBroadcastEvent(event SessionEvent, envelope *PermissionR
 			d.RequestID,
 			d.PermissionRequest,
 			d.PromptRequest,
+			d.ApprovalPolicy,
 			d.AssistedApprovalAssessment,
 			d.CommandSummary,
 			envelope,
@@ -2878,6 +2879,7 @@ func (s *Session) executePermissionAndRespond(
 	requestID string,
 	permissionRequest PermissionRequest,
 	promptRequest rpc.PermissionPromptRequest,
+	approvalPolicy *rpc.PermissionApprovalPolicy,
 	assistedApprovalAssessment rpc.AssistedApprovalAssessment,
 	commandSummary *string,
 	envelope *PermissionRequestEnvelope,
@@ -2898,6 +2900,7 @@ func (s *Session) executePermissionAndRespond(
 		RequestID:              requestID,
 		ManagedSettingsEnabled: s.managedSettings,
 		ProgramToolCallID:      programToolCallID,
+		ApprovalPolicy:         resolvePermissionApprovalPolicy(permissionRequest, promptRequest, approvalPolicy),
 	}
 
 	decision, err := handler(

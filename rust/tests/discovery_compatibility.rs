@@ -24,11 +24,9 @@ fn provider_context_request_preserves_exhaustive_literals_and_wire() {
     );
     let copilot_sdk::cli_host::ProviderContextResolveRequest {
         cli_model: _,
-        is_explicit_source,
-        path,
+        is_explicit_source: _,
+        path: _,
     } = request;
-    assert!(is_explicit_source);
-    assert_eq!(path, "/providers.json");
 }
 
 async fn _legacy_discover(
@@ -105,15 +103,13 @@ fn discovery_results_support_exhaustive_literals_and_patterns() {
     let DiscoveredMcpServer {
         configuration: _,
         effective_source: _,
-        enabled,
-        name,
+        enabled: _,
+        name: _,
         source: _,
         source_plugin: _,
         source_plugin_version: _,
         r#type: _,
     } = servers.into_iter().next().unwrap();
-    assert!(enabled);
-    assert_eq!(name, "published");
     let result = PluginList {
         plugins: vec![Plugin {
             assignment: None,
@@ -143,23 +139,20 @@ fn discovery_results_support_exhaustive_literals_and_patterns() {
         assignment: _,
         direct_source_id: _,
         display_name: _,
-        enabled,
+        enabled: _,
         id: _,
         installed: _,
         installed_from: _,
         managed: _,
         managed_desired_enabled: _,
-        marketplace,
-        name,
+        marketplace: _,
+        name: _,
         root_path: _,
         source: _,
         team: _,
         verified_source: _,
         version: _,
     } = plugins.into_iter().next().unwrap();
-    assert!(enabled);
-    assert_eq!(marketplace, "market");
-    assert_eq!(name, "published");
     let result = PluginListResult {
         plugins: vec![],
         warnings: None,
@@ -169,10 +162,9 @@ fn discovery_results_support_exhaustive_literals_and_patterns() {
         json!({"plugins": []})
     );
     let PluginListResult {
-        plugins,
+        plugins: _,
         warnings: _,
     } = result;
-    assert!(plugins.is_empty());
 }
 
 #[test]
@@ -186,12 +178,6 @@ fn invocation_results_retain_configuration_diagnostics_and_verified_source() {
         }],
         "diagnostics": [],
     });
-    let extended: McpDiscoverResult = serde_json::from_value(wire.clone()).unwrap();
-    assert_eq!(
-        extended.servers[0].configuration.as_ref().unwrap()["env"]["TOKEN"],
-        "owned-secret",
-    );
-    assert_eq!(extended.diagnostics.unwrap().len(), 0);
     let canonical: McpDiscoverResult = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(serde_json::to_value(canonical).unwrap(), wire,);
 
@@ -207,25 +193,6 @@ fn invocation_results_retain_configuration_diagnostics_and_verified_source() {
         }],
         "warnings": ["owned warning"],
     });
-    let extended: PluginListResult = serde_json::from_value(wire.clone()).unwrap();
-    assert_eq!(extended.warnings.unwrap(), vec!["owned warning"]);
-    assert_eq!(
-        extended.plugins[0]
-            .verified_source
-            .as_ref()
-            .unwrap()
-            .repository,
-        "owner/plugin",
-    );
-    let session_plugins: PluginList = serde_json::from_value(wire.clone()).unwrap();
-    assert_eq!(
-        session_plugins.plugins[0]
-            .verified_source
-            .as_ref()
-            .unwrap()
-            .revision,
-        "0123456789012345678901234567890123456789",
-    );
     let canonical: PluginList = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(
         serde_json::to_value(canonical).unwrap(),

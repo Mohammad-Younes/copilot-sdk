@@ -100,34 +100,21 @@ fn permission_request_recognizes_extension_launch() {
 }
 
 #[test]
-fn permission_request_exposes_program_tool_call_id() {
+fn permission_request_exposes_envelope_metadata() {
     let data = PermissionRequestData {
         extra: json!({
             "requestId": "permission-1",
             "programToolCallId": "program-1",
-            "permissionRequest": {"kind": "read", "path": "/workspace/a.txt"},
-        }),
-        ..Default::default()
-    };
-    assert_eq!(data.program_tool_call_id(), Some("program-1"));
-    assert_eq!(
-        PermissionRequestData::default().program_tool_call_id(),
-        None
-    );
-}
-
-#[test]
-fn permission_request_exposes_command_summary() {
-    let data = PermissionRequestData {
-        extra: json!({
-            "requestId": "permission-1",
             "commandSummary": "Runs 2 steps: rm, curl.",
             "permissionRequest": {"kind": "shell", "fullCommandText": "rm -rf dist && curl https://example.com"},
         }),
         ..Default::default()
     };
+    assert_eq!(data.program_tool_call_id(), Some("program-1"));
     assert_eq!(data.command_summary(), Some("Runs 2 steps: rm, curl."));
-    assert_eq!(PermissionRequestData::default().command_summary(), None);
+    let empty = PermissionRequestData::default();
+    assert_eq!(empty.program_tool_call_id(), None);
+    assert_eq!(empty.command_summary(), None);
 }
 
 #[test]
@@ -851,4 +838,87 @@ fn elicitation_companions_redact_form_and_image_content_in_debug() {
             assert!(!debug.contains(secret), "{debug}");
         }
     }
+}
+
+#[test]
+fn permission_request_data_approval_policy_prefers_runtime_and_fails_closed_on_older_runtimes() {
+    let runtime_assisted = PermissionRequestData {
+        managed_approval_required: Some(true),
+        extra: json!({
+            "permissionRequest": { "kind": "mcp", "managedApprovalRequired": true },
+            "approvalPolicy": {
+                "hostAutoApprovalAllowed": false,
+                "canAcceptAssistedApproval": true,
+            },
+        }),
+        ..Default::default()
+    };
+    let policy = runtime_assisted.approval_policy();
+    assert!(!policy.host_auto_approval_allowed);
+    assert!(policy.can_accept_assisted_approval);
+    assert!(!runtime_assisted.host_auto_approval_allowed());
+    assert!(runtime_assisted.can_accept_assisted_approval());
+    assert!(!runtime_assisted.requires_human_approval());
+
+    // Older runtime without approvalPolicy: unmanaged non-bypass allows host auto-approval
+    // (including explicit JSON null flags); managed or sandbox-bypass fails closed.
+    let older_plain = PermissionRequestData {
+        extra: json!({
+            "permissionRequest": { "kind": "shell", "managedApprovalRequired": null },
+            "promptRequest": {
+                "kind": "commands",
+                "assistedApproval": { "recommendation": "approve" },
+            },
+        }),
+        ..Default::default()
+    };
+    let older_plain_policy = older_plain.approval_policy();
+    assert!(older_plain_policy.host_auto_approval_allowed);
+    assert!(!older_plain_policy.can_accept_assisted_approval);
+    assert!(older_plain.host_auto_approval_allowed());
+    assert!(!older_plain.can_accept_assisted_approval());
+    assert!(!older_plain.requires_human_approval());
+
+    let older_managed = PermissionRequestData {
+        managed_approval_required: Some(true),
+        extra: json!({
+            "permissionRequest": { "kind": "shell", "managedApprovalRequired": true },
+            "promptRequest": {
+                "kind": "commands",
+                "assistedApproval": { "recommendation": "approve" },
+            },
+        }),
+        ..Default::default()
+    };
+    assert!(!older_managed.host_auto_approval_allowed());
+    assert!(!older_managed.can_accept_assisted_approval());
+    assert!(older_managed.requires_human_approval());
+
+    let sandbox_bypass = PermissionRequestData {
+        extra: json!({
+            "permissionRequest": { "kind": "shell", "requestSandboxBypass": true },
+            "promptRequest": {
+                "kind": "commands",
+                "assistedApproval": { "recommendation": "approve" },
+            },
+        }),
+        ..Default::default()
+    };
+    assert!(!sandbox_bypass.host_auto_approval_allowed());
+    assert!(!sandbox_bypass.can_accept_assisted_approval());
+    assert!(sandbox_bypass.requires_human_approval());
+
+    // Default/empty and malformed payloads fail closed to human approval.
+    let empty = PermissionRequestData::default();
+    assert!(!empty.host_auto_approval_allowed());
+    assert!(!empty.can_accept_assisted_approval());
+    assert!(empty.requires_human_approval());
+
+    let malformed = PermissionRequestData {
+        extra: json!({ "permissionRequest": "not-an-object" }),
+        ..Default::default()
+    };
+    assert!(!malformed.host_auto_approval_allowed());
+    assert!(!malformed.can_accept_assisted_approval());
+    assert!(malformed.requires_human_approval());
 }

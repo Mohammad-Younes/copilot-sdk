@@ -16,7 +16,7 @@ import java.util.Map;
 import javax.annotation.processing.Generated;
 
 /**
- * Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+ * Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
  *
  * @apiNote This event type is experimental and may change in a future version.
  * @since 1.0.0
@@ -59,9 +59,9 @@ public final class SessionAutoModeResolvedEvent extends SessionEvent {
         @JsonProperty("routingMethod") String routingMethod,
         /** Models offered to the router for this resolution */
         @JsonProperty("availableModels") List<String> availableModels,
-        /** Whether the router fell back to the standard Auto selection */
+        /** Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model */
         @JsonProperty("fallback") Boolean fallback,
-        /** Server-provided reason for falling back, when available */
+        /** Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback) */
         @JsonProperty("fallbackReason") String fallbackReason,
         /** Short human-readable selection notice. Auto forwards the routing service's explanation when supplied; Fusion Single supplies a neutral announcement of the selected model, without inventing a routing rationale. Otherwise omitted when no explanation is available. The text is display-only: several distinct routing categories share identical wording, so it cannot be used to recover the category or keyed on programmatically. */
         @JsonProperty("selectionReason") String selectionReason,

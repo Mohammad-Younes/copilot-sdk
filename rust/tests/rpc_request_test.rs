@@ -241,18 +241,6 @@ fn session_close_preserves_absent_and_explicit_detach_values() {
 }
 
 #[test]
-fn sandbox_reset_options_omit_an_unset_choice_fence() {
-    let options = SessionSandboxResetSessionChoicesOptions::new(
-        json!({"enabled": false}),
-        SandboxConfigSource::UserDisabled,
-    );
-    assert_eq!(
-        serde_json::to_value(&options).unwrap(),
-        json!({"config": {"enabled": false}, "configSource": "user_disabled"}),
-    );
-}
-
-#[test]
 fn runtime_browser_retains_the_url_only_source_and_wire_contract() {
     let request = RuntimeOpenBrowserRequest {
         url: "https://github.com/login/device".into(),

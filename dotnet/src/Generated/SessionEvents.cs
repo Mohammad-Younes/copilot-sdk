@@ -1495,7 +1495,7 @@ public sealed partial class SessionFusionResolvedEvent : SessionEvent
     public required SessionFusionResolvedData Data { get; set; }
 }
 
-/// <summary>Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
+/// <summary>Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
 /// <remarks>Represents the <c>session.fusion_completed</c> event.</remarks>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class SessionFusionCompletedEvent : SessionEvent
@@ -2643,7 +2643,7 @@ public sealed partial class SessionLimitsExhaustedCompletedEvent : SessionEvent
     public required SessionLimitsExhaustedCompletedData Data { get; set; }
 }
 
-/// <summary>Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.</summary>
+/// <summary>Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.</summary>
 /// <remarks>Represents the <c>session.auto_mode_resolved</c> event.</remarks>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class SessionAutoModeResolvedEvent : SessionEvent
@@ -5034,7 +5034,7 @@ public sealed partial class SessionFusionResolvedData
     public required string TurnId { get; set; }
 }
 
-/// <summary>Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
+/// <summary>Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class SessionFusionCompletedData
 {
@@ -5100,7 +5100,7 @@ public sealed partial class SessionFusionCompletedData
     [JsonPropertyName("inputTokens")]
     public required long InputTokens { get; set; }
 
-    /// <summary>Stable aggregate outcome. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
+    /// <summary>Stable aggregate outcome. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.</summary>
     [JsonPropertyName("outcome")]
     public required string Outcome { get; set; }
 
@@ -7251,10 +7251,16 @@ public sealed partial class ToolExecutionCompleteData
     [JsonPropertyName("rte")]
     public bool? Rte { get; set; }
 
-    /// <summary>Whether this tool execution ran inside a sandbox container.</summary>
+    /// <summary>Whether sandboxing was enabled for the session when this tool call completed. Describes the session, not this call: it does not mean the call ran in a sandbox. See `sandboxEnforcement` for what the call reported.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("sandboxed")]
     public bool? Sandboxed { get; set; }
+
+    /// <summary>Experimental. What this tool call reported to the sandbox decision stream. Present on live completions whenever the session's sandbox was enabled or the call reported a decision; absent when nothing observed the call, such as a completion recovered on resume.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("sandboxEnforcement")]
+    public ToolExecutionCompleteSandboxEnforcement? SandboxEnforcement { get; set; }
 
     /// <summary>Experimental shell completion facts captured before the persisted result contents are stripped.</summary>
     [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
@@ -7999,6 +8005,11 @@ public sealed partial class PermissionRequestedData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("agentMode")]
     public SessionMode? AgentMode { get; set; }
+
+    /// <summary>Runtime-computed approval policy stating whether host auto-approval and/or accepting the Assisted Permissions recommendation are permitted for this request. Absent on older runtimes and historical events.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("approvalPolicy")]
+    public PermissionApprovalPolicy? ApprovalPolicy { get; set; }
 
     /// <summary>Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result.</summary>
     [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
@@ -8818,7 +8829,7 @@ public sealed partial class SessionLimitsExhaustedCompletedData
     public required SessionLimitsExhaustedResponse Response { get; set; }
 }
 
-/// <summary>Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.</summary>
+/// <summary>Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class SessionAutoModeResolvedData
 {
@@ -8861,12 +8872,12 @@ public sealed partial class SessionAutoModeResolvedData
     [JsonPropertyName("endToEndLatencyMs")]
     public double? EndToEndLatencyMs { get; set; }
 
-    /// <summary>Whether the router fell back to the standard Auto selection.</summary>
+    /// <summary>Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("fallback")]
     public bool? Fallback { get; set; }
 
-    /// <summary>Server-provided reason for falling back, when available.</summary>
+    /// <summary>Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("fallbackReason")]
     public string? FallbackReason { get; set; }
@@ -13283,6 +13294,46 @@ public sealed partial class ToolExecutionCompleteResult
     public ToolExecutionCompleteUIResource? UiResource { get; set; }
 }
 
+/// <summary>Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier.</summary>
+/// <remarks>Nested data type for <c>ToolExecutionCompleteSandboxEnforcement</c>.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class ToolExecutionCompleteSandboxEnforcement
+{
+    /// <summary>Sandbox decisions this call produced, whether or not their delivery then succeeded. A consumer that received fewer `sandbox.decision` events for this call lost the difference. Zero when the call reported nothing, which includes tools that have no sandbox enforcement point.</summary>
+    [JsonPropertyName("decisionCount")]
+    public required long DecisionCount { get; set; }
+
+    /// <summary>Accesses an enforcement point refused.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("deniedCount")]
+    public long? DeniedCount { get; set; }
+
+    /// <summary>Processes started under an enforcing sandbox.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("engagedCount")]
+    public long? EngagedCount { get; set; }
+
+    /// <summary>Sandboxed launches that failed before the process started.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("failedCount")]
+    public long? FailedCount { get; set; }
+
+    /// <summary>Processes started with no sandbox governing them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("inactiveCount")]
+    public long? InactiveCount { get; set; }
+
+    /// <summary>Whether the runtime saw every sandboxed process this call started finish and checked its result for sandbox denials. False when the call returned while a sandboxed process kept running in the background, or ended before its result was checked, so a denial was not reported. Absent when the call started no sandboxed process.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("outcomeObserved")]
+    public bool? OutcomeObserved { get; set; }
+
+    /// <summary>Sandboxed processes started in record-and-allow mode, which keeps the network policy but does not enforce the filesystem policy.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("permissiveCount")]
+    public long? PermissiveCount { get; set; }
+}
+
 /// <summary>Experimental shell completion facts retained independently of the full tool result.</summary>
 /// <remarks>Nested data type for <c>ToolExecutionCompleteShellExecution</c>.</remarks>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
@@ -14228,6 +14279,19 @@ public partial class SystemNotification
     public virtual string Type { get; set; } = string.Empty;
 }
 
+
+/// <summary>Runtime-computed approval policy for a permission request, stating which non-human approval paths policy permits. When both fields are false, a human decision is required.</summary>
+/// <remarks>Nested data type for <c>PermissionApprovalPolicy</c>.</remarks>
+public sealed partial class PermissionApprovalPolicy
+{
+    /// <summary>Whether the host may approve this request by accepting the Assisted Permissions recommendation (one-shot, attributed to `assisted_approval`) without asking a human. True only when Assisted Permissions recommended `approve` and policy permits Assisted settlement.</summary>
+    [JsonPropertyName("canAcceptAssistedApproval")]
+    public required bool CanAcceptAssistedApproval { get; set; }
+
+    /// <summary>Whether the host may approve this request using its own non-human host policy without asking a human. False when enterprise managed policy or sandbox-bypass escalation forbids host auto-approval.</summary>
+    [JsonPropertyName("hostAutoApprovalAllowed")]
+    public required bool HostAutoApprovalAllowed { get; set; }
+}
 
 /// <summary>No trusted Assisted Permissions assessment is available, including for historical events.</summary>
 /// <remarks>The <c>unavailable</c> variant of <see cref="AssistedApprovalAssessment"/>.</remarks>
@@ -27636,6 +27700,7 @@ public readonly struct NextActionSuggestionKind : IEquatable<NextActionSuggestio
 [JsonSerializable(typeof(PendingMessagesModifiedData))]
 [JsonSerializable(typeof(PendingMessagesModifiedEvent))]
 [JsonSerializable(typeof(PermissionApprovalEvaluation))]
+[JsonSerializable(typeof(PermissionApprovalPolicy))]
 [JsonSerializable(typeof(PermissionAssentDetectedData))]
 [JsonSerializable(typeof(PermissionAssentDetectedEvent))]
 [JsonSerializable(typeof(PermissionAssistedApproval))]
@@ -27951,6 +28016,7 @@ public readonly struct NextActionSuggestionKind : IEquatable<NextActionSuggestio
 [JsonSerializable(typeof(ToolExecutionCompleteEvent))]
 [JsonSerializable(typeof(ToolExecutionCompleteFileEdit))]
 [JsonSerializable(typeof(ToolExecutionCompleteResult))]
+[JsonSerializable(typeof(ToolExecutionCompleteSandboxEnforcement))]
 [JsonSerializable(typeof(ToolExecutionCompleteShellExecution))]
 [JsonSerializable(typeof(ToolExecutionCompleteToolDescription))]
 [JsonSerializable(typeof(ToolExecutionCompleteToolDescriptionMeta))]

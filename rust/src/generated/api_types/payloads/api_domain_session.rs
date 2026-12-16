@@ -15,12 +15,13 @@ pub use session_events::{
     ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
     ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
     McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionDecisionSource,
-    PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant,
-    PolicyHelperCapabilities, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState,
-    ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig,
-    SessionMode, ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome,
-    UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity,
+    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
+    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
+    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
+    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
+    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
+    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
+    UserToolSessionApproval, Verbosity,
 };
 
 use super::api_domain_shared::*;
@@ -18505,12 +18506,16 @@ pub struct SessionConnectorsGetStatusResult {
     pub availability: ConnectorAvailability,
     /// Latest validated catalog snapshot, when available.
     pub catalog: Option<ConnectorCatalogResult>,
+    /// Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+    pub payer_selection_requirement: Option<ConnectorPayerSelectionRequirement>,
     /// Number of active opaque connection continuations.
     pub pending_connections: i64,
     /// Live MCP status for every Connector-owned runtime server.
     pub runtime_servers: Vec<ConnectorRuntimeStatus>,
+    /// Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+    pub sso_requirement: Option<ConnectorSsoRequirement>,
 }
-crate::record_serde::wire_record!(SessionConnectorsGetStatusResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers" });
+crate::record_serde::wire_record!(SessionConnectorsGetStatusResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, payer_selection_requirement: "payerSelectionRequirement" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers", sso_requirement: "ssoRequirement" if is_none });
 
 /// Validated Connector catalog snapshot cached by the session.
 ///
@@ -18598,12 +18603,16 @@ pub struct SessionConnectorsReconcileResult {
     pub availability: ConnectorAvailability,
     /// Latest validated catalog snapshot, when available.
     pub catalog: Option<ConnectorCatalogResult>,
+    /// Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+    pub payer_selection_requirement: Option<ConnectorPayerSelectionRequirement>,
     /// Number of active opaque connection continuations.
     pub pending_connections: i64,
     /// Live MCP status for every Connector-owned runtime server.
     pub runtime_servers: Vec<ConnectorRuntimeStatus>,
+    /// Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+    pub sso_requirement: Option<ConnectorSsoRequirement>,
 }
-crate::record_serde::wire_record!(SessionConnectorsReconcileResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers" });
+crate::record_serde::wire_record!(SessionConnectorsReconcileResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, payer_selection_requirement: "payerSelectionRequirement" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers", sso_requirement: "ssoRequirement" if is_none });
 
 /// Authoritative session connector state. Account IDs are opaque routing identifiers and credentials are never included.
 ///
@@ -18625,12 +18634,16 @@ pub struct SessionConnectorsReconcileForStartupResult {
     pub availability: ConnectorAvailability,
     /// Latest validated catalog snapshot, when available.
     pub catalog: Option<ConnectorCatalogResult>,
+    /// Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+    pub payer_selection_requirement: Option<ConnectorPayerSelectionRequirement>,
     /// Number of active opaque connection continuations.
     pub pending_connections: i64,
     /// Live MCP status for every Connector-owned runtime server.
     pub runtime_servers: Vec<ConnectorRuntimeStatus>,
+    /// Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+    pub sso_requirement: Option<ConnectorSsoRequirement>,
 }
-crate::record_serde::wire_record!(SessionConnectorsReconcileForStartupResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers" });
+crate::record_serde::wire_record!(SessionConnectorsReconcileForStartupResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, payer_selection_requirement: "payerSelectionRequirement" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers", sso_requirement: "ssoRequirement" if is_none });
 
 /// Identifies the target session.
 ///
@@ -18669,12 +18682,16 @@ pub struct SessionConnectorsWithdrawProjectionResult {
     pub availability: ConnectorAvailability,
     /// Latest validated catalog snapshot, when available.
     pub catalog: Option<ConnectorCatalogResult>,
+    /// Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+    pub payer_selection_requirement: Option<ConnectorPayerSelectionRequirement>,
     /// Number of active opaque connection continuations.
     pub pending_connections: i64,
     /// Live MCP status for every Connector-owned runtime server.
     pub runtime_servers: Vec<ConnectorRuntimeStatus>,
+    /// Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+    pub sso_requirement: Option<ConnectorSsoRequirement>,
 }
-crate::record_serde::wire_record!(SessionConnectorsWithdrawProjectionResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers" });
+crate::record_serde::wire_record!(SessionConnectorsWithdrawProjectionResult { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, payer_selection_requirement: "payerSelectionRequirement" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers", sso_requirement: "ssoRequirement" if is_none });
 
 /// A started GitHub CLI scope expansion.
 ///
@@ -19600,6 +19617,39 @@ crate::record_serde::wire_record!(SessionMemoryImportRecordResult {
     ok: "ok",
     status: "status"
 });
+
+/// Which of the session's repository indexes to request.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionIndexRequestParams {
+    /// The index to request.
+    pub index: IndexKind,
+}
+crate::record_serde::wire_record!(SessionIndexRequestParams { index: "index" });
+
+/// Result of asking for the session's repository to be indexed. Describes the
+/// repository as a whole.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionIndexRequestResult {
+    /// What came of the request.
+    pub outcome: IndexRequestOutcome,
+    /// The repository as `owner/name`, absent when the session has none the index covers.
+    pub repository: Option<String>,
+}
+crate::record_serde::wire_record!(SessionIndexRequestResult { outcome: "outcome", repository: "repository" if is_none });
 
 /// Slash commands available in the session, after applying any include/exclude filters.
 ///

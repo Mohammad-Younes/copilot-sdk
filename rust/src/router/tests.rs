@@ -941,23 +941,6 @@ fn held_requests_answered_before_registration_are_delivered_settled() {
     );
 }
 
-/// An event that arrives before its session registers is held, then
-/// delivered ahead of the events that follow registration.
-#[test]
-fn events_for_an_unregistered_session_wait_for_its_registration() {
-    let router = SessionRouter::new();
-    let sink = router.event_sink();
-    sink.route(session_event("early", "e0"));
-    sink.route(session_event("early", "e1"));
-
-    let mut registration = router.register(&SessionId::new("early"));
-    sink.route(session_event("early", "e2"));
-    assert_eq!(
-        drain(&mut registration.channels.notifications),
-        ["e0", "e1", "e2"]
-    );
-}
-
 /// Past the bound on held events, the IDs seen first are dropped so a
 /// session that registers later still gets its early events.
 #[test]

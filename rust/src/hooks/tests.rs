@@ -6,8 +6,6 @@
 
 use super::*;
 
-struct TestHooks;
-
 #[test]
 fn legacy_inputs_preserve_exact_literals_and_destructuring() {
     macro_rules! legacy_input {
@@ -265,101 +263,57 @@ async fn actor_metadata_does_not_use_tool_arguments_or_null_fields() {
     }
 }
 
-#[async_trait]
-impl SessionHooks for TestHooks {
-    async fn on_hook(&self, event: HookEvent) -> HookOutput {
-        match event {
-            HookEvent::PreToolUse { input, .. } => {
-                if input.tool_name == "dangerous_tool" {
-                    HookOutput::PreToolUse(PreToolUseOutput {
-                        permission_decision: Some("deny".to_string()),
-                        permission_decision_reason: Some("blocked by policy".to_string()),
-                        ..Default::default()
-                    })
-                } else {
-                    HookOutput::None
-                }
-            }
-            HookEvent::UserPromptSubmitted { input, .. } => {
-                HookOutput::UserPromptSubmitted(UserPromptSubmittedOutput {
-                    modified_prompt: Some(format!("[prefixed] {}", input.prompt)),
-                    ..Default::default()
-                })
-            }
-            HookEvent::UserPromptTransformed { input, .. } => {
-                HookOutput::UserPromptTransformed(UserPromptTransformedOutput {
-                    modified_transformed_prompt: Some(format!(
-                        "[transformed] {}",
-                        input.transformed_prompt
-                    )),
-                })
-            }
-            _ => HookOutput::None,
-        }
-    }
-}
-
 #[tokio::test]
-async fn dispatch_user_prompt_submitted_block() {
-    struct BlockHook;
+async fn dispatch_user_prompt_submitted_serializes_only_set_fields() {
+    struct PromptHook;
     #[async_trait]
-    impl SessionHooks for BlockHook {
+    impl SessionHooks for PromptHook {
         async fn on_user_prompt_submitted(
             &self,
-            _input: UserPromptSubmittedInput,
+            input: UserPromptSubmittedInput,
             _ctx: HookContext,
         ) -> Option<UserPromptSubmittedOutput> {
-            Some(UserPromptSubmittedOutput {
-                decision: Some("block".to_string()),
-                reason: Some("contains a credential".to_string()),
-                ..Default::default()
+            Some(if input.prompt == "secret" {
+                UserPromptSubmittedOutput {
+                    decision: Some("block".to_string()),
+                    reason: Some("contains a credential".to_string()),
+                    ..Default::default()
+                }
+            } else {
+                UserPromptSubmittedOutput {
+                    modified_prompt: Some(format!("[prefixed] {}", input.prompt)),
+                    ..Default::default()
+                }
             })
         }
     }
 
-    let input = serde_json::json!({
-        "sessionId": "sess-1",
-        "timestamp": 1234567890,
-        "cwd": "/tmp",
-        "prompt": "hello"
-    });
-    let result = dispatch_hook(
-        &BlockHook,
-        &SessionId::new("sess-1"),
-        "userPromptSubmitted",
-        input,
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        result,
-        serde_json::json!({
-            "output": { "decision": "block", "reason": "contains a credential" }
-        })
-    );
-}
-
-/// An answer that does not block leaves both fields off the wire.
-#[tokio::test]
-async fn dispatch_user_prompt_submitted_omits_unset_block_fields() {
-    let input = serde_json::json!({
-        "sessionId": "sess-1",
-        "timestamp": 1234567890,
-        "cwd": "/tmp",
-        "prompt": "hello world"
-    });
-    let result = dispatch_hook(
-        &TestHooks,
-        &SessionId::new("sess-1"),
-        "userPromptSubmitted",
-        input,
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        result,
-        serde_json::json!({ "output": { "modifiedPrompt": "[prefixed] hello world" } })
-    );
+    for (prompt, output) in [
+        (
+            "secret",
+            serde_json::json!({ "decision": "block", "reason": "contains a credential" }),
+        ),
+        (
+            "hello world",
+            serde_json::json!({ "modifiedPrompt": "[prefixed] hello world" }),
+        ),
+    ] {
+        let input = serde_json::json!({
+            "sessionId": "sess-1",
+            "timestamp": 1234567890,
+            "cwd": "/tmp",
+            "prompt": prompt
+        });
+        let result = dispatch_hook(
+            &PromptHook,
+            &SessionId::new("sess-1"),
+            "userPromptSubmitted",
+            input,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result, serde_json::json!({ "output": output }), "{prompt}");
+    }
 }
 
 #[tokio::test]
@@ -573,7 +527,8 @@ async fn dispatch_post_tool_use_failure_returns_additional_context() {
 async fn dispatch_post_tool_use_failure_invalid_input_errors() {
     // Missing required `error` field — dispatcher should surface the
     // deserialization error rather than dispatching with empty input.
-    let hooks = TestHooks;
+    struct NoHooks;
+    impl SessionHooks for NoHooks {}
     let input = serde_json::json!({
         "sessionId": "sess-1",
         "timestamp": 1234567890,
@@ -582,7 +537,7 @@ async fn dispatch_post_tool_use_failure_invalid_input_errors() {
         "toolArgs": {}
     });
     let err = dispatch_hook(
-        &hooks,
+        &NoHooks,
         &SessionId::new("sess-1"),
         "postToolUseFailure",
         input,

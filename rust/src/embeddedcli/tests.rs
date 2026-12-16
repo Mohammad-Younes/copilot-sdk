@@ -388,11 +388,12 @@ fn fake_image(extra: usize) -> Vec<u8> {
 }
 
 #[test]
-fn publish_verified_writes_and_records_marker() {
+fn publish_verified_overwrites_and_records_marker() {
     let dir = tempfile::tempdir().expect("tempdir");
     let final_path = dir.path().join("copilot-bin");
     let marker = marker_path(dir.path());
     let bytes = fake_image(2048);
+    fs::write(&final_path, b"old contents").expect("seed stale binary");
 
     publish_verified(dir.path(), &final_path, &marker, &bytes).expect("publish");
 
@@ -412,21 +413,6 @@ fn publish_verified_writes_and_records_marker() {
         .filter(|e| e.file_name().to_string_lossy().contains(".tmp."))
         .collect();
     assert!(leftovers.is_empty(), "temp files should be cleaned up");
-}
-
-#[test]
-fn publish_overwrites_an_existing_binary() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let final_path = dir.path().join("copilot-bin");
-    let marker = marker_path(dir.path());
-
-    // Pre-existing (stale) binary at the destination.
-    fs::write(&final_path, b"old contents").expect("seed");
-
-    let bytes = fake_image(512);
-    publish_verified(dir.path(), &final_path, &marker, &bytes).expect("publish");
-
-    assert_eq!(fs::read(&final_path).expect("read"), bytes);
 }
 
 /// Temp files a publish left behind in `dir`.
@@ -793,30 +779,22 @@ fn runtime_cold_install_and_warm_reuse_preserve_bytes_and_modes() {
 
 #[cfg(has_bundled_cli)]
 #[test]
-fn runtime_repairs_truncation_and_extra_bytes() {
-    let dir = tempfile::tempdir().unwrap();
-    let archive = runtime_fixture(&[]);
-    let runtime = dir.path().join(RUNTIME_NODE_NAME);
-    install_runtime(dir.path(), &archive).unwrap();
-
-    for corrupt in [b"run".as_slice(), b"", b"runtime plus garbage"] {
-        fs::write(&runtime, corrupt).unwrap();
-        install_runtime(dir.path(), &archive).unwrap();
-        assert_eq!(fs::read(&runtime).unwrap(), b"runtime");
-        assert_no_runtime_temps(dir.path());
-    }
-}
-
-#[cfg(has_bundled_cli)]
-#[test]
-fn runtime_repairs_corruption_across_comparison_chunks() {
+fn runtime_repairs_truncation_extra_bytes_and_corruption_across_comparison_chunks() {
     let dir = tempfile::tempdir().unwrap();
     let bytes = vec![0xAB; 3 * 64 * 1024 + 17];
     let archive = runtime_fixture(&[("nested/asset", &bytes, 0o644)]);
     install_runtime(dir.path(), &archive).unwrap();
+    let mut corruptions = vec![
+        bytes[..3].to_vec(),
+        Vec::new(),
+        [bytes.as_slice(), b"garbage".as_slice()].concat(),
+    ];
     for offset in [0, bytes.len() / 2, bytes.len() - 1] {
         let mut corrupt = bytes.clone();
         corrupt[offset] ^= 1;
+        corruptions.push(corrupt);
+    }
+    for corrupt in corruptions {
         fs::write(dir.path().join("nested/asset"), &corrupt).unwrap();
         install_runtime(dir.path(), &archive).unwrap();
         assert_eq!(fs::read(dir.path().join("nested/asset")).unwrap(), bytes);

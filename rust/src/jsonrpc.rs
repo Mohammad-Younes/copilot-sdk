@@ -683,8 +683,14 @@ impl EncodedFrame {
 /// wait in the writer's queue, so spare capacity beyond 4 KiB or a quarter of
 /// the frame, whichever is larger, is given back first.
 pub(crate) fn encode_frame<T: serde::Serialize>(message: &T) -> Result<EncodedFrame, Error> {
-    // `serde_json::to_vec` starts at 128 bytes; the body gets the same room here.
-    let mut buf = Vec::with_capacity(FRAME_PREFIX + 128);
+    encode_frame_with_capacity(message, 128)
+}
+
+pub(crate) fn encode_frame_with_capacity<T: serde::Serialize>(
+    message: &T,
+    body_capacity: usize,
+) -> Result<EncodedFrame, Error> {
+    let mut buf = Vec::with_capacity(FRAME_PREFIX + body_capacity);
     buf.extend_from_slice(&[0; FRAME_PREFIX]);
     serde_json::to_writer(&mut buf, message)?;
     let mut length = buf.len() - FRAME_PREFIX;

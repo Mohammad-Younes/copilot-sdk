@@ -131,6 +131,14 @@ fn conditional_reset_options_send_the_choice_on_the_same_request() -> Result<(),
     });
     assert_eq!(serde_json::to_value(typed)?, expected);
     assert_eq!(serde_json::to_value(raw)?, expected);
+    let unfenced = SessionSandboxResetSessionChoicesOptions::new(
+        json!({"enabled": false}),
+        SandboxConfigSource::UserDisabled,
+    );
+    assert_eq!(
+        serde_json::to_value(unfenced)?,
+        json!({"config": {"enabled": false}, "configSource": "user_disabled"}),
+    );
     Ok(())
 }
 

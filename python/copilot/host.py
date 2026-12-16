@@ -533,7 +533,7 @@ class _AhpHostManager:
                 expiry = datetime.fromisoformat(result.expires_at.upper().replace("Z", "+00:00"))
             except ValueError:
                 return None
-            if expiry <= datetime.now(UTC):
+            if expiry.tzinfo is None or expiry <= datetime.now(UTC):
                 return None
             return {"identity": result.identity, "expiresAt": result.expires_at}
         finally:

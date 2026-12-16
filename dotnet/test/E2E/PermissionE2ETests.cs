@@ -229,7 +229,7 @@ public partial class PermissionE2ETests(E2ETestFixture fixture, ITestOutputHelpe
 
             Assert.NotNull(toolResultMessage);
             Assert.Contains(
-                "could not request permission",
+                "required approval was not received",
                 toolResultMessage.StringContent ?? string.Empty,
                 StringComparison.OrdinalIgnoreCase);
         }

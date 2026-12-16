@@ -121,11 +121,23 @@ struct TypedResponse<'a, T: Serialize> {
 /// has a fixed, shallow shape. A result holding values the app supplies goes
 /// through [`respond_sorted`].
 async fn respond<T: Serialize>(client: &ResponseWriter, request_id: u64, result: T) {
-    let frame = match crate::jsonrpc::encode_frame(&TypedResponse {
-        jsonrpc: "2.0",
-        id: request_id,
-        result: &result,
-    }) {
+    respond_with_capacity(client, request_id, result, 128).await;
+}
+
+async fn respond_with_capacity<T: Serialize>(
+    client: &ResponseWriter,
+    request_id: u64,
+    result: T,
+    body_capacity: usize,
+) {
+    let frame = match crate::jsonrpc::encode_frame_with_capacity(
+        &TypedResponse {
+            jsonrpc: "2.0",
+            id: request_id,
+            result: &result,
+        },
+        body_capacity,
+    ) {
         Ok(frame) => frame,
         Err(e) => {
             warn!(error = %e, "failed to serialize sessionFs response");
@@ -211,7 +223,10 @@ pub(crate) async fn read_file(
             error: Some(e.into_wire()),
         },
     };
-    respond(client, id, result).await;
+    // A JSONL journal needs room for its quotes and newlines to be escaped.
+    // Allow the same quarter-frame slack the encoder permits on a queued frame.
+    let content_len = result.content.len();
+    respond_with_capacity(client, id, result, 128.max(content_len + content_len / 4)).await;
 }
 
 pub(crate) async fn read_file_bytes(
@@ -270,12 +285,10 @@ pub(crate) async fn read_file_range(
         send_error(client, request.id, "invalid sessionFs.readFileRange params").await;
         return;
     };
-    respond(
-        client,
-        request.id,
-        read_file_range_response(provider.as_ref(), &params).await,
-    )
-    .await;
+    let result = read_file_range_response(provider.as_ref(), &params).await;
+    // Base64 needs no JSON escaping.
+    let capacity = 128 + result.content.len();
+    respond_with_capacity(client, request.id, result, capacity).await;
 }
 
 async fn read_file_range_response(

@@ -7,6 +7,19 @@ See [GitHub Releases](https://github.com/github/copilot-sdk/releases) for the fu
 
 ## [Unreleased]
 
+### Feature: decision model convenience APIs
+
+Every SDK adds two experimental client methods for [decision models](./docs/features/decision-models.md), which answer yes/no, choice, and score questions with probabilities. `listDecisionModels()` lists the models from `models.list`'s `decisionModels`, sharing `listModels()`' cache, and `decisions.ask()` calls the `decisions.ask` RPC, raising a typed decision error whose `kind` says why a request failed. `listModels()` documentation now states that it returns conversation models only.
+
+Language names:
+
+* **Node.js**: `client.listDecisionModels()`, `client.decisions.ask()`, `DecisionError`
+* **Python**: `client.list_decision_models()`, `client.decisions.ask()`, `DecisionError` (a `JsonRpcError` subclass)
+* **Go**: `client.ListDecisionModels()`, `client.Decisions().Ask()`, `*DecisionError` (unwraps to `*RPCError`)
+* **.NET**: `client.ListDecisionModelsAsync()`, `client.Decisions.AskAsync()`, `DecisionException`
+* **Java**: `client.listDecisionModels()`, `client.getDecisions().ask()`, `DecisionException`
+* **Rust**: `client.list_decision_models()`, `client.decisions().ask()`, `ErrorKind::Decision` with `Error::decision_error()`
+
 ### Change: sandboxed shells always isolate `GH_CONFIG_DIR`
 
 Sandboxed shells now redirect `GH_CONFIG_DIR` to an isolated empty directory on all platforms when `sandbox.auth.gh` is off, and add narrow `deniedPaths` carve-outs whenever an overlapping filesystem grant (such as `readonlyPaths`, `readwritePaths`, or the working-directory grant) covers an existing host `gh` config directory or `config.yml`/`hosts.yml` file.

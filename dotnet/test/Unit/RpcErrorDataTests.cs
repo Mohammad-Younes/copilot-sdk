@@ -147,6 +147,26 @@ public sealed class RpcErrorDataTests
     }
 
     [Fact]
+    public async Task Decisions_Ask_Maps_Decision_Error_Data_To_DecisionException()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var server = new FakeCopilotServer("decisions.ask",
+            $$$"""{"code":{{{ErrorCode}}},"message":"{{{ErrorMessage}}}","data":{"kind":"noModel","statusCode":400}}""");
+        await using var client = new CopilotClient(new CopilotClientOptions { Mode = CopilotClientMode.CodingAgent, Runtime = RuntimeConnection.ForTcp(server.Host, server.Port) });
+
+        var error = await Assert.ThrowsAsync<DecisionException>(() => client.Decisions.AskAsync(
+            new Rpc.DecisionContextText { Text = "context" },
+            [new Rpc.DecisionQuestionBoolean { Name = "question", Instructions = "Is it?" }],
+            cancellationToken: timeout.Token));
+
+        Assert.Equal(Rpc.DecisionErrorKind.NoModel, error.Kind);
+        Assert.Equal(Rpc.DecisionErrorKind.NoModel, error.ErrorData.Kind);
+        Assert.Equal(400, error.ErrorData.StatusCode);
+        Assert.Equal(ErrorMessage, error.Message);
+        Assert.Equal(ErrorCode, Assert.IsType<RemoteRpcException>(error.InnerException).ErrorCode);
+    }
+
+    [Fact]
     public async Task Connection_Loss_Is_Not_A_Remote_Error()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

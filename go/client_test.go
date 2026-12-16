@@ -2407,7 +2407,15 @@ func newConnectionQueryServer(t *testing.T, legacy, holdConnect bool) *connectio
 			server.SetRequestHandler("auth.getStatus", reply(`{"isAuthenticated":true}`))
 			server.SetRequestHandler("models.list", func(json.RawMessage) (json.RawMessage, *jsonrpc2.Error) {
 				s.modelsCalls.Add(1)
-				return json.RawMessage(`{"models":[]}`), nil
+				return json.RawMessage(connectionQueryModelCatalog), nil
+			})
+			server.SetRequestHandler("decisions.ask", func(params json.RawMessage) (json.RawMessage, *jsonrpc2.Error) {
+				var request struct{ Model string }
+				_ = json.Unmarshal(params, &request)
+				if request.Model == "plain" {
+					return nil, &jsonrpc2.Error{Code: -32000, Message: "plain failure", Data: json.RawMessage(`"detail"`)}
+				}
+				return nil, &jsonrpc2.Error{Code: -32000, Message: "no decision model", Data: json.RawMessage(`{"kind":"noModel","statusCode":400}`)}
 			})
 			server.Start()
 			mux.Lock()
@@ -2417,6 +2425,10 @@ func newConnectionQueryServer(t *testing.T, legacy, holdConnect bool) *connectio
 	}()
 	return s
 }
+
+const connectionQueryModelCatalog = `{"models":[{"id":"chat-model","name":"Chat"}],` +
+	`"decisionModels":[{"id":"luna","name":"Luna","isDefault":true,"supportsRefusals":false,` +
+	`"limits":{"maxJsonDepth":8,"maxLevels":10,"maxOptions":10,"maxQuestions":4,"maxRequestBytes":65536,"minLevels":2,"minOptions":2}}]}`
 
 func connectionQueries(client *Client, ctx context.Context) map[string]func() error {
 	return map[string]func() error{
@@ -2582,6 +2594,143 @@ func TestClient_ListModelsKeepsTransportSnapshotAcrossStop(t *testing.T) {
 	}
 	if got := server.modelsCalls.Load(); got != 1 {
 		t.Fatalf("models.list calls = %d, want 1 on the replacement transport", got)
+	}
+}
+
+func TestClient_ListDecisionModelsSharesModelsListCache(t *testing.T) {
+	server := newConnectionQueryServer(t, false, false)
+	client := NewClient(&ClientOptions{Mode: ModeCodingAgent, Runtime: server.connection})
+	t.Cleanup(client.ForceStop)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	decisionModels, err := client.ListDecisionModels(ctx)
+	if err != nil {
+		t.Fatalf("ListDecisionModels failed: %v", err)
+	}
+	if len(decisionModels) != 1 || decisionModels[0].ID != "luna" || !decisionModels[0].IsDefault || decisionModels[0].Limits.MaxQuestions != 4 {
+		t.Fatalf("decision models = %+v, want luna from decisionModels", decisionModels)
+	}
+	models, err := client.ListModels(ctx)
+	if err != nil {
+		t.Fatalf("ListModels failed: %v", err)
+	}
+	if len(models) != 1 || models[0].ID != "chat-model" {
+		t.Fatalf("models = %+v, want only chat-model", models)
+	}
+	if got := server.modelsCalls.Load(); got != 1 {
+		t.Fatalf("models.list calls = %d, want 1 shared by both lists", got)
+	}
+}
+
+func TestClient_ListDecisionModelsKeepsCustomListModelsHandler(t *testing.T) {
+	server := newConnectionQueryServer(t, false, false)
+	handlerCalls := 0
+	client := NewClient(&ClientOptions{
+		Mode:    ModeCodingAgent,
+		Runtime: server.connection,
+		Models: ClientModelOptions{OnListModels: func(context.Context) ([]Model, error) {
+			handlerCalls++
+			return []Model{{ID: "custom-model"}}, nil
+		}},
+	})
+	t.Cleanup(client.ForceStop)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	decisionModels, err := client.ListDecisionModels(ctx)
+	if err != nil {
+		t.Fatalf("ListDecisionModels failed: %v", err)
+	}
+	if len(decisionModels) != 1 || decisionModels[0].ID != "luna" {
+		t.Fatalf("decision models = %+v, want luna from the runtime", decisionModels)
+	}
+	models, err := client.ListModels(ctx)
+	if err != nil {
+		t.Fatalf("ListModels failed: %v", err)
+	}
+	if len(models) != 1 || models[0].ID != "custom-model" || handlerCalls != 1 {
+		t.Fatalf("models = %+v (handler calls %d), want the custom handler's list", models, handlerCalls)
+	}
+}
+
+func TestClient_ListModelsHandlerCanCallListDecisionModels(t *testing.T) {
+	server := newConnectionQueryServer(t, false, false)
+	var client *Client
+	var handlerDecisionModels []rpc.DecisionModelInfo
+	client = NewClient(&ClientOptions{
+		Mode:    ModeCodingAgent,
+		Runtime: server.connection,
+		Models: ClientModelOptions{OnListModels: func(ctx context.Context) ([]Model, error) {
+			decisionModels, err := client.ListDecisionModels(ctx)
+			if err != nil {
+				return nil, err
+			}
+			handlerDecisionModels = decisionModels
+			return []Model{{ID: "custom-model"}}, nil
+		}},
+	})
+	t.Cleanup(client.ForceStop)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if err := client.Start(ctx); err != nil {
+		t.Fatalf("Start failed: %v", err)
+	}
+
+	models, err := client.ListModels(ctx)
+	if err != nil {
+		t.Fatalf("ListModels failed: %v", err)
+	}
+	if len(models) != 1 || models[0].ID != "custom-model" {
+		t.Fatalf("models = %+v, want the custom handler's list", models)
+	}
+	if len(handlerDecisionModels) != 1 || handlerDecisionModels[0].ID != "luna" {
+		t.Fatalf("decision models seen by the handler = %+v, want luna from the runtime", handlerDecisionModels)
+	}
+}
+
+func TestClient_DecisionsAskMapsDecisionErrorData(t *testing.T) {
+	server := newConnectionQueryServer(t, false, false)
+	client := NewClient(&ClientOptions{Mode: ModeCodingAgent, Runtime: server.connection})
+	t.Cleanup(client.ForceStop)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	ask := func(model string) error {
+		_, err := client.Decisions().Ask(ctx, &rpc.DecisionsAskRequest{
+			Context:   rpc.DecisionContextText{Text: "context"},
+			Model:     &model,
+			Questions: []rpc.DecisionQuestion{},
+		})
+		return err
+	}
+
+	err := ask("luna")
+	var decisionErr *DecisionError
+	if !errors.As(err, &decisionErr) {
+		t.Fatalf("Ask error = %T %v, want *DecisionError", err, err)
+	}
+	if decisionErr.Kind != rpc.DecisionErrorKindNoModel || decisionErr.Data.Kind != rpc.DecisionErrorKindNoModel {
+		t.Fatalf("kind = %q, data kind = %q, want noModel", decisionErr.Kind, decisionErr.Data.Kind)
+	}
+	if decisionErr.Data.StatusCode == nil || *decisionErr.Data.StatusCode != 400 {
+		t.Fatalf("status code = %v, want 400", decisionErr.Data.StatusCode)
+	}
+	var rpcErr *RPCError
+	if !errors.As(err, &rpcErr) || rpcErr.Message != "no decision model" {
+		t.Fatalf("DecisionError does not wrap the RPC error: %v", err)
+	}
+
+	err = ask("plain")
+	if errors.As(err, &decisionErr) || !errors.As(err, &rpcErr) || rpcErr.Message != "plain failure" {
+		t.Fatalf("Ask error without decision data = %T %v, want the unchanged RPC error", err, err)
+	}
+
+	constructed := &DecisionError{Kind: rpc.DecisionErrorKindNoModel}
+	if got := constructed.Error(); !strings.Contains(got, "noModel") {
+		t.Fatalf("Error() without an RPC error = %q, want it to name the kind", got)
+	}
+	if errors.Unwrap(constructed) != nil {
+		t.Fatal("Unwrap() without an RPC error returned a non-nil error")
 	}
 }
 

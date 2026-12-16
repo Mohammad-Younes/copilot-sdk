@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
 from types import TracebackType
-from typing import Any, ClassVar, Literal, NotRequired, TypedDict, cast, overload
+from typing import Any, ClassVar, Literal, NotRequired, TypedDict, TypeVar, cast, overload
 
 from ._diagnostics import log_timing
 from ._ffi_runtime_host import FfiRuntimeHost
@@ -43,6 +43,7 @@ from ._generated.rpc import AgentModelPolicy as _RpcAgentModelPolicy
 from ._generated.rpc import (
     ClientGlobalApiHandlers,
     ClientSessionApiHandlers,
+    DecisionModelInfo,
     DiagnosticsConfiguration,
     EntraAuthConfig,
     ExtensionLaunchProviderHandler,
@@ -128,6 +129,7 @@ from .copilot_request_handler import (
     _CopilotRequestAdapterHandler,
     create_copilot_request_adapter,
 )
+from .decisions import CopilotDecisions
 from .entra import EntraAuthOptions, _EntraTokenAdapter
 from .host import AhpHost, AhpHostOptions, _AhpHostManager
 from .installation_confirmation import (
@@ -188,6 +190,8 @@ from .session_fs_provider import (
 from .tools import Tool
 
 logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 
 class GitHubTokenProviderArgs(TypedDict):
@@ -2800,12 +2804,19 @@ class CopilotClient:
         self._github_token_providers: dict[str, _GitHubTokenProviderRegistration] = {}
         self._github_token_providers_lock = threading.Lock()
         self._github_token_provider_adapter = _GitHubTokenProviderAdapter(self)
+        # ``None`` means not yet fetched. Without a custom ``on_list_models`` handler, one
+        # ``models.list`` response fills both lists under ``_models_cache_lock``. With one, the
+        # handler fills the chat models under ``_custom_models_lock`` instead, so a handler
+        # that calls ``list_decision_models`` never waits on a lock it holds.
         self._models_cache: list[Model] | None = None
+        self._decision_models_cache: list[DecisionModelInfo] | None = None
         self._models_cache_lock = asyncio.Lock()
-        # Clearing the cache retires the lock and bumps this, so a fetch in flight or queued
-        # cannot repopulate it afterwards. Clearing never waits on the lock, which a custom
+        self._custom_models_lock = asyncio.Lock()
+        # Clearing the caches retires both locks and bumps this, so a fetch in flight or queued
+        # cannot repopulate them afterwards. Clearing never waits on a lock, which a custom
         # model callback may hold for as long as it likes.
         self._models_cache_generation = 0
+        self._decisions = CopilotDecisions(self._started_client)
         self._lifecycle_handlers: list[SessionLifecycleHandler] = []
         self._extension_host_state_handlers: list[Callable[[str], Awaitable[None] | None]] = []
         self._auth_changed_handlers: list[
@@ -2889,6 +2900,17 @@ class CopilotClient:
         if self._rpc is None:
             raise RuntimeError("Client is not connected. Call start() first.")
         return self._rpc
+
+    @property
+    def decisions(self) -> CopilotDecisions:
+        """Ask decision models questions about shared context.
+
+        **Experimental.** This API is experimental and may change or be removed.
+
+        Example:
+            >>> result = await client.decisions.ask(request)
+        """
+        return self._decisions
 
     @property
     def runtime_port(self) -> int | None:
@@ -3395,7 +3417,9 @@ class CopilotClient:
     def _clear_models_cache(self) -> None:
         self._models_cache_generation += 1
         self._models_cache_lock = asyncio.Lock()
+        self._custom_models_lock = asyncio.Lock()
         self._models_cache = None
+        self._decision_models_cache = None
 
     async def force_stop(self) -> None:
         """
@@ -5905,7 +5929,10 @@ class CopilotClient:
 
     async def list_models(self) -> list[Model]:
         """
-        List available models with their metadata.
+        List available conversation models with their metadata.
+
+        Decision models, which answer ``decisions.ask`` questions rather than
+        chat, are not included; use :meth:`list_decision_models` for those.
 
         The returned ``auto`` model carries no routing tiers. Its Auto routing
         preferences, including the Copilot Fusion tiers, are in the ``auto``
@@ -5932,8 +5959,114 @@ class CopilotClient:
             >>> for model in models:
             ...     print(f"{model.id}: {model.name}")
         """
+        on_list_models = self._on_list_models
+        if not on_list_models:
+
+            async def fetch(client: JsonRpcClient | None, generation: int) -> list[Model]:
+                assert client is not None
+                models, _ = await self._fetch_model_catalog(client, generation)
+                assert models is not None
+                return models
+
+            return await self._read_models_cache(
+                lambda: self._models_cache_lock, lambda: self._models_cache, fetch
+            )
+
+        async def call_handler(client: JsonRpcClient | None, generation: int) -> list[Model]:
+            # Use custom handler instead of CLI RPC
+            result = on_list_models()
+            if inspect.isawaitable(result):
+                models = cast(list[Model], await result)
+            else:
+                models = cast(list[Model], result)
+            # Update cache before releasing lock (copy to prevent external mutation)
+            if generation == self._models_cache_generation:
+                self._models_cache = list(models)
+            return models
+
+        return await self._read_models_cache(
+            lambda: self._custom_models_lock,
+            lambda: self._models_cache,
+            call_handler,
+            uses_runtime=False,
+        )
+
+    async def list_decision_models(self) -> list[DecisionModelInfo]:
+        """
+        List the decision models that ``client.decisions.ask`` can use.
+
+        **Experimental.** This API is experimental and may change or be removed.
+
+        Decision models answer yes/no, pick-one, and rating questions; they
+        cannot run a chat session, so :meth:`list_models` does not return them.
+        The list is empty when the decisions feature is disabled or the account
+        has no decision models.
+
+        Always queries the runtime, even when an ``on_list_models`` handler is set,
+        and may be called from inside that handler. Without a handler, results come
+        from the same ``models.list`` fetch as :meth:`list_models`. Results are
+        cached and cleared when the client disconnects. Starts the client if needed.
+
+        Returns:
+            A list of generated DecisionModelInfo objects.
+
+        Raises:
+            RuntimeError: If startup fails, shutdown is in progress, or the connection
+                is retired.
+
+        Example:
+            >>> for model in await client.list_decision_models():
+            ...     print(f"{model.id}: {model.name}")
+        """
+
+        async def load(client: JsonRpcClient | None, generation: int) -> list[DecisionModelInfo]:
+            assert client is not None
+            _, decision_models = await self._fetch_model_catalog(client, generation)
+            return decision_models
+
+        return await self._read_models_cache(
+            lambda: self._models_cache_lock, lambda: self._decision_models_cache, load
+        )
+
+    async def _fetch_model_catalog(
+        self, client: JsonRpcClient, generation: int
+    ) -> tuple[list[Model] | None, list[DecisionModelInfo]]:
+        """Fetch ``models.list`` once and fill both cached lists.
+
+        With a custom ``on_list_models`` handler, the handler stays the source of
+        chat models, so only the decision models are read and cached.
+        """
+        response = await client.request("models.list", {})
+        decision_models = [
+            DecisionModelInfo.from_dict(model) for model in response.get("decisionModels") or []
+        ]
+        models = (
+            None
+            if self._on_list_models
+            else [Model.from_dict(model) for model in response.get("models", [])]
+        )
+        # A fetch in flight when the cache was cleared must not repopulate it.
+        if generation == self._models_cache_generation:
+            self._decision_models_cache = list(decision_models)
+            if models is not None and self._models_cache is None:
+                self._models_cache = list(models)
+        return models, decision_models
+
+    async def _read_models_cache(
+        self,
+        current_lock: Callable[[], asyncio.Lock],
+        read: Callable[[], list[_T] | None],
+        load: Callable[[JsonRpcClient | None, int], Awaitable[list[_T]]],
+        *,
+        uses_runtime: bool = True,
+    ) -> list[_T]:
+        """Return a copy of one cached list, filling it with ``load`` on a miss.
+
+        Cache misses are serialized on ``current_lock()`` so concurrent callers share
+        one fetch. Clearing the caches replaces the lock, so it is read per attempt.
+        """
         # Bind this call once. A retired queue must never initiate another startup.
-        client = await self._started_client() if not self._on_list_models else None
+        client = await self._started_client() if uses_runtime else None
         shutdown_generation = self._shutdown_generation
 
         def assert_current_connection() -> None:
@@ -5949,7 +6082,7 @@ class CopilotClient:
         while True:
             assert_current_connection()
             # Use asyncio lock to prevent race condition with concurrent calls
-            lock = self._models_cache_lock
+            lock = current_lock()
             generation = self._models_cache_generation
             async with lock:
                 assert_current_connection()
@@ -5964,40 +6097,16 @@ class CopilotClient:
                     else None
                 )
                 if outcome is None:
-                    return await self._list_models_locked(client, generation)
+                    cached = read()
+                    if cached is None:
+                        cached = await load(client, generation)
+                    return list(cached)  # Return a copy to prevent cache mutation
             # Join an observed attempt outside the cache lock, without lazy restarting.
             failure = await asyncio.shield(outcome)
             if isinstance(failure, asyncio.CancelledError):
                 raise failure
             if failure is not None:
                 raise RuntimeError(f"Client failed to start: {failure}") from failure
-
-    async def _list_models_locked(
-        self, client: JsonRpcClient | None, generation: int
-    ) -> list[Model]:
-        # Check cache (already inside lock)
-        if self._models_cache is not None:
-            return list(self._models_cache)  # Return a copy to prevent cache mutation
-
-        if self._on_list_models:
-            # Use custom handler instead of CLI RPC
-            result = self._on_list_models()
-            if inspect.isawaitable(result):
-                models = cast(list[Model], await result)
-            else:
-                models = cast(list[Model], result)
-        else:
-            assert client is not None
-            # Cache miss - fetch from backend while holding lock
-            response = await client.request("models.list", {})
-            models_data = response.get("models", [])
-            models = [Model.from_dict(model) for model in models_data]
-
-        # Update cache before releasing lock (copy to prevent external mutation)
-        if generation == self._models_cache_generation:
-            self._models_cache = list(models)
-
-        return list(models)  # Return a copy to prevent cache mutation
 
     async def list_sessions(self, filter: SessionListFilter | None = None) -> list[SessionMetadata]:
         """

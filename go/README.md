@@ -607,6 +607,9 @@ FFI uses [purego](https://github.com/ebitengine/purego). Linux `CGO_ENABLED=0` b
 - `DeleteSession(ctx context.Context, sessionID string) error` - Delete a session permanently
 - `GetLastSessionID(ctx context.Context) (*string, error)` - Get the ID of the most recently updated session
 - `Ping(ctx context.Context, message string) (*PingResponse, error)` - Ping the server
+- `ListModels(ctx context.Context) ([]Model, error)` - List conversation models; decision models are excluded
+- `ListDecisionModels(ctx context.Context) ([]rpc.DecisionModelInfo, error)` - List decision models (experimental). See [Decision models](../docs/features/decision-models.md).
+- `Decisions().Ask(ctx context.Context, request *rpc.DecisionsAskRequest) (*rpc.DecisionsAskResult, error)` - Ask a decision model questions about shared context (experimental). A rejected request returns a `*copilot.DecisionError`; use `errors.As` and branch on its `Kind`.
 - `RuntimePort() int` - TCP port the runtime is listening on (0 if stdio)
 - `GetForegroundSessionID(ctx context.Context) (*string, error)` - Get the displayed session's ID; the server must have a foreground UI or an SDK host callback
 - `SetForegroundSessionID(ctx context.Context, sessionID string) error` - Ask the host UI or SDK callback to display the specified session
@@ -1659,7 +1662,7 @@ Dependency: `go.opentelemetry.io/otel`
 
 Permission handlers are optional when you create or resume a session. The selected handler returns a decision before each tool executes. With no permission handler set, this client doesn't handle permission requests; if no other connected client does, the runtime denies requests that need approval with `user-not-available` and doesn't emit `permission.requested`. To leave requests pending for later resolution with the pending permission RPC, provide a handler that returns `&rpc.PermissionDecisionNoResult{}`.
 
-Use `Permissions.OnRequestWithPrompt` when the callback needs optional derived prompt context as `invocation.PromptRequest`, matching `PermissionRequestedData.PromptRequest`. Both callbacks expose `ProgramToolCallID` (nil for ordinary requests); positional `PermissionInvocation` literals need updating. The raw request's managed-approval marker remains managed-policy provenance and enforces one-shot restrictions. Only derived `commands`, `read`, `write`, `url`, and `workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative.
+Every permission callback receives runtime-computed approval policy helpers on `invocation`: `invocation.RequiresHumanApproval()`, `invocation.CanAcceptAssistedApproval()`, and `invocation.HostAutoApprovalAllowed()` (backed by `PermissionRequestedData.ApprovalPolicy`, with a conservative fallback for older runtimes), plus `ProgramToolCallID` (nil for ordinary requests). Return `copilot.AcceptAssistedApproval()` when `invocation.CanAcceptAssistedApproval()` is true to record Assisted attribution (`source: "assisted_approval"`); for automated host-policy approvals when `HostAutoApprovalAllowed()` is true, wrap the decision with `copilot.NewAttributedPermissionResult(..., &copilot.PermissionDecisionContext{Source: copilot.PermissionDecisionSourceHostPolicy, ...})` (an unattributed approval is recorded as a user decision). Use `Permissions.OnRequestWithPrompt` when the callback also needs the optional derived prompt context as `invocation.PromptRequest`. Positional `PermissionInvocation` literals need updating.
 
 Set `config.Permissions.OnRequestWithEnvelope` before `CreateSession` or `ResumeSession` for lossless forwarding.
 The handler receives a `*copilot.PermissionRequestEnvelope` and `PermissionHandlerInvocation`; `envelope.Request` retains the concrete typed variant.
@@ -1696,7 +1699,7 @@ When `GitHub.FetchManagedSettings` is true for the session, `ApproveAll` returns
 
 ### Custom Permission Handler
 
-Provide your own `PermissionHandlerWithPromptFunc` to inspect each request and the optional derived prompt. Check the raw managed requirement before any automatic approval, and clear it only from a supported derived prompt:
+Provide your own `PermissionHandlerFunc` to inspect each request and check `invocation.RequiresHumanApproval()` and `invocation.CanAcceptAssistedApproval()` before applying host auto-approval:
 
 ```go
 import (
@@ -1706,29 +1709,17 @@ import (
     "github.com/microsoft/copilot-sdk/go/v2/rpc"
 )
 
-session, err := client.CreateSession(context.Background(), &copilot.CreateSessionOptions{Model: "gpt-5", Permissions: copilot.SessionPermissionOptions{OnRequestWithPrompt: func(request copilot.PermissionRequest, invocation copilot.PermissionHandlerInvocation) (rpc.PermissionDecision, error) {
-	assistedApprovalClearsManagedRequirement := false
-	switch prompt := invocation.PromptRequest.(type) {
-	case *rpc.PermissionPromptRequestCommands:
-		assistedApprovalClearsManagedRequirement = prompt.ManagedApprovalRequired == nil || !*prompt.ManagedApprovalRequired
-	case *rpc.PermissionPromptRequestRead:
-		assistedApprovalClearsManagedRequirement = prompt.ManagedApprovalRequired == nil || !*prompt.ManagedApprovalRequired
-	case *rpc.PermissionPromptRequestWrite:
-		assistedApprovalClearsManagedRequirement = prompt.ManagedApprovalRequired == nil || !*prompt.ManagedApprovalRequired
-	case *rpc.PermissionPromptRequestURL:
-		assistedApprovalClearsManagedRequirement = prompt.ManagedApprovalRequired == nil || !*prompt.ManagedApprovalRequired
-	case *rpc.PermissionPromptRequestWorkflow:
-		assistedApprovalClearsManagedRequirement = prompt.ManagedApprovalRequired == nil || !*prompt.ManagedApprovalRequired
-	}
-	if request.RequiresManagedApproval() && !assistedApprovalClearsManagedRequirement {
-		return &rpc.PermissionDecisionNoResult{}, nil
-	}
-
-	// Type-switch on the discriminated PermissionRequest variants to
-	// access per-kind fields:
+session, err := client.CreateSession(context.Background(), &copilot.CreateSessionOptions{Model: "gpt-5", Permissions: copilot.SessionPermissionOptions{OnRequest: func(request copilot.PermissionRequest, invocation copilot.PermissionInvocation) (rpc.PermissionDecision, error) {
+	// Apply application-specific denials before any automatic approval.
 	if shell, ok := request.(*copilot.PermissionRequestShell); ok {
 		feedback := fmt.Sprintf("Refusing shell: %s", shell.FullCommandText)
 		return &rpc.PermissionDecisionReject{Feedback: &feedback}, nil
+	}
+	if invocation.RequiresHumanApproval() {
+		return &rpc.PermissionDecisionNoResult{}, nil
+	}
+	if invocation.CanAcceptAssistedApproval() {
+		return copilot.AcceptAssistedApproval(), nil
 	}
 	return &rpc.PermissionDecisionApproveOnce{}, nil
 }},

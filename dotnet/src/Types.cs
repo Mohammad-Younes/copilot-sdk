@@ -1076,6 +1076,33 @@ public sealed class PermissionInvocation
     public string? ProgramToolCallId { get; set; }
 
     /// <summary>
+    /// Runtime-computed approval policy (or a fail-closed fallback on older runtimes).
+    /// </summary>
+    public PermissionApprovalPolicy? ApprovalPolicy { get; set; }
+
+    /// <summary>
+    /// Whether the host may approve this request using its own non-human policy
+    /// without asking a human. <see langword="false"/> when enterprise managed
+    /// policy or sandbox-bypass escalation forbids host auto-approval, or when
+    /// <see cref="ApprovalPolicy"/> is unset.
+    /// </summary>
+    public bool HostAutoApprovalAllowed => ApprovalPolicy?.HostAutoApprovalAllowed == true;
+
+    /// <summary>
+    /// Whether the host may approve this request by returning
+    /// <see cref="Rpc.PermissionDecision.AcceptAssistedApproval"/> without
+    /// asking a human. <see langword="true"/> only when Assisted Permissions
+    /// recommended <c>approve</c> and policy permits Assisted settlement.
+    /// </summary>
+    public bool CanAcceptAssistedApproval => ApprovalPolicy?.CanAcceptAssistedApproval == true;
+
+    /// <summary>
+    /// Whether a human decision is required
+    /// (<c>!HostAutoApprovalAllowed &amp;&amp; !CanAcceptAssistedApproval</c>).
+    /// </summary>
+    public bool RequiresHumanApproval => !HostAutoApprovalAllowed && !CanAcceptAssistedApproval;
+
+    /// <summary>
     /// Canonical runtime-owned Assisted Permissions assessment.
     /// </summary>
     /// <remarks>
@@ -1098,11 +1125,10 @@ public sealed class PermissionInvocation
     /// Derived user-facing permission prompt supplied by newer runtimes.
     /// </summary>
     /// <remarks>
-    /// The raw request retains managed-policy provenance. Only standard prompt
-    /// kinds (<c>commands</c>, <c>read</c>, <c>write</c>, <c>url</c>, and
-    /// <c>workflow</c>) can clear that human requirement after Assisted
-    /// approval. For missing or other prompt kinds, keep the raw marker
-    /// authoritative.
+    /// Prefer <see cref="RequiresHumanApproval"/>,
+    /// <see cref="CanAcceptAssistedApproval"/>, and
+    /// <see cref="HostAutoApprovalAllowed"/> to decide how a request may be
+    /// settled.
     /// </remarks>
     public PermissionPromptRequest? PromptRequest { get; set; }
 }

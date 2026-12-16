@@ -111,6 +111,8 @@ public final class SessionRpc {
     public final SessionToolsApi tools;
     /** API methods for the {@code memory} namespace. */
     public final SessionMemoryApi memory;
+    /** API methods for the {@code index} namespace. */
+    public final SessionIndexApi index;
     /** API methods for the {@code commands} namespace. */
     public final SessionCommandsApi commands;
     /** API methods for the {@code taskAnalytics} namespace. */
@@ -210,6 +212,7 @@ public final class SessionRpc {
         this.lsp = new SessionLspApi(caller, sessionId);
         this.tools = new SessionToolsApi(caller, sessionId);
         this.memory = new SessionMemoryApi(caller, sessionId);
+        this.index = new SessionIndexApi(caller, sessionId);
         this.commands = new SessionCommandsApi(caller, sessionId);
         this.taskAnalytics = new SessionTaskAnalyticsApi(caller, sessionId);
         this.telemetry = new SessionTelemetryApi(caller, sessionId);

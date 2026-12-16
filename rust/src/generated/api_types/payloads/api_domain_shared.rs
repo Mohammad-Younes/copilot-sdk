@@ -15,12 +15,13 @@ pub use session_events::{
     ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
     ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
     McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionDecisionSource,
-    PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant,
-    PolicyHelperCapabilities, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState,
-    ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig,
-    SessionMode, ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome,
-    UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity,
+    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
+    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
+    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
+    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
+    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
+    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
+    UserToolSessionApproval, Verbosity,
 };
 
 use crate::generated::{lifecycle_diagnostics, session_events};
@@ -2553,6 +2554,23 @@ crate::record_serde::wire_record!(ConnectorCatalogResult {
     revision: "revision"
 });
 
+/// Account-targeted requirement to choose which account pays for Copilot before Connectors can be used. Only a settings change satisfies it: signing in again, changing credentials or reconnecting a Connector cannot. Connectors stay unavailable until the payer is chosen and Connectors are refreshed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ConnectorPayerSelectionRequirement {
+    /// Exact opaque account selection that made the Connector request.
+    pub account_id: String,
+    /// Validated HTTPS GitHub settings URL where the user chooses the paying account, when the service supplied one. Hosts must not construct one when absent.
+    pub settings_url: Option<String>,
+}
+crate::record_serde::wire_record!(ConnectorPayerSelectionRequirement { account_id: "accountId", settings_url: "settingsUrl" if is_none });
+
 /// Live status of one session-owned MCP projection.
 ///
 /// <div class="warning">
@@ -2576,6 +2594,46 @@ crate::record_serde::wire_record!(ConnectorRuntimeStatus {
     status: "status"
 });
 
+/// Service-identified Copilot license owner requiring SSO. An ID alone does not identify a browser authorization URL.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ConnectorSsoOwner {
+    /// GitHub database ID of the Copilot license owner.
+    pub id: i64,
+    /// Owner login or slug, when supplied by the service; never inferred from organization membership.
+    pub login: Option<String>,
+    /// Whether the Copilot license owner is an organization or an enterprise.
+    pub r#type: ConnectorSsoOwnerType,
+}
+crate::record_serde::wire_record!(ConnectorSsoOwner { id: "id", login: "login" if is_none, r#type: "type" });
+
+/// Account-targeted single sign-on (SSO) authorization required by the Connector service. The selected credential is valid but not authorized for the SSO enforced by the organization or enterprise that provides Copilot access; reconnecting a Connector cannot satisfy it. Connectors stay unavailable until the credential is authorized for SSO and Connectors are refreshed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct ConnectorSsoRequirement {
+    /// Exact opaque account selection that made the Connector request.
+    pub account_id: String,
+    /// Organization or enterprise providing Copilot, only when identified by the service.
+    pub owner: Option<ConnectorSsoOwner>,
+    /// Recovery required for the selected credential; individual Connector consent cannot satisfy it.
+    pub recovery: ConnectorSsoRecovery,
+    /// Validated HTTPS GitHub URL where the user can authorize the credential for SSO, when the service supplied one.
+    pub sso_url: Option<String>,
+}
+crate::record_serde::wire_record!(ConnectorSsoRequirement { account_id: "accountId", owner: "owner" if is_none, recovery: "recovery", sso_url: "ssoUrl" if is_none });
+
 /// Authoritative session connector state. Account IDs are opaque routing identifiers and credentials are never included.
 ///
 /// <div class="warning">
@@ -2596,12 +2654,16 @@ pub struct ConnectorStatus {
     pub availability: ConnectorAvailability,
     /// Latest validated catalog snapshot, when available.
     pub catalog: Option<ConnectorCatalogResult>,
+    /// Exact selected account that must choose which account pays for Copilot, when proven by the Connector service. All Connector calls are blocked until the payer is chosen.
+    pub payer_selection_requirement: Option<ConnectorPayerSelectionRequirement>,
     /// Number of active opaque connection continuations.
     pub pending_connections: i64,
     /// Live MCP status for every Connector-owned runtime server.
     pub runtime_servers: Vec<ConnectorRuntimeStatus>,
+    /// Exact selected account requiring single sign-on (SSO) authorization, when proven by the Connector service. All Connector calls are blocked until the credential is authorized or replaced.
+    pub sso_requirement: Option<ConnectorSsoRequirement>,
 }
-crate::record_serde::wire_record!(ConnectorStatus { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers" });
+crate::record_serde::wire_record!(ConnectorStatus { account_id: "accountId" if is_none, api_version: "apiVersion", authorization_requirement: "authorizationRequirement" if is_none, availability: "availability", catalog: "catalog" if is_none, payer_selection_requirement: "payerSelectionRequirement" if is_none, pending_connections: "pendingConnections", runtime_servers: "runtimeServers", sso_requirement: "ssoRequirement" if is_none });
 
 /// Session account selection.
 ///
@@ -6211,6 +6273,9 @@ crate::record_serde::wire_record!(PendingExternalToolRequest { agent_id: "agentI
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingPermissionRequest {
+    /// Runtime-computed approval policy captured on the originating permission request. Absent for older runtimes and historical events.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_policy: Option<PermissionApprovalPolicy>,
     /// Canonical runtime-owned Assisted Permissions assessment captured on the originating permission request. Absent for historical events.
     ///
     /// <div class="warning">
@@ -6942,6 +7007,8 @@ pub struct SandboxConfig {
     pub allow_temp_storage: Option<bool>,
     /// Credential-injection capability flags.
     pub auth: Option<SandboxConfigAuth>,
+    /// Whether the built-in Computer Use MCP server may run outside the sandbox while `enabled` and `sandboxMcpServers` are both true. A host capability flag rather than part of the spawn policy: it is stripped from the effective spawn policy and only has an effect while MCP sandboxing is active. Fail-closed: omitting it disables Computer Use while MCP sandboxing is enabled. Default: false (opt-in).
+    pub computer_use_bypass: Option<bool>,
     /// Opt-in whole-value environment masking for sandboxed shell, MCP, and LSP children. Configured names get random sentinels; the local proxy substitutes them only in HTTPS request headers at their injection hosts. Approved bypasses skip masking and the sandbox proxy, so bypassed shells may receive the real environment values. Disabled or explicitly opted-out routes are not protected. No credential values are stored in this configuration.
     pub credentials: Option<SandboxCredentialsConfig>,
     /// Whether sandboxing is enabled for the session.
@@ -6959,12 +7026,12 @@ pub struct SandboxConfig {
     pub sandbox_extensions: Option<bool>,
     /// Whether language servers the session launches are confined by the sandbox. Only an explicit `false` opts out. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
     pub sandbox_lsp_servers: Option<bool>,
-    /// Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
+    /// Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. While enabled, the built-in Computer Use MCP server is disabled unless `computerUseBypass` is true. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out).
     pub sandbox_mcp_servers: Option<bool>,
     /// User-managed sandbox policy fragment merged into the auto-discovered base policy.
     pub user_policy: Option<SandboxConfigUserPolicy>,
 }
-crate::record_serde::wire_record!(SandboxConfig { add_current_working_directory: "addCurrentWorkingDirectory" if is_none, allow_bypass: "allowBypass" if is_none, allow_dev_tool_access: "allowDevToolAccess" if is_none, allow_temp_storage: "allowTempStorage" if is_none, auth: "auth" if is_none, credentials: "credentials" if is_none, enabled: "enabled", managed_extensions_routing_locked: "managedExtensionsRoutingLocked" if is_none, managed_lsp_routing_locked: "managedLspRoutingLocked" if is_none, managed_mcp_routing_locked: "managedMcpRoutingLocked" if is_none, sandbox_extensions: "sandboxExtensions" if is_none, sandbox_lsp_servers: "sandboxLspServers" if is_none, sandbox_mcp_servers: "sandboxMcpServers" if is_none, user_policy: "userPolicy" if is_none });
+crate::record_serde::wire_record!(SandboxConfig { add_current_working_directory: "addCurrentWorkingDirectory" if is_none, allow_bypass: "allowBypass" if is_none, allow_dev_tool_access: "allowDevToolAccess" if is_none, allow_temp_storage: "allowTempStorage" if is_none, auth: "auth" if is_none, computer_use_bypass: "computerUseBypass" if is_none, credentials: "credentials" if is_none, enabled: "enabled", managed_extensions_routing_locked: "managedExtensionsRoutingLocked" if is_none, managed_lsp_routing_locked: "managedLspRoutingLocked" if is_none, managed_mcp_routing_locked: "managedMcpRoutingLocked" if is_none, sandbox_extensions: "sandboxExtensions" if is_none, sandbox_lsp_servers: "sandboxLspServers" if is_none, sandbox_mcp_servers: "sandboxMcpServers" if is_none, user_policy: "userPolicy" if is_none });
 
 /// A possible secret-bearing environment variable and optional locally suggested HTTPS injection hosts. This is a draft for user review, not an active grant.
 ///
@@ -11290,6 +11357,76 @@ impl<'de> Deserialize<'de> for ConnectorMcpStatus {
     }
 }
 
+/// Type of Copilot license owner requiring SSO.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ConnectorSsoOwnerType {
+    /// A GitHub organization.
+    #[serde(rename = "organization")]
+    Organization,
+    /// A GitHub enterprise.
+    #[serde(rename = "enterprise")]
+    Enterprise,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for ConnectorSsoOwnerType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ConnectorSsoOwnerType",
+            &["organization", "enterprise", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Organization,
+            1 => Self::Enterprise,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Account-wide SSO recovery; hosts may offer browser SSO and sign-in or an authorized replacement token.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum ConnectorSsoRecovery {
+    /// Authorize this token for the license owner's SSO or replace it with an SSO-authorized token.
+    #[serde(rename = "authorize_token")]
+    AuthorizeToken,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for ConnectorSsoRecovery {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "ConnectorSsoRecovery",
+            &["authorize_token", "Unknown"],
+            Some(1),
+        )?;
+        Ok(match index {
+            0 => Self::AuthorizeToken,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 /// Source category for a collected debug bundle entry.
 ///
 /// <div class="warning">
@@ -12678,6 +12815,100 @@ impl<'de> Deserialize<'de> for HistoryRewindOutcome {
             6 => Self::TruncationFailed,
             7 => Self::CheckpointCleanupFailed,
             8 => Self::SnapshotPruneFailed,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// A search index of the session's repository.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum IndexKind {
+    /// The code search index on the forge that hosts the repository: GitHub or a GHE.com tenant.
+    #[serde(rename = "remote")]
+    Remote,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for IndexKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "IndexKind",
+            &["remote", "Unknown"],
+            Some(1),
+        )?;
+        Ok(match index {
+            0 => Self::Remote,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Outcome of asking for the session's repository to be indexed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum IndexRequestOutcome {
+    /// The forge queued the repository for indexing.
+    #[serde(rename = "queued")]
+    Queued,
+    /// The repository is already indexed or being indexed, so nothing was requested.
+    #[serde(rename = "alreadyIndexed")]
+    AlreadyIndexed,
+    /// The forge will not index the repository for this account.
+    #[serde(rename = "notIndexable")]
+    NotIndexable,
+    /// The forge declined the request.
+    #[serde(rename = "refused")]
+    Refused,
+    /// The request could not be made: no credential for the repository's host, a rate limit is in effect, or the forge did not respond.
+    #[serde(rename = "unavailable")]
+    Unavailable,
+    /// The session's working directory is not a repository the requested index covers.
+    #[serde(rename = "noRepository")]
+    NoRepository,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for IndexRequestOutcome {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "IndexRequestOutcome",
+            &[
+                "queued",
+                "alreadyIndexed",
+                "notIndexable",
+                "refused",
+                "unavailable",
+                "noRepository",
+                "Unknown",
+            ],
+            Some(6),
+        )?;
+        Ok(match index {
+            0 => Self::Queued,
+            1 => Self::AlreadyIndexed,
+            2 => Self::NotIndexable,
+            3 => Self::Refused,
+            4 => Self::Unavailable,
+            5 => Self::NoRepository,
             _ => Self::Unknown,
         })
     }

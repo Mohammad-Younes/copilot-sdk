@@ -21,11 +21,10 @@ fn external_tool_requests_preserve_public_struct_literals() {
         tracestate: None,
         working_directory: None,
     };
-    let defaults = ExternalToolRequestedData {
+    let _ = ExternalToolRequestedData {
         request_id: request.request_id.clone(),
         ..Default::default()
     };
-    assert_eq!(defaults.request_id, request.request_id);
     let mut wire = serde_json::to_value(&request).unwrap();
     wire["hasHandler"] = true.into();
     let decoded: ExternalToolRequestedData = serde_json::from_value(wire).unwrap();

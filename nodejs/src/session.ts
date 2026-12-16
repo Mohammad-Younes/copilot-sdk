@@ -44,7 +44,7 @@ import { getTraceContext } from "./telemetry.js";
 import { rawHistoryResponse } from "./taskAnalyticsJson.js";
 import type { TrajectoryJsonValue } from "./generated/rpc.js";
 import { isResponseSchema, toJsonSchema } from "./schema.js";
-import { isAttributedPermissionResult } from "./types.js";
+import { isAttributedPermissionResult, resolvePermissionApprovalPolicy } from "./types.js";
 import type {
     CommandHandler,
     AutoModeSwitchHandler,
@@ -1853,6 +1853,7 @@ export class CopilotSession {
                 requestId,
                 permissionRequest,
                 promptRequest,
+                approvalPolicy,
                 assistedApprovalAssessment,
                 commandSummary,
                 resolvedByHook,
@@ -1866,6 +1867,7 @@ export class CopilotSession {
                     requestId,
                     permissionRequest,
                     promptRequest,
+                    approvalPolicy,
                     assistedApprovalAssessment,
                     commandSummary,
                     programToolCallId
@@ -2150,15 +2152,26 @@ export class CopilotSession {
         requestId: string,
         permissionRequest: PermissionRequest,
         promptRequest?: PermissionRequestedData["promptRequest"],
+        approvalPolicy?: PermissionRequestedData["approvalPolicy"],
         assistedApprovalAssessment?: PermissionRequestedData["assistedApprovalAssessment"],
         commandSummary?: PermissionRequestedData["commandSummary"],
         programToolCallId?: string
     ): Promise<void> {
         try {
+            const resolvedApprovalPolicy = resolvePermissionApprovalPolicy(
+                permissionRequest,
+                promptRequest,
+                approvalPolicy
+            );
             const invocation: PermissionHandlerInvocation = {
                 sessionId: this.sessionId,
                 requestId,
                 managedSettingsEnabled: this.managedSettingsEnabled,
+                hostAutoApprovalAllowed: resolvedApprovalPolicy.hostAutoApprovalAllowed,
+                canAcceptAssistedApproval: resolvedApprovalPolicy.canAcceptAssistedApproval,
+                requiresHumanApproval:
+                    !resolvedApprovalPolicy.hostAutoApprovalAllowed &&
+                    !resolvedApprovalPolicy.canAcceptAssistedApproval,
                 ...(promptRequest === undefined ? {} : { promptRequest }),
                 ...(assistedApprovalAssessment === undefined ? {} : { assistedApprovalAssessment }),
                 ...(commandSummary === undefined ? {} : { commandSummary }),

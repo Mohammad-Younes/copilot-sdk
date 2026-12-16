@@ -31,6 +31,30 @@ public partial class PermissionDecision
     /// <summary>Approve this single request.</summary>
     public static PermissionDecision ApproveOnce() => new PermissionDecisionApproveOnce();
 
+    /// <summary>
+    /// Approve this single request with explicit Assisted Permissions attribution
+    /// (<c>source: "assisted_approval"</c>) for telemetry and audit clarity.
+    /// </summary>
+    /// <remarks>
+    /// Return this when <see cref="PermissionInvocation.CanAcceptAssistedApproval"/>
+    /// is <see langword="true"/>. <c>ResponseCapability</c> is omitted because the
+    /// helper does not know whether the host can prompt interactively.
+    /// </remarks>
+    public static PermissionDecision AcceptAssistedApproval()
+    {
+#pragma warning disable MCPSDK001
+        return new PermissionDecisionApproveOnce
+        {
+            DecisionContext = new PermissionDecisionContext
+            {
+                Source = PermissionDecisionSource.AssistedApproval,
+                Surface = PermissionDecisionSurface.Sdk,
+                Outcome = PermissionDecisionOutcome.AutoApproved,
+            },
+        };
+#pragma warning restore MCPSDK001
+    }
+
     /// <summary>Reject the request, optionally forwarding feedback to the LLM.</summary>
     public static PermissionDecision Reject(string? feedback = null) =>
         new PermissionDecisionReject { Feedback = feedback };

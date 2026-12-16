@@ -14,7 +14,7 @@ import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
- * Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+ * Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
  *
  * @apiNote This event type is experimental and may change in a future version.
  * @since 1.0.0
@@ -49,7 +49,7 @@ public final class SessionFusionCompletedEvent extends SessionEvent {
         @JsonProperty("syntheticModel") String syntheticModel,
         /** HydraFusion orchestration pattern executed for the turn. */
         @JsonProperty("pattern") FusionPattern pattern,
-        /** Stable aggregate outcome. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion. */
+        /** Stable aggregate outcome. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion. */
         @JsonProperty("outcome") String outcome,
         /** Phase whose output supplied the final content, or null for a phase-free Single. */
         @JsonInclude(JsonInclude.Include.ALWAYS)

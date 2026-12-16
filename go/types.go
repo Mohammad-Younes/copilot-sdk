@@ -551,6 +551,30 @@ type PermissionInvocation struct {
 	// ProgramToolCallID identifies the owning program invocation, or is nil for
 	// ordinary requests.
 	ProgramToolCallID *string
+	// ApprovalPolicy is the effective runtime-computed approval policy (or a
+	// fail-closed fallback synthesized by the SDK for older runtimes).
+	ApprovalPolicy *rpc.PermissionApprovalPolicy
+}
+
+// HostAutoApprovalAllowed reports whether the host may approve this request
+// using its own non-human policy without asking a human. Returns false
+// (fail-closed) when ApprovalPolicy is nil.
+func (i PermissionInvocation) HostAutoApprovalAllowed() bool {
+	return i.ApprovalPolicy != nil && i.ApprovalPolicy.HostAutoApprovalAllowed
+}
+
+// CanAcceptAssistedApproval reports whether the host may approve this request
+// by returning [AcceptAssistedApproval] without asking a human. Returns false
+// (fail-closed) when ApprovalPolicy is nil.
+func (i PermissionInvocation) CanAcceptAssistedApproval() bool {
+	return i.ApprovalPolicy != nil && i.ApprovalPolicy.CanAcceptAssistedApproval
+}
+
+// RequiresHumanApproval reports whether a human decision is required
+// (!HostAutoApprovalAllowed() && !CanAcceptAssistedApproval()). Returns true
+// (fail-closed) when ApprovalPolicy is nil.
+func (i PermissionInvocation) RequiresHumanApproval() bool {
+	return !i.HostAutoApprovalAllowed() && !i.CanAcceptAssistedApproval()
 }
 
 // PermissionHandlerWithPromptFunc executes a permission request with the
@@ -582,9 +606,8 @@ type PermissionHandlerInvocation struct {
 	// or be removed.
 	CommandSummary *string
 	// PromptRequest is the derived user-facing prompt supplied by newer runtimes.
-	// Only commands, read, write, url, and workflow prompts can clear a raw
-	// managed-approval requirement after Assisted approval. Missing and other
-	// prompt kinds must remain conservative.
+	// Prefer invocation.RequiresHumanApproval(), invocation.CanAcceptAssistedApproval(),
+	// and invocation.HostAutoApprovalAllowed() to decide how a request may be settled.
 	PromptRequest rpc.PermissionPromptRequest
 }
 

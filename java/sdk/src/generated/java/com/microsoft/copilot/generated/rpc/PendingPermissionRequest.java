@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.microsoft.copilot.CopilotExperimental;
 import com.microsoft.copilot.generated.AssistedApprovalAssessment;
+import com.microsoft.copilot.generated.PermissionApprovalPolicy;
 import javax.annotation.processing.Generated;
 
 /**
@@ -27,6 +28,8 @@ public record PendingPermissionRequest(
     @JsonProperty("requestId") String requestId,
     /** The user-facing permission prompt details (commands, write, read, mcp, url, memory, custom-tool, path, hook) */
     @JsonProperty("request") Object request,
+    /** Runtime-computed approval policy captured on the originating permission request. Absent for older runtimes and historical events. */
+    @JsonProperty("approvalPolicy") PermissionApprovalPolicy approvalPolicy,
     /** Canonical runtime-owned Assisted Permissions assessment captured on the originating permission request. Absent for historical events. */
     @CopilotExperimental
     @JsonProperty("assistedApprovalAssessment") AssistedApprovalAssessment assistedApprovalAssessment,
@@ -58,6 +61,7 @@ public record PendingPermissionRequest(
         private Builder() {}
         private String requestId;
         private Object request;
+        private PermissionApprovalPolicy approvalPolicy;
         private AssistedApprovalAssessment assistedApprovalAssessment;
         private String commandSummary;
         private String recoveryEpisodeId;
@@ -81,6 +85,17 @@ public record PendingPermissionRequest(
          */
         public Builder request(Object value) {
             this.request = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code approvalPolicy} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder approvalPolicy(PermissionApprovalPolicy value) {
+            this.approvalPolicy = value;
             return this;
         }
 
@@ -128,7 +143,7 @@ public record PendingPermissionRequest(
         public PendingPermissionRequest build() {
             if (requestId == null) throw new IllegalStateException("Missing required property: requestId");
             if (request == null) throw new IllegalStateException("Missing required property: request");
-            return new PendingPermissionRequest(requestId, request, assistedApprovalAssessment, commandSummary, recoveryEpisodeId);
+            return new PendingPermissionRequest(requestId, request, approvalPolicy, assistedApprovalAssessment, commandSummary, recoveryEpisodeId);
         }
     }
 }

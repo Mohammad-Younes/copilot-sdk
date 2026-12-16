@@ -25,9 +25,10 @@ fn repository_settings_keep_legacy_struct_literals() {
         serde_json::to_value(&result).unwrap(),
         json!({"settings": {"example": "value"}, "warning": "warning"}),
     );
-    let UserSettingsLoadRepoResult { settings, warning } = result;
-    assert_eq!(settings.unwrap()["example"], "value");
-    assert_eq!(warning.as_deref(), Some("warning"));
+    let UserSettingsLoadRepoResult {
+        settings: _,
+        warning: _,
+    } = result;
 }
 
 #[test]

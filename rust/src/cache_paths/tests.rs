@@ -4,14 +4,9 @@
 
 #![cfg(test)]
 
-const CLI_CACHE_DIR: &str = "cli";
-
 use std::ffi::OsStr;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-
-use tempfile::tempdir;
 
 use super::{cache_install_dir, private_temporary_cache, runtime_install_dir};
 
@@ -19,10 +14,14 @@ use super::{cache_install_dir, private_temporary_cache, runtime_install_dir};
 fn build_and_runtime_share_versioned_cache_paths() {
     let version = "1.2.3/test";
     let cache = Path::new("cache");
+    let runtime_dir =
+        runtime_install_dir(None, || Ok(cache.into()), version).expect("available cache");
     assert_eq!(
-        runtime_install_dir(None, || Ok(cache.into()), version).expect("available cache"),
+        runtime_dir,
         cache.join("copilot-sdk").join("runtime").join("1.2.3_test")
     );
+    // Stale-runtime cleanup removes this directory, so it must not hold the same-version bundled CLI.
+    assert_ne!(runtime_dir, cache_install_dir(cache, "cli", version));
 }
 
 #[test]
@@ -71,33 +70,4 @@ fn empty_custom_directory_is_not_replaced_with_a_default() {
         .expect("explicit empty path is preserved"),
         PathBuf::new()
     );
-}
-
-#[test]
-fn stale_runtime_cleanup_cannot_remove_same_version_bundled_cli() {
-    let cache = tempdir().expect("create cache root");
-    let version = "1.2.3/test";
-    let bundled_cli_dir = cache_install_dir(cache.path(), CLI_CACHE_DIR, version);
-    let runtime_dir =
-        runtime_install_dir(None, || Ok(cache.path().into()), version).expect("available cache");
-    let bundled_cli = bundled_cli_dir.join(if cfg!(windows) {
-        "copilot.exe"
-    } else {
-        "copilot"
-    });
-    let runtime_marker = runtime_dir.join(".hostless-runtime-assets-v1");
-
-    fs::create_dir_all(&bundled_cli_dir).expect("create bundled CLI directory");
-    fs::write(&bundled_cli, b"bundled-cli").expect("write bundled CLI");
-    fs::create_dir_all(&runtime_dir).expect("create runtime directory");
-    fs::write(&runtime_marker, b"stale").expect("write stale runtime marker");
-
-    assert_ne!(runtime_dir, bundled_cli_dir);
-    fs::remove_dir_all(&runtime_dir).expect("clear stale runtime directory");
-
-    assert_eq!(
-        fs::read(&bundled_cli).expect("bundled CLI survives runtime cleanup"),
-        b"bundled-cli"
-    );
-    assert!(!runtime_marker.exists());
 }

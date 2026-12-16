@@ -47,6 +47,7 @@ import {
 import type {
     AccountAuthChangedNotification,
     ConnectClientInfo,
+    DecisionModelInfo,
     GitHubTelemetryNotification,
     GitHubTokenAcquireRequest,
     GitHubTokenAcquireResult,
@@ -80,6 +81,7 @@ import { ensureRuntimeBundle } from "./runtimeArtifacts.js";
 import { createLocalModelJsonCodec } from "./localModelJson.js";
 import { COPILOT_CLI_VERSION } from "./cliVersion.js";
 import { createSessionFsAdapter } from "./sessionFsProvider.js";
+import { type CopilotDecisions, toDecisionError } from "./decisions.js";
 import { createCopilotRequestAdapter } from "./copilotRequestHandler.js";
 import {
     createInstallationConfirmationAdapter,
@@ -992,6 +994,28 @@ function walkPhysicalPath(absolutePath: string): string {
 
 class CliExitedBeforePortError extends Error {}
 
+/** Model lists cached per connection. `null` means not yet fetched. */
+interface ModelsCache {
+    models: Model[] | null;
+    decisionModels: DecisionModelInfo[] | null;
+    /** Serializes `models.list` fetches, which fill both lists. */
+    catalogLock: Promise<void>;
+    /**
+     * Serializes custom `onListModels` calls. Separate from `catalogLock` so a
+     * handler can await `listDecisionModels()` without waiting on itself.
+     */
+    handlerLock: Promise<void>;
+}
+
+function emptyModelsCache(): ModelsCache {
+    return {
+        models: null,
+        decisionModels: null,
+        catalogLock: Promise.resolve(),
+        handlerLock: Promise.resolve(),
+    };
+}
+
 export class CopilotClient {
     private cliStartTimeout: ReturnType<typeof setTimeout> | null = null;
     private cliProcess: ChildProcess | null = null;
@@ -1112,10 +1136,7 @@ export class CopilotClient {
     private effectiveConnectionToken?: string;
     private onListModels?: () => Promise<Model[]> | Model[];
     private onGetTraceContext?: TraceContextProvider;
-    private modelsCache: { models: Model[] | null; lock: Promise<void> } = {
-        models: null,
-        lock: Promise.resolve(),
-    };
+    private modelsCache: ModelsCache = emptyModelsCache();
     private sessionLifecycleHandlers: Set<SessionLifecycleHandler> = new Set();
     private extensionHostStateHandlers = new Set<{
         handler: (sessionId: string) => void | Promise<void>;
@@ -2008,7 +2029,7 @@ export class CopilotClient {
         }
 
         // Clear models cache
-        this.modelsCache = { models: null, lock: Promise.resolve() };
+        this.modelsCache = emptyModelsCache();
 
         // Close the TCP socket and wait for the close to complete before returning.
         if (this.socket) {
@@ -2235,7 +2256,7 @@ export class CopilotClient {
         }
 
         // Clear models cache
-        this.modelsCache = { models: null, lock: Promise.resolve() };
+        this.modelsCache = emptyModelsCache();
 
         if (this.socket) {
             try {
@@ -4170,7 +4191,10 @@ export class CopilotClient {
     }
 
     /**
-     * List available models with their metadata.
+     * List available conversation models with their metadata.
+     *
+     * Decision models, which answer `decisions.ask` questions rather than
+     * chat, are not included; use {@link listDecisionModels} for those.
      *
      * The returned `auto` model carries no routing tiers. Its Auto routing
      * preferences, including the Copilot Fusion tiers, are in the `auto`
@@ -4188,7 +4212,112 @@ export class CopilotClient {
      *     progress (when no custom handler is set)
      */
     async listModels(): Promise<Model[]> {
-        const connection = this.onListModels ? undefined : await this.getStartedConnection();
+        const onListModels = this.onListModels;
+        return this.readModelsCache(
+            !onListModels,
+            (cache) => cache.models,
+            async (connection, cache) => {
+                if (onListModels) {
+                    // Copy to prevent external mutation of the cache
+                    cache.models = [...(await onListModels())];
+                } else {
+                    await this.fetchModelCatalog(connection!, cache);
+                }
+            }
+        );
+    }
+
+    /**
+     * List the decision models that `client.decisions.ask` can use.
+     *
+     * Decision models answer yes/no, pick-one, and rating questions; they
+     * cannot run a chat session, so {@link listModels} does not return them.
+     * The list is empty when the decisions feature is disabled or the account
+     * has no decision models.
+     *
+     * Always queries the runtime, even when an `onListModels` handler is set,
+     * and may be called from inside that handler. Without a handler, results
+     * share {@link listModels}' cache: one `models.list` response fills both
+     * lists. Results are cleared when the client disconnects. Starts the client
+     * if needed.
+     *
+     * @throws Error if startup fails, the connection is retired, or shutdown is in
+     *     progress
+     * @experimental
+     */
+    async listDecisionModels(): Promise<DecisionModelInfo[]> {
+        return this.readModelsCache(
+            true,
+            (cache) => cache.decisionModels,
+            (connection, cache) => this.fetchModelCatalog(connection!, cache)
+        );
+    }
+
+    /**
+     * Ask decision models questions about shared context.
+     *
+     * @experimental
+     */
+    readonly decisions: CopilotDecisions = {
+        ask: async (params) => {
+            const connection = await this.getStartedConnection();
+            try {
+                return await createServerRpc(connection).decisions.ask(params);
+            } catch (error) {
+                throw toDecisionError(error);
+            }
+        },
+    };
+
+    /**
+     * Fetch `models.list` once and fill both cached lists. With a custom
+     * `onListModels` handler, the handler stays the source of chat models.
+     */
+    private async fetchModelCatalog(
+        connection: MessageConnection,
+        cache: ModelsCache
+    ): Promise<void> {
+        const result = await connection.sendRequest("models.list", {});
+        const response = result as { models: Model[]; decisionModels?: DecisionModelInfo[] };
+        cache.decisionModels = [...(response.decisionModels ?? [])];
+        if (this.onListModels || cache.models !== null) {
+            return;
+        }
+        const models = response.models;
+
+        // Normalize model capabilities — some models (e.g. embedding models)
+        // may omit 'supports' or 'limits' in their capabilities.
+        for (const model of models) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const m = model as any;
+            if (!m.capabilities) {
+                m.capabilities = {
+                    supports: {},
+                    limits: { max_context_window_tokens: 0 },
+                };
+            } else {
+                if (!m.capabilities.supports) m.capabilities.supports = {};
+                if (!m.capabilities.limits) {
+                    m.capabilities.limits = { max_context_window_tokens: 0 };
+                } else if (m.capabilities.limits.max_context_window_tokens === undefined) {
+                    m.capabilities.limits.max_context_window_tokens = 0;
+                }
+            }
+        }
+        cache.models = [...models];
+    }
+
+    /**
+     * Return a copy of one cached list, filling it with `load` on a miss.
+     * Cache misses are serialized so concurrent callers share one fetch:
+     * runtime fetches on the catalog lock, custom handler calls on their own.
+     */
+    private async readModelsCache<T>(
+        usesRuntime: boolean,
+        read: (cache: ModelsCache) => T[] | null,
+        load: (connection: MessageConnection | undefined, cache: ModelsCache) => Promise<void>
+    ): Promise<T[]> {
+        const connection = usesRuntime ? await this.getStartedConnection() : undefined;
         const connectionEpoch = this.connectionEpoch;
         const assertCurrentConnection = () => {
             if (connection) {
@@ -4213,9 +4342,10 @@ export class CopilotClient {
             // Install the next link before awaiting its predecessor, so concurrent
             // cache misses queue behind each other instead of fetching independently.
             const cache = this.modelsCache;
-            const previousLock = cache.lock;
+            const lockKey = usesRuntime ? "catalogLock" : "handlerLock";
+            const previousLock = cache[lockKey];
             let resolveLock: () => void;
-            cache.lock = new Promise((resolve) => {
+            cache[lockKey] = new Promise((resolve) => {
                 resolveLock = resolve;
             });
             await previousLock;
@@ -4231,48 +4361,10 @@ export class CopilotClient {
                         continue;
                     }
                 }
-                // Check cache (already inside lock)
-                if (cache.models !== null) {
-                    return [...cache.models]; // Return a copy to prevent cache mutation
+                if (read(cache) === null) {
+                    await load(connection, cache);
                 }
-
-                let models: Model[];
-                if (this.onListModels) {
-                    // Use custom handler instead of CLI RPC
-                    models = await this.onListModels();
-                } else {
-                    // Cache miss - fetch from backend while holding lock
-                    const result = await connection!.sendRequest("models.list", {});
-                    const response = result as { models: Model[] };
-                    models = response.models;
-
-                    // Normalize model capabilities — some models (e.g. embedding models)
-                    // may omit 'supports' or 'limits' in their capabilities.
-                    for (const model of models) {
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        const m = model as any;
-                        if (!m.capabilities) {
-                            m.capabilities = {
-                                supports: {},
-                                limits: { max_context_window_tokens: 0 },
-                            };
-                        } else {
-                            if (!m.capabilities.supports) m.capabilities.supports = {};
-                            if (!m.capabilities.limits) {
-                                m.capabilities.limits = { max_context_window_tokens: 0 };
-                            } else if (
-                                m.capabilities.limits.max_context_window_tokens === undefined
-                            ) {
-                                m.capabilities.limits.max_context_window_tokens = 0;
-                            }
-                        }
-                    }
-                }
-
-                // Update cache before releasing lock (copy to prevent external mutation)
-                cache.models = [...models];
-
-                return [...models]; // Return a copy to prevent cache mutation
+                return [...read(cache)!]; // Return a copy to prevent cache mutation
             } finally {
                 resolveLock!();
             }
@@ -5683,7 +5775,7 @@ export class CopilotClient {
             this.messageWriter = null;
             this._rpc = null;
             this._internalRpc = null;
-            this.modelsCache = { models: null, lock: Promise.resolve() };
+            this.modelsCache = emptyModelsCache();
         };
         const disconnectAfterDrain = (): Promise<void> => {
             if (exitFallback !== undefined) {

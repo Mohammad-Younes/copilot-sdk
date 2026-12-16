@@ -1,6 +1,7 @@
 package copilot
 
 import (
+	"encoding/json"
 	"errors"
 
 	"github.com/microsoft/copilot-sdk/go/v2/rpc"
@@ -64,6 +65,104 @@ func splitAttribution(result rpc.PermissionDecision) (rpc.PermissionDecision, *r
 		return attributed.PermissionDecision, attributed.DecisionContext
 	}
 	return result, nil
+}
+
+// AcceptAssistedApproval returns a one-shot permission approval explicitly
+// attributed to Assisted Permissions (source "assisted_approval").
+//
+// Return this from a permission handler when
+// invocation.CanAcceptAssistedApproval() is true to record Assisted attribution
+// and telemetry cleanly. ResponseCapability is omitted because the helper does
+// not know whether the host can prompt interactively.
+func AcceptAssistedApproval() *AttributedPermissionResult {
+	return NewAttributedPermissionResult(
+		&rpc.PermissionDecisionApproveOnce{},
+		&PermissionDecisionContext{
+			Source:  PermissionDecisionSourceAssistedApproval,
+			Surface: PermissionDecisionSurfaceSDK,
+			Outcome: PermissionDecisionOutcomeAutoApproved,
+		},
+	)
+}
+
+func jsonRequestFlags(value any) (present bool, managed bool, sandboxBypass bool) {
+	if value == nil {
+		return false, false, false
+	}
+	switch raw := value.(type) {
+	case *rpc.RawPermissionRequest:
+		if raw == nil {
+			return false, false, false
+		}
+		if len(raw.Raw) == 0 {
+			return true, true, true
+		}
+	case rpc.RawPermissionRequest:
+		if len(raw.Raw) == 0 {
+			return true, true, true
+		}
+	case *rpc.RawPermissionPromptRequest:
+		if raw == nil {
+			return false, false, false
+		}
+		if len(raw.Raw) == 0 {
+			return true, true, true
+		}
+	case rpc.RawPermissionPromptRequest:
+		if len(raw.Raw) == 0 {
+			return true, true, true
+		}
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return true, true, true
+	}
+	if string(raw) == "null" {
+		return false, false, false
+	}
+	var fields map[string]any
+	if json.Unmarshal(raw, &fields) != nil {
+		return true, true, true
+	}
+	check := func(key string) bool {
+		flag, ok := fields[key]
+		if !ok || flag == nil {
+			return false
+		}
+		b, isBool := flag.(bool)
+		return !isBool || b
+	}
+	return true, check("managedApprovalRequired"), check("requestSandboxBypass")
+}
+
+// resolvePermissionApprovalPolicy returns the runtime-computed approval policy
+// when present, or falls back conservatively for older runtimes that omit it
+// (CanAcceptAssistedApproval: false, HostAutoApprovalAllowed: !managed && !sandboxBypass).
+func resolvePermissionApprovalPolicy(
+	request PermissionRequest,
+	promptRequest rpc.PermissionPromptRequest,
+	approvalPolicy *rpc.PermissionApprovalPolicy,
+) *rpc.PermissionApprovalPolicy {
+	if approvalPolicy != nil {
+		return &rpc.PermissionApprovalPolicy{
+			HostAutoApprovalAllowed:   approvalPolicy.HostAutoApprovalAllowed,
+			CanAcceptAssistedApproval: approvalPolicy.CanAcceptAssistedApproval,
+		}
+	}
+	rawPresent, rawManaged, rawBypass := jsonRequestFlags(request)
+	if !rawPresent {
+		return &rpc.PermissionApprovalPolicy{
+			HostAutoApprovalAllowed:   false,
+			CanAcceptAssistedApproval: false,
+		}
+	}
+	_, promptManaged, promptBypass := jsonRequestFlags(promptRequest)
+	managed := rawManaged || promptManaged
+	sandboxBypass := rawBypass || promptBypass
+	return &rpc.PermissionApprovalPolicy{
+		HostAutoApprovalAllowed:   !managed && !sandboxBypass,
+		CanAcceptAssistedApproval: false,
+	}
 }
 
 // PermissionHandler provides pre-built OnPermissionRequest implementations.

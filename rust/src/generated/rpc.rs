@@ -946,6 +946,7 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         &["tools", "updateSubagentSettings"],
     ),
     ("session.memory.importRecord", &["memory", "importRecord"]),
+    ("session.index.request", &["index", "request"]),
     ("session.commands.list", &["commands", "list"]),
     ("session.commands.invoke", &["commands", "invoke"]),
     (
@@ -19173,6 +19174,13 @@ impl<'a> SessionRpc<'a> {
         }
     }
 
+    /// `session.index.*` sub-namespace.
+    pub fn index(&self) -> SessionRpcIndex<'a> {
+        SessionRpcIndex {
+            session: self.session,
+        }
+    }
+
     /// `session.instructions.*` sub-namespace.
     pub fn instructions(&self) -> SessionRpcInstructions<'a> {
         SessionRpcInstructions {
@@ -23949,6 +23957,46 @@ impl<'a> SessionRpcHost<'a> {
             .call_typed(rpc_methods::SESSION_HOST_WATCHCLOSE, Some(wire_params))
             .await?;
         Ok(())
+    }
+}
+
+/// `session.index.*` RPCs.
+#[derive(Clone, Copy)]
+pub struct SessionRpcIndex<'a> {
+    pub(crate) session: &'a dyn SessionRpcTarget,
+}
+
+impl<'a> SessionRpcIndex<'a> {
+    /// Requests an index of the session's repository, as an explicit user request. For the remote index, asks the forge that hosts the repository to index it for code search: checks the index status first and requests nothing when the repository is already indexed or being indexed. Independent of automatic remote indexing, which only a code search miss triggers.
+    ///
+    /// Wire method: `session.index.request`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Which of the session's repository indexes to request.
+    ///
+    /// # Returns
+    ///
+    /// Result of asking for the session's repository to be indexed. Describes the
+    /// repository as a whole.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn request(
+        &self,
+        params: SessionIndexRequestParams,
+    ) -> Result<IndexRequestResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_INDEX_REQUEST, Some(wire_params))
+            .await
     }
 }
 

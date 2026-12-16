@@ -570,6 +570,14 @@ Ping the server to check connectivity.
 
 List all available sessions.
 
+##### `ListModelsAsync(): Task<IList<Model>>`
+
+List the available conversation models. Decision models are not included; use `ListDecisionModelsAsync()`.
+
+##### `ListDecisionModelsAsync(): Task<IList<DecisionModelInfo>>` (experimental)
+
+List the decision models that `client.Decisions.AskAsync(...)` can use. Ask them yes/no, pick-one, and rating questions through `client.Decisions.AskAsync(...)`; a failed request throws `DecisionException` with a `Kind` and the full `ErrorData`. See [Decision models](../docs/features/decision-models.md).
+
 ##### `DeleteSessionAsync(string sessionId): Task`
 
 Delete a session and its data from disk.
@@ -1611,7 +1619,7 @@ Without listeners, context propagates. `Observability.Telemetry` configures runt
 
 A `Permissions.OnRequest` handler is optional when you create or resume a session. When provided, it is called before the agent executes each tool (file writes, shell commands, custom tools, etc.) and returns a decision. When omitted, this client doesn't handle permission requests; if no other connected client does, the runtime denies requests that need approval with `user-not-available` and doesn't emit `permission.requested`. To leave requests pending for later resolution with the pending permission RPC, provide a handler that returns `PermissionDecision.NoResult()`.
 
-Callbacks receive optional derived prompt context as `invocation.PromptRequest`, matching `PermissionRequestedData.PromptRequest`. The raw request's `ManagedApprovalRequired` remains managed-policy provenance and enforces one-shot restrictions. Only derived `Interaction.Commands`, `read`, `write`, `url`, and `workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative.
+Callbacks receive runtime-computed approval policy properties on `invocation`: `RequiresHumanApproval`, `CanAcceptAssistedApproval`, and `HostAutoApprovalAllowed` (backed by `PermissionRequestedData.ApprovalPolicy`, with a conservative fallback for older runtimes), plus optional derived prompt context as `invocation.PromptRequest`. Return `PermissionDecision.AcceptAssistedApproval()` when `invocation.CanAcceptAssistedApproval` is `true` to record Assisted attribution (`source: "assisted_approval"`) for telemetry and audit clarity; for automated host-policy approvals when `HostAutoApprovalAllowed` is `true`, set `DecisionContext` with `PermissionDecisionSource.HostPolicy` (an unattributed approval is recorded as a user decision).
 
 ### Approve All (simplest)
 
@@ -1634,7 +1642,7 @@ When `GitHub.FetchManagedSettings` is true for the session, `ApproveAll` throws 
 
 ### Custom Permission Handler
 
-Provide your own permission handler (`Func<PermissionRequest, PermissionInvocation, Task<PermissionDecision>>`) to inspect each request and apply custom logic. Check `ManagedApprovalRequired` before any automatic approval:
+Provide your own permission handler (`Func<PermissionRequest, PermissionInvocation, Task<PermissionDecision>>`) to inspect each request and check `invocation.RequiresHumanApproval` and `invocation.CanAcceptAssistedApproval` before applying host auto-approval:
 
 ```csharp
 #pragma warning disable MCPSDK001 // PermissionDecision is experimental.
@@ -1646,17 +1654,20 @@ var session = await client.CreateSessionAsync(new CreateSessionOptions
     {
         OnRequest = async (request, invocation) =>
         {
-            if (request.ManagedApprovalRequired is true)
+            // Apply application-specific denials before any automatic approval.
+            if (request is PermissionRequestShell s)
+            {
+                return PermissionDecision.Reject($"Refusing shell: {s.FullCommandText}");
+            }
+            if (invocation.RequiresHumanApproval)
             {
                 return PermissionDecision.NoResult();
             }
-            // Pattern-match on the discriminated PermissionRequest union to access
-            // per-kind fields (FullCommandText, Path, ToolName, …).
-            return request switch
+            if (invocation.CanAcceptAssistedApproval)
             {
-                PermissionRequestShell s => PermissionDecision.Reject($"Refusing shell: {s.FullCommandText}"),
-                _ => PermissionDecision.ApproveOnce(),
-            };
+                return PermissionDecision.AcceptAssistedApproval();
+            }
+            return PermissionDecision.ApproveOnce();
         }
     }
 });

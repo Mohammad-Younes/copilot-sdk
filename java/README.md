@@ -665,29 +665,22 @@ A `SessionPermissionOptions.setOnRequest` handler is optional when you create or
 
 `PermissionHandler.APPROVE_ALL` approves requests when managed settings are disabled. When the session sets `SessionGitHubOptions.setFetchManagedSettings(true)`, it completes exceptionally. Custom handlers can inspect `request.getManagedApprovalRequired()` for human-facing confirmation logic.
 
-When handling `PermissionRequestedEvent` directly, convert its generated event values with `PermissionRequest.fromJsonValue(...)` to access the typed metadata:
+When handling `PermissionRequestedEvent` directly, inspect `event.getData().approvalPolicy()` (or convert the raw/prompt requests with `PermissionRequest.fromJsonValue(...)` for metadata):
 
 ```java
 if (Boolean.TRUE.equals(event.getData().resolvedByHook())) {
     return; // The permissionRequest hook already answered this request.
 }
 
-var rawRequest = PermissionRequest.fromJsonValue(event.getData().permissionRequest());
-var promptValue = event.getData().promptRequest();
-var promptRequest = promptValue == null ? null : PermissionRequest.fromJsonValue(promptValue);
-
-var assistedApprovalClearsManagedRequirement = promptRequest != null
-        && ("commands".equals(promptRequest.getKind()) || "read".equals(promptRequest.getKind())
-                || "write".equals(promptRequest.getKind()) || "url".equals(promptRequest.getKind())
-                || "workflow".equals(promptRequest.getKind()))
-        && !Boolean.TRUE.equals(promptRequest.getManagedApprovalRequired());
-var humanApprovalRequired = Boolean.TRUE.equals(rawRequest.getManagedApprovalRequired())
-        && !assistedApprovalClearsManagedRequirement;
+var policy = event.getData().approvalPolicy();
+var canAcceptAssisted = policy != null && Boolean.TRUE.equals(policy.canAcceptAssistedApproval());
+var hostAutoAllowed = policy != null && Boolean.TRUE.equals(policy.hostAutoApprovalAllowed());
+var humanApprovalRequired = !hostAutoAllowed && !canAcceptAssisted;
 ```
 
-`PermissionHandler` receives the same derived prompt as `invocation.getPromptRequest()` when newer runtimes provide it. The raw request's `managedApprovalRequired` remains managed-policy provenance and enforces one-shot restrictions. Only derived `commands`, `read`, `write`, `url`, and `workflow` prompts can clear the human requirement after Assisted approval; for missing or other prompt kinds, keep the raw marker authoritative. Java represents the derived prompt as `PermissionRequest`, so prompt-only fields such as `assistedApproval` are available through `getExtensionData()`.
+`PermissionHandler` receives runtime-computed approval policy helpers directly on `invocation`: `invocation.requiresHumanApproval()`, `invocation.canAcceptAssistedApproval()`, and `invocation.isHostAutoApprovalAllowed()` (backed by `event.getData().approvalPolicy()`, with a conservative fallback for older runtimes), plus optional derived prompt context as `invocation.getPromptRequest()`. Return `PermissionRequestResult.acceptAssistedApproval()` when `invocation.canAcceptAssistedApproval()` is `true` to record Assisted attribution (`source: "assisted_approval"`) for telemetry and audit clarity; for automated host-policy approvals when `isHostAutoApprovalAllowed()` is `true`, attach a `PermissionDecisionContext` with `PermissionDecisionSource.HOST_POLICY` (an unattributed approval is recorded as a user decision).
 
-Custom handlers must check managed approval before applying kind-specific automatic decisions:
+Custom handlers must check `invocation.requiresHumanApproval()` and `invocation.canAcceptAssistedApproval()` before applying kind-specific automatic decisions:
 
 ```java
 import java.util.concurrent.CompletableFuture;
@@ -696,27 +689,21 @@ import com.microsoft.copilot.rpc.PermissionHandler;
 import com.microsoft.copilot.rpc.PermissionRequestResult;
 
 PermissionHandler handler = (request, invocation) -> {
-    var prompt = invocation.getPromptRequest();
-    var assistedApprovalClearsManagedRequirement = prompt != null
-            && ("commands".equals(prompt.getKind()) || "read".equals(prompt.getKind())
-                    || "write".equals(prompt.getKind()) || "url".equals(prompt.getKind())
-                    || "workflow".equals(prompt.getKind()))
-            && !Boolean.TRUE.equals(prompt.getManagedApprovalRequired());
-    if (Boolean.TRUE.equals(request.getManagedApprovalRequired())
-            && !assistedApprovalClearsManagedRequirement) {
+    if (invocation.requiresHumanApproval()) {
         return CompletableFuture.completedFuture(PermissionRequestResult.noResult());
     }
-
+    if (invocation.canAcceptAssistedApproval()) {
+        return CompletableFuture.completedFuture(PermissionRequestResult.acceptAssistedApproval());
+    }
     return CompletableFuture.completedFuture(PermissionRequestResult.approveOnce());
 };
 ```
 
 ### URL approvals
 
-For a `url` prompt, `UrlPermissionPrompt.from(invocation.getPromptRequest())` reads the URL fields with their types. To remember an approval, answer with the scope it covers: `approveUrlForSession(domain)` for the running session or `approveUrlPermanently(domain)` across sessions. The runtime requires the domain for both: its URL decision type has no session or permanent approval without one. `getParentDomainPattern()` offers the URL's registrable domain and subdomains (for example `https://*.example.com`) when the runtime can offer it safely. It does not cover subdomains the Public Suffix List lists as separate owners, such as buckets under `s3.amazonaws.com`; those still prompt. That scope is session-only, so only return it from `approveUrlForSession`. As above, leave requests that still need a human unanswered before deciding automatically:
+For a `url` prompt, `UrlPermissionPrompt.from(invocation.getPromptRequest())` reads the URL fields with their types. To remember an approval, answer with the scope it covers: `approveUrlForSession(domain)` for the running session or `approveUrlPermanently(domain)` across sessions. The runtime requires the domain for both: its URL decision type has no session or permanent approval without one. `getParentDomainPattern()` offers the URL's registrable domain and subdomains (for example `https://*.example.com`) when the runtime can offer it safely. It does not cover subdomains the Public Suffix List lists as separate owners, such as buckets under `s3.amazonaws.com`; those still prompt. That scope is session-only, so only return it from `approveUrlForSession`. As above, leave requests that still need a human unanswered, and use one-shot `acceptAssistedApproval()` when managed policy forbids host auto-approval:
 
 ```java
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import com.microsoft.copilot.rpc.PermissionHandler;
@@ -726,15 +713,13 @@ import com.microsoft.copilot.rpc.UrlPermissionPrompt;
 class UrlPermissionExample {
     static PermissionHandler handler() {
         return (request, invocation) -> {
-            var promptRequest = invocation.getPromptRequest();
-            var assistedApprovalClearsManagedRequirement = promptRequest != null
-                    && List.of("commands", "read", "write", "url", "workflow").contains(promptRequest.getKind())
-                    && !Boolean.TRUE.equals(promptRequest.getManagedApprovalRequired());
-            if (Boolean.TRUE.equals(request.getManagedApprovalRequired())
-                    && !assistedApprovalClearsManagedRequirement) {
+            if (invocation.requiresHumanApproval()) {
                 return CompletableFuture.completedFuture(PermissionRequestResult.noResult());
             }
-            var prompt = UrlPermissionPrompt.from(promptRequest);
+            if (!invocation.isHostAutoApprovalAllowed() && invocation.canAcceptAssistedApproval()) {
+                return CompletableFuture.completedFuture(PermissionRequestResult.acceptAssistedApproval());
+            }
+            var prompt = UrlPermissionPrompt.from(invocation.getPromptRequest());
             if (prompt == null) {
                 return CompletableFuture.completedFuture(PermissionRequestResult.approveOnce());
             }
@@ -742,7 +727,8 @@ class UrlPermissionExample {
                 return CompletableFuture.completedFuture(
                         PermissionRequestResult.approveUrlForSession(prompt.getParentDomainPattern()));
             }
-            return CompletableFuture.completedFuture(PermissionRequestResult.reject("Only domain-wide approvals"));
+            return CompletableFuture.completedFuture(
+                    PermissionRequestResult.reject("Only domain-wide approvals"));
         };
     }
 }
@@ -1042,6 +1028,15 @@ session.setAutoTier(null).get();
 `setModel(SetModelOptions)` accepts the same preference through `SetModelOptions.setAutoTier(...)`, which stages the tier atomically with selecting `auto`. Call `setResetAutoTier(true)` instead to return to provider-default routing; the two options are mutually exclusive.
 
 For Copilot Fusion, use the CLI's names: model `"fusion"` with `CapiSessionOptions.setFusionTier(...)` on create or resume, `SetModelOptions.setFusionTier(...)` on `setModel`, or `session.setFusionTier(...)`. The tiers are `FusionTier.STANDARD`, `FusionTier.HIGH`, and `FusionTier.MAX` (`com.microsoft.copilot.generated.rpc.FusionTier`). The routing identifiers these replace (`balance`, `hydrafusion`, and `hydrafusion-max`, and the `hydrafusion` and `hydrafusion-max` model IDs) remain accepted but are deprecated. See [Copilot Fusion names](../docs/features/session-persistence.md#copilot-fusion-names).
+
+## Decision models (experimental)
+
+`client.listModels()` returns conversation models only. Decision models answer
+yes/no, pick-one, and rating questions without a session: list them with
+`client.listDecisionModels()` and ask them with
+`client.getDecisions().ask(DecisionsAskParams)`. A rejected request completes the
+future exceptionally with a `DecisionException`; branch on `getKind()`. See
+[Decision models](../docs/features/decision-models.md).
 
 ## Named construction and compatibility
 

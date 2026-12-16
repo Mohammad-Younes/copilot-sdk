@@ -219,8 +219,15 @@ type Client struct {
 	port               int
 	tcpConnectionToken string
 
-	modelsCache            []Model
-	modelsCacheMux         sync.Mutex
+	// The runtime model catalog: one models.list response fills both lists.
+	// Each list is nil until fetched.
+	modelsCache         []Model
+	decisionModelsCache []rpc.DecisionModelInfo
+	modelsCacheMux      sync.Mutex
+	// Chat models from a custom OnListModels handler, under their own lock so
+	// the handler can call ListDecisionModels without waiting on itself.
+	customModelsCache      []Model
+	customModelsMux        sync.Mutex
 	lifecycleHandlers      map[uint64]SessionLifecycleHandler
 	typedLifecycleHandlers map[SessionLifecycleEventType]map[uint64]SessionLifecycleHandler
 	nextLifecycleHandlerID uint64
@@ -1061,10 +1068,7 @@ func (c *Client) Stop() error {
 	<-detachesDone
 	c.retireTransport()
 
-	// Clear models cache
-	c.modelsCacheMux.Lock()
-	c.modelsCache = nil
-	c.modelsCacheMux.Unlock()
+	c.clearModelsCaches()
 
 	c.state = stateDisconnected
 	if !c.isExternalServer {
@@ -1187,10 +1191,7 @@ func (c *Client) ForceStop() {
 	}
 	c.retireTransport()
 
-	// Clear models cache
-	c.modelsCacheMux.Lock()
-	c.modelsCache = nil
-	c.modelsCacheMux.Unlock()
+	c.clearModelsCaches()
 
 	c.state = stateDisconnected
 	if !c.isExternalServer {
@@ -2998,7 +2999,10 @@ func (c *Client) GetAuthStatus(ctx context.Context) (*GetAuthStatusResponse, err
 	return &response, nil
 }
 
-// ListModels returns available models with their metadata.
+// ListModels returns available conversation models with their metadata.
+//
+// Decision models, which answer [ClientDecisions.Ask] questions rather than
+// chat, are not included; use [Client.ListDecisionModels] for those.
 //
 // The returned auto model carries no routing tiers. Its Auto routing
 // preferences, including the Copilot Fusion tiers, are in the Auto metadata
@@ -3008,8 +3012,70 @@ func (c *Client) GetAuthStatus(ctx context.Context) (*GetAuthStatusResponse, err
 // The cache is cleared when the client disconnects.
 // It starts the client if needed, unless a custom OnListModels handler is configured.
 func (c *Client) ListModels(ctx context.Context) ([]Model, error) {
-	var transport *jsonrpc2.Client
+	if onListModels := c.onListModels; onListModels != nil {
+		return readModelsCache(ctx, c, &c.customModelsMux, false,
+			func() []Model { return c.customModelsCache },
+			func(*jsonrpc2.Client) error {
+				models, err := onListModels(ctx)
+				if err != nil {
+					return err
+				}
+				c.customModelsCache = cloneModelList(models)
+				return nil
+			})
+	}
+	return readModelsCache(ctx, c, &c.modelsCacheMux, true,
+		func() []Model { return c.modelsCache },
+		func(transport *jsonrpc2.Client) error { return c.fetchModelCatalog(ctx, transport) })
+}
+
+// ListDecisionModels returns the decision models that [ClientDecisions.Ask]
+// can use.
+//
+// Decision models answer yes/no, pick-one, and rating questions; they cannot
+// run a chat session, so [Client.ListModels] does not return them. The list is
+// empty when the decisions feature is disabled or the account has no decision
+// models.
+//
+// It always queries the runtime, starting the client if needed, even when a
+// custom OnListModels handler is configured; such a handler may call it.
+// Without a handler, results share the ListModels cache: one models.list
+// response fills both lists. The cache is cleared when the client disconnects.
+//
+// Experimental: ListDecisionModels is part of an experimental API and may
+// change or be removed.
+func (c *Client) ListDecisionModels(ctx context.Context) ([]rpc.DecisionModelInfo, error) {
+	return readModelsCache(ctx, c, &c.modelsCacheMux, true,
+		func() []rpc.DecisionModelInfo { return c.decisionModelsCache },
+		func(transport *jsonrpc2.Client) error { return c.fetchModelCatalog(ctx, transport) })
+}
+
+// fetchModelCatalog sends models.list once and fills the runtime catalog. With
+// a custom OnListModels handler, the handler stays the source of chat models.
+// The caller holds modelsCacheMux.
+func (c *Client) fetchModelCatalog(ctx context.Context, transport *jsonrpc2.Client) error {
+	result, err := transport.Request(ctx, "models.list", listModelsRequest{})
+	if err != nil {
+		return err
+	}
+	var response rpc.ModelList
+	if err := json.Unmarshal(result, &response); err != nil {
+		return fmt.Errorf("failed to unmarshal models response: %w", err)
+	}
+	c.decisionModelsCache = cloneModelList(response.DecisionModels)
 	if c.onListModels == nil {
+		c.modelsCache = cloneModelList(response.Models)
+	}
+	return nil
+}
+
+// readModelsCache returns a copy of one cached model list, calling load on a
+// miss. Misses are serialized by mux, the lock guarding that list, so
+// concurrent callers share one fetch. When usesRuntime is set, it starts the
+// client and fails if that transport was replaced before the cache was read.
+func readModelsCache[T any](ctx context.Context, c *Client, mux *sync.Mutex, usesRuntime bool, cached func() []T, load func(*jsonrpc2.Client) error) ([]T, error) {
+	var transport *jsonrpc2.Client
+	if usesRuntime {
 		var err error
 		// Startup and failed-start cleanup must not wait on the models lock.
 		transport, err = c.ensureConnected(ctx)
@@ -3017,9 +3083,8 @@ func (c *Client) ListModels(ctx context.Context) ([]Model, error) {
 			return nil, err
 		}
 	}
-	// Use mutex for locking to prevent race condition with concurrent calls
-	c.modelsCacheMux.Lock()
-	defer c.modelsCacheMux.Unlock()
+	mux.Lock()
+	defer mux.Unlock()
 
 	if transport != nil {
 		c.transportMux.Lock()
@@ -3030,44 +3095,33 @@ func (c *Client) ListModels(ctx context.Context) ([]Model, error) {
 		}
 	}
 
-	// Check cache (already inside lock)
-	if c.modelsCache != nil {
-		result := make([]Model, len(c.modelsCache))
-		copy(result, c.modelsCache)
-		return result, nil
-	}
-
-	var models []Model
-	if c.onListModels != nil {
-		// Use custom handler instead of CLI RPC
-		var err error
-		models, err = c.onListModels(ctx)
-		if err != nil {
+	if cached() == nil {
+		if err := load(transport); err != nil {
 			return nil, err
 		}
-	} else {
-		// Cache miss - fetch from backend while holding lock
-		result, err := transport.Request(ctx, "models.list", listModelsRequest{})
-		if err != nil {
-			return nil, err
-		}
-
-		var response rpc.ModelList
-		if err := json.Unmarshal(result, &response); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal models response: %w", err)
-		}
-		models = response.Models
 	}
-
-	// Update cache before releasing lock (copy to prevent external mutation)
-	cache := make([]Model, len(models))
-	copy(cache, models)
-	c.modelsCache = cache
-
 	// Return a copy to prevent cache mutation
-	result := make([]Model, len(models))
-	copy(result, models)
-	return result, nil
+	return cloneModelList(cached()), nil
+}
+
+// clearModelsCaches drops every cached model list, so the next call refetches.
+func (c *Client) clearModelsCaches() {
+	c.modelsCacheMux.Lock()
+	c.modelsCache = nil
+	c.decisionModelsCache = nil
+	c.modelsCacheMux.Unlock()
+
+	c.customModelsMux.Lock()
+	c.customModelsCache = nil
+	c.customModelsMux.Unlock()
+}
+
+// cloneModelList copies list into a non-nil slice, so an empty result still
+// marks the cache as filled.
+func cloneModelList[T any](list []T) []T {
+	result := make([]T, len(list))
+	copy(result, list)
+	return result
 }
 
 // minProtocolVersion is the minimum protocol version this SDK can communicate with.

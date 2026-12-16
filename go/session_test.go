@@ -103,7 +103,11 @@ func TestPermissionHandlerReceivesDerivedPromptContext(t *testing.T) {
 				Intention:               "List files",
 				ManagedApprovalRequired: &managedApprovalRequired,
 			},
-			PromptRequest:              promptRequest,
+			PromptRequest: promptRequest,
+			ApprovalPolicy: &rpc.PermissionApprovalPolicy{
+				HostAutoApprovalAllowed:   false,
+				CanAcceptAssistedApproval: true,
+			},
 			AssistedApprovalAssessment: assessment,
 		},
 	}, nil)
@@ -119,6 +123,9 @@ func TestPermissionHandlerReceivesDerivedPromptContext(t *testing.T) {
 	}
 	if observed.AssistedApprovalAssessment != assessment {
 		t.Fatalf("expected assisted approval assessment, got %#v", observed.AssistedApprovalAssessment)
+	}
+	if observed.HostAutoApprovalAllowed() || !observed.CanAcceptAssistedApproval() || observed.RequiresHumanApproval() {
+		t.Fatalf("expected broadcast approvalPolicy to be forwarded to invocation, got %+v", observed.ApprovalPolicy)
 	}
 }
 
@@ -3106,4 +3113,64 @@ func TestSession_ElicitationRequestSchema(t *testing.T) {
 			t.Fatalf("Expected typed property to be preserved, got %T", rpcSchema.Properties["name"])
 		}
 	})
+}
+
+func TestResolvePermissionApprovalPolicyFallback(t *testing.T) {
+	trueVal := true
+	approve := &rpc.PermissionAssistedApproval{
+		Recommendation: rpc.AssistedApprovalRecommendationApprove,
+	}
+
+	// Nil request without runtime policy fails closed.
+	nilPolicy := resolvePermissionApprovalPolicy(nil, nil, nil)
+	if nilPolicy.HostAutoApprovalAllowed || nilPolicy.CanAcceptAssistedApproval {
+		t.Fatalf("expected nil request to fail closed, got %+v", nilPolicy)
+	}
+
+	// Typed nil pointer must not panic and resolves conservatively.
+	var typedNilShell *rpc.PermissionRequestShell
+	_ = resolvePermissionApprovalPolicy(typedNilShell, nil, nil)
+
+	// Runtime approvalPolicy takes precedence over older-runtime heuristics.
+	managedMCP := &rpc.PermissionRequestMCP{ManagedApprovalRequired: &trueVal}
+	runtimePolicy := resolvePermissionApprovalPolicy(
+		managedMCP,
+		nil,
+		&rpc.PermissionApprovalPolicy{
+			HostAutoApprovalAllowed:   false,
+			CanAcceptAssistedApproval: true,
+		},
+	)
+	if runtimePolicy.HostAutoApprovalAllowed || !runtimePolicy.CanAcceptAssistedApproval {
+		t.Fatalf("expected runtime approvalPolicy to win, got %+v", runtimePolicy)
+	}
+
+	// Older runtime without approvalPolicy: unmanaged non-bypass requests allow
+	// host auto-approval, while managed or sandbox-bypass requests fail closed.
+	plainShell := &rpc.PermissionRequestShell{}
+	plainFallback := resolvePermissionApprovalPolicy(
+		plainShell,
+		rpc.PermissionPromptRequestCommands{AssistedApproval: approve},
+		nil,
+	)
+	if !plainFallback.HostAutoApprovalAllowed || plainFallback.CanAcceptAssistedApproval {
+		t.Fatalf("expected unmanaged older-runtime request to allow host auto-approval only, got %+v", plainFallback)
+	}
+	managedShell := &rpc.PermissionRequestShell{ManagedApprovalRequired: &trueVal}
+	managedFallback := resolvePermissionApprovalPolicy(
+		managedShell,
+		rpc.PermissionPromptRequestCommands{AssistedApproval: approve},
+		nil,
+	)
+	if managedFallback.HostAutoApprovalAllowed || managedFallback.CanAcceptAssistedApproval {
+		t.Fatalf("expected managed older-runtime request without approvalPolicy to fail closed, got %+v", managedFallback)
+	}
+	bypassFallback := resolvePermissionApprovalPolicy(
+		plainShell,
+		rpc.PermissionPromptRequestCommands{RequestSandboxBypass: &trueVal, AssistedApproval: approve},
+		nil,
+	)
+	if bypassFallback.HostAutoApprovalAllowed || bypassFallback.CanAcceptAssistedApproval {
+		t.Fatalf("expected sandbox-bypass older-runtime prompt to fail closed, got %+v", bypassFallback)
+	}
 }

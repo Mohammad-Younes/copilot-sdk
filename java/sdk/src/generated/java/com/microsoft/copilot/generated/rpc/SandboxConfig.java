@@ -31,8 +31,10 @@ public record SandboxConfig(
     @JsonProperty("userPolicy") SandboxConfigUserPolicy userPolicy,
     /** Whether to auto-add the current working directory to readwritePaths. Default: true. */
     @JsonProperty("addCurrentWorkingDirectory") Boolean addCurrentWorkingDirectory,
-    /** Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out). */
+    /** Whether MCP servers the session launches are confined by the sandbox. Only an explicit `false` opts out; doing so also lets remote-MCP egress leave the sandbox, so the flag and `enabled` are always read together. While enabled, the built-in Computer Use MCP server is disabled unless `computerUseBypass` is true. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out). */
     @JsonProperty("sandboxMcpServers") Boolean sandboxMcpServers,
+    /** Whether the built-in Computer Use MCP server may run outside the sandbox while `enabled` and `sandboxMcpServers` are both true. A host capability flag rather than part of the spawn policy: it is stripped from the effective spawn policy and only has an effect while MCP sandboxing is active. Fail-closed: omitting it disables Computer Use while MCP sandboxing is enabled. Default: false (opt-in). */
+    @JsonProperty("computerUseBypass") Boolean computerUseBypass,
     /** Whether language servers the session launches are confined by the sandbox. Only an explicit `false` opts out. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out). */
     @JsonProperty("sandboxLspServers") Boolean sandboxLspServers,
     /** Whether extension processes the session launches are confined by the sandbox. Only an explicit `false` opts out. Ignored while `enabled` is false. Default: true (enabled by default; set to false to opt out). */
@@ -80,6 +82,7 @@ public record SandboxConfig(
         private SandboxConfigUserPolicy userPolicy;
         private Boolean addCurrentWorkingDirectory;
         private Boolean sandboxMcpServers;
+        private Boolean computerUseBypass;
         private Boolean sandboxLspServers;
         private Boolean sandboxExtensions;
         private Boolean allowBypass;
@@ -136,6 +139,18 @@ public record SandboxConfig(
         @com.microsoft.copilot.CopilotExperimental
         public Builder sandboxMcpServers(Boolean value) {
             this.sandboxMcpServers = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code computerUseBypass} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder computerUseBypass(Boolean value) {
+            this.computerUseBypass = value;
             return this;
         }
 
@@ -267,7 +282,7 @@ public record SandboxConfig(
          */
         public SandboxConfig build() {
             if (enabled == null) throw new IllegalStateException("Missing required property: enabled");
-            return new SandboxConfig(enabled, userPolicy, addCurrentWorkingDirectory, sandboxMcpServers, sandboxLspServers, sandboxExtensions, allowBypass, managedMcpRoutingLocked, managedLspRoutingLocked, managedExtensionsRoutingLocked, auth, credentials, allowDevToolAccess, allowTempStorage);
+            return new SandboxConfig(enabled, userPolicy, addCurrentWorkingDirectory, sandboxMcpServers, computerUseBypass, sandboxLspServers, sandboxExtensions, allowBypass, managedMcpRoutingLocked, managedLspRoutingLocked, managedExtensionsRoutingLocked, auth, credentials, allowDevToolAccess, allowTempStorage);
         }
     }
 }

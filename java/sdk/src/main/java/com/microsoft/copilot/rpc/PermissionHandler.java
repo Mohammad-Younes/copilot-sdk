@@ -11,36 +11,30 @@ import java.util.concurrent.CompletableFuture;
  * <p>
  * When the assistant needs permission to perform certain actions (such as
  * executing tools or accessing resources), this handler is invoked to approve
- * or deny the request. The raw request's managed-approval marker preserves
- * policy provenance and one-shot restrictions. Newer runtimes also expose the
- * derived {@code promptRequest} through {@link PermissionInvocation}; handlers
- * should prefer that prompt when deciding whether Assisted approval still
- * requires a human response and remain conservative when it is absent.
+ * or deny the request. Check
+ * {@link PermissionInvocation#requiresHumanApproval()},
+ * {@link PermissionInvocation#canAcceptAssistedApproval()}, and
+ * {@link PermissionInvocation#isHostAutoApprovalAllowed()} before applying host
+ * auto-approval, and return
+ * {@link PermissionRequestResult#acceptAssistedApproval()} when accepting an
+ * Assisted Permissions recommendation.
  *
  * <h2>Example Implementation</h2>
  *
  * <pre>{@code
  * PermissionHandler handler = (request, invocation) -> {
- * 	var prompt = invocation.getPromptRequest();
- * 	var assistedApprovalClearsManagedRequirement = prompt != null
- * 			&& ("commands".equals(prompt.getKind()) || "read".equals(prompt.getKind())
- * 					|| "write".equals(prompt.getKind()) || "url".equals(prompt.getKind())
- * 					|| "workflow".equals(prompt.getKind()))
- * 			&& !Boolean.TRUE.equals(prompt.getManagedApprovalRequired());
- * 	if (Boolean.TRUE.equals(request.getManagedApprovalRequired()) && !assistedApprovalClearsManagedRequirement) {
+ * 	// Apply application-specific denials before any automatic approval.
+ * 	if ("dangerous-action".equals(request.getKind())) {
+ * 		return CompletableFuture.completedFuture(PermissionRequestResult.reject(null));
+ * 	}
+ * 	if (invocation.requiresHumanApproval()) {
  * 		return requestHumanApproval(request);
  * 	}
- *
- * 	// Check the permission kind
- * 	if ("dangerous-action".equals(request.getKind())) {
- * 		// Deny dangerous actions
- * 		return CompletableFuture
- * 				.completedFuture(new PermissionRequestResult().setKind(PermissionRequestResultKind.REJECTED));
+ * 	if (invocation.canAcceptAssistedApproval()) {
+ * 		return CompletableFuture.completedFuture(PermissionRequestResult.acceptAssistedApproval());
  * 	}
  *
- * 	// Approve other requests
- * 	return CompletableFuture
- * 			.completedFuture(new PermissionRequestResult().setKind(PermissionRequestResultKind.APPROVED));
+ * 	return CompletableFuture.completedFuture(PermissionRequestResult.approveOnce());
  * };
  * }</pre>
  * <p>

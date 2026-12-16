@@ -1767,7 +1767,8 @@ public final class CopilotSession implements AutoCloseable {
             executePermissionAndRespondAsync(data.requestId(),
                     MAPPER.convertValue(data.permissionRequest(), PermissionRequest.class),
                     data.promptRequest() == null ? null : PermissionRequest.fromJsonValue(data.promptRequest()),
-                    data.assistedApprovalAssessment(), data.commandSummary(), data.programToolCallId(), handler);
+                    data.approvalPolicy(), data.assistedApprovalAssessment(), data.commandSummary(),
+                    data.programToolCallId(), handler);
         } else if (event instanceof McpOauthRequiredEvent authEvent) {
             var data = authEvent.getData();
             if (data == null || data.requestId() == null) {
@@ -2107,12 +2108,47 @@ public final class CopilotSession implements AutoCloseable {
                 .result(cancelResult).build();
     }
 
+    private static boolean isTruthyExtensionFlag(PermissionRequest request, String key) {
+        if (request == null || request.getExtensionData() == null || !request.getExtensionData().containsKey(key)) {
+            return false;
+        }
+        Object value = request.getExtensionData().get(key);
+        return value != null && !Boolean.FALSE.equals(value);
+    }
+
+    /**
+     * Resolves the effective approval policy, preferring the runtime-computed
+     * {@code approvalPolicy} and falling back conservatively for older runtimes
+     * ({@code canAcceptAssistedApproval: false},
+     * {@code hostAutoApprovalAllowed: !managed && !sandboxBypass}).
+     */
+    static com.microsoft.copilot.generated.PermissionApprovalPolicy resolveApprovalPolicy(PermissionRequest request,
+            PermissionRequest promptRequest, com.microsoft.copilot.generated.PermissionApprovalPolicy approvalPolicy) {
+        if (approvalPolicy != null) {
+            return com.microsoft.copilot.generated.PermissionApprovalPolicy.builder()
+                    .hostAutoApprovalAllowed(Boolean.TRUE.equals(approvalPolicy.hostAutoApprovalAllowed()))
+                    .canAcceptAssistedApproval(Boolean.TRUE.equals(approvalPolicy.canAcceptAssistedApproval())).build();
+        }
+        if (request == null) {
+            return com.microsoft.copilot.generated.PermissionApprovalPolicy.builder().hostAutoApprovalAllowed(false)
+                    .canAcceptAssistedApproval(false).build();
+        }
+        boolean rawManaged = Boolean.TRUE.equals(request.getManagedApprovalRequired());
+        boolean promptManaged = promptRequest != null
+                && Boolean.TRUE.equals(promptRequest.getManagedApprovalRequired());
+        boolean managed = rawManaged || promptManaged;
+        boolean sandboxBypass = isTruthyExtensionFlag(request, "requestSandboxBypass")
+                || isTruthyExtensionFlag(promptRequest, "requestSandboxBypass");
+        return com.microsoft.copilot.generated.PermissionApprovalPolicy.builder()
+                .hostAutoApprovalAllowed(!managed && !sandboxBypass).canAcceptAssistedApproval(false).build();
+    }
+
     /**
      * Executes a permission handler and sends the result back via
      * {@code session.permissions.handlePendingPermissionRequest}.
      */
     private void executePermissionAndRespondAsync(String requestId, PermissionRequest permissionRequest,
-            PermissionRequest promptRequest,
+            PermissionRequest promptRequest, com.microsoft.copilot.generated.PermissionApprovalPolicy approvalPolicy,
             com.microsoft.copilot.generated.AssistedApprovalAssessment assistedApprovalAssessment,
             String commandSummary, String programToolCallId, PermissionHandler handler) {
         Runnable task = () -> {
@@ -2121,6 +2157,7 @@ public final class CopilotSession implements AutoCloseable {
                 invocation.setSessionId(sessionId);
                 invocation.setRequestId(requestId);
                 invocation.setManagedSettingsEnabled(managedSettingsEnabled);
+                invocation.setApprovalPolicy(resolveApprovalPolicy(permissionRequest, promptRequest, approvalPolicy));
                 invocation.setAssistedApprovalAssessment(assistedApprovalAssessment);
                 invocation.setCommandSummary(commandSummary);
                 invocation.setPromptRequest(promptRequest);
@@ -2615,6 +2652,7 @@ public final class CopilotSession implements AutoCloseable {
             var invocation = new PermissionInvocation();
             invocation.setSessionId(sessionId);
             invocation.setManagedSettingsEnabled(managedSettingsEnabled);
+            invocation.setApprovalPolicy(resolveApprovalPolicy(request, null, null));
             return handler.handle(request, invocation).exceptionally(ex -> {
                 LOG.log(Level.SEVERE, "Permission handler threw an exception", ex);
                 PermissionRequestResult result = new PermissionRequestResult();

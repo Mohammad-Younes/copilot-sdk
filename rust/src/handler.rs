@@ -25,7 +25,8 @@ use crate::generated::api_types::{
     McpOauthPendingRequestResponseCancelledKind, McpOauthPendingRequestResponseRuntimeRefresh,
     McpOauthPendingRequestResponseRuntimeRefreshKind, McpOauthPendingRequestResponseToken,
     McpOauthPendingRequestResponseTokenKind, PermissionDecision, PermissionDecisionApproveOnce,
-    PermissionDecisionContext, PermissionDecisionReject, PermissionDecisionUserNotAvailable,
+    PermissionDecisionContext, PermissionDecisionOutcome, PermissionDecisionReject,
+    PermissionDecisionSource, PermissionDecisionSurface, PermissionDecisionUserNotAvailable,
 };
 pub use crate::generated::api_types::{
     UIUserInputResponseWithImages as ImageUserInputResponse, UserInputImageAttachment,
@@ -78,6 +79,22 @@ impl PermissionResult {
             decision: PermissionDecision::ApproveOnce(PermissionDecisionApproveOnce::default()),
             context: None,
         }
+    }
+
+    /// Approve this single request with explicit Assisted Permissions attribution
+    /// (`source: "assisted_approval"`) for telemetry and audit clarity.
+    ///
+    /// Return this when [`PermissionRequestData::can_accept_assisted_approval`]
+    /// is `true`. `response_capability` is omitted (`None`) because the helper
+    /// does not know whether the host can prompt interactively.
+    pub fn accept_assisted_approval() -> Self {
+        Self::approve_once().with_context(PermissionDecisionContext {
+            outcome: PermissionDecisionOutcome::AutoApproved,
+            response_capability: None,
+            source: PermissionDecisionSource::AssistedApproval,
+            surface: PermissionDecisionSurface::Sdk,
+            user_feedback: None,
+        })
     }
 
     /// Reject the request, optionally forwarding feedback to the LLM.

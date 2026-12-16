@@ -7520,7 +7520,7 @@ export interface FusionScores {
   toolUse: number;
 }
 /**
- * Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+ * Session event "session.fusion_completed". Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
  */
 /** @experimental */
 export interface FusionCompletedEvent {
@@ -7533,7 +7533,7 @@ export interface FusionCompletedEvent {
    */
   checkpoint?: boolean;
   /**
-   * Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+   * Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
    */
   data: FusionCompletedData;
   /**
@@ -7562,7 +7562,7 @@ export interface FusionCompletedEvent {
   type: "session.fusion_completed";
 }
 /**
- * Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+ * Experimental durable aggregate outcome of a HydraFusion turn. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
  */
 /** @experimental */
 export interface FusionCompletedData {
@@ -7625,7 +7625,7 @@ export interface FusionCompletedData {
    */
   inputTokens: number;
   /**
-   * Stable aggregate outcome. Phase-free Single reports completed, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
+   * Stable aggregate outcome. Phase-free Single reports completed, degraded, failed, or cancelled; staged patterns emit this event only on successful or degraded completion.
    */
   outcome: string;
   /**
@@ -11513,9 +11513,15 @@ export interface ToolExecutionCompleteData {
    */
   rte?: boolean;
   /**
-   * Whether this tool execution ran inside a sandbox container
+   * Whether sandboxing was enabled for the session when this tool call completed. Describes the session, not this call: it does not mean the call ran in a sandbox. See `sandboxEnforcement` for what the call reported.
    */
   sandboxed?: boolean;
+  /**
+   * Experimental. What this tool call reported to the sandbox decision stream. Present on live completions whenever the session's sandbox was enabled or the call reported a decision; absent when nothing observed the call, such as a completion recovered on resume.
+   *
+   * @experimental
+   */
+  sandboxEnforcement?: ToolExecutionCompleteSandboxEnforcement;
   /**
    * Experimental shell completion facts captured before the persisted result contents are stripped.
    *
@@ -12058,6 +12064,40 @@ export interface ToolExecutionCompleteUIResourceMetaUIPermissionsGeolocation {}
  * Marker object for microphone permission on an MCP Apps UI resource.
  */
 export interface ToolExecutionCompleteUIResourceMetaUIPermissionsMicrophone {}
+/**
+ * Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier.
+ */
+/** @experimental */
+export interface ToolExecutionCompleteSandboxEnforcement {
+  /**
+   * Sandbox decisions this call produced, whether or not their delivery then succeeded. A consumer that received fewer `sandbox.decision` events for this call lost the difference. Zero when the call reported nothing, which includes tools that have no sandbox enforcement point.
+   */
+  decisionCount: number;
+  /**
+   * Accesses an enforcement point refused.
+   */
+  deniedCount?: number;
+  /**
+   * Processes started under an enforcing sandbox.
+   */
+  engagedCount?: number;
+  /**
+   * Sandboxed launches that failed before the process started.
+   */
+  failedCount?: number;
+  /**
+   * Processes started with no sandbox governing them.
+   */
+  inactiveCount?: number;
+  /**
+   * Whether the runtime saw every sandboxed process this call started finish and checked its result for sandbox denials. False when the call returned while a sandboxed process kept running in the background, or ended before its result was checked, so a denial was not reported. Absent when the call started no sandboxed process.
+   */
+  outcomeObserved?: boolean;
+  /**
+   * Sandboxed processes started in record-and-allow mode, which keeps the network policy but does not enforce the filesystem policy.
+   */
+  permissiveCount?: number;
+}
 /**
  * Experimental shell completion facts retained independently of the full tool result.
  */
@@ -13603,6 +13643,10 @@ export interface PermissionRequestedData {
    */
   agentMode?: SessionMode;
   /**
+   * Runtime-computed approval policy stating whether host auto-approval and/or accepting the Assisted Permissions recommendation are permitted for this request. Absent on older runtimes and historical events.
+   */
+  approvalPolicy?: PermissionApprovalPolicy;
+  /**
    * Canonical runtime-owned Assisted Permissions assessment. New runtimes emit this for every permission request; absence means the event predates this field. Consumers must use `permission.completed` for the final permission result.
    *
    * @experimental
@@ -13660,6 +13704,19 @@ export interface PermissionRequestedData {
    * Neutral risk metadata supplied by the tool host. Consumers may display this value but must not use it to bypass the permission decision.
    */
   riskAssessment?: JsonValue;
+}
+/**
+ * Runtime-computed approval policy for a permission request, stating which non-human approval paths policy permits. When both fields are false, a human decision is required.
+ */
+export interface PermissionApprovalPolicy {
+  /**
+   * Whether the host may approve this request by accepting the Assisted Permissions recommendation (one-shot, attributed to `assisted_approval`) without asking a human. True only when Assisted Permissions recommended `approve` and policy permits Assisted settlement.
+   */
+  canAcceptAssistedApproval: boolean;
+  /**
+   * Whether the host may approve this request using its own non-human host policy without asking a human. False when enterprise managed policy or sandbox-bypass escalation forbids host auto-approval.
+   */
+  hostAutoApprovalAllowed: boolean;
 }
 /**
  * Shell command permission request
@@ -17548,7 +17605,7 @@ export interface SessionLimitsExhaustedResponse {
   maxAiCredits?: number;
 }
 /**
- * Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+ * Session event "session.auto_mode_resolved". Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
  */
 /** @experimental */
 export interface AutoModeResolvedEvent {
@@ -17561,7 +17618,7 @@ export interface AutoModeResolvedEvent {
    */
   checkpoint?: boolean;
   /**
-   * Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+   * Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
    */
   data: AutoModeResolvedData;
   /**
@@ -17590,7 +17647,7 @@ export interface AutoModeResolvedEvent {
   type: "session.auto_mode_resolved";
 }
 /**
- * Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection; selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
+ * Auto or Fusion Single resolution: the concrete model the session settled on, with an optional explanation. Published when routing selects a model that differs from the one last published in the current selection, or when a degraded Fusion fallback occurs (even if chosenModel matches the previously published model); selecting a model, switching Auto tiers, or returning to Auto starts a new selection. Does not change the user's selected model or tier. Lets SDK clients render the chosen model and its selection notice. The core selection fields (chosenModel/reasoningBucket/categoryScores) are stable; the routing-analytics fields (predictedLabel/confidence/candidateModels) mirror the upstream intent service and may evolve, hence the event's experimental stability.
  */
 /** @experimental */
 export interface AutoModeResolvedData {
@@ -17629,11 +17686,11 @@ export interface AutoModeResolvedData {
    */
   endToEndLatencyMs?: number;
   /**
-   * Whether the router fell back to the standard Auto selection
+   * Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
    */
   fallback?: boolean;
   /**
-   * Server-provided reason for falling back, when available
+   * Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback)
    */
   fallbackReason?: string;
   /**
