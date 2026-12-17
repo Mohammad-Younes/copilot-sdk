@@ -247,8 +247,8 @@ struct MessageEnvelope<R = Value> {
     error: Option<Value>,
 }
 
-// Null and omission select different JSON-RPC message classes.
-fn present_json_field<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+// Both JSON-RPC envelopes and MCP structured results distinguish null from omission.
+pub(crate) fn present_json_field<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
@@ -634,6 +634,12 @@ enum FrameSender {
         writer: SynchronousWriter,
         closed: CancellationToken,
     },
+}
+
+enum RequestAdmission {
+    Ordinary,
+    #[cfg(all(copilot_cli_host, feature = "in-process"))]
+    CliSecretFilter(crate::ffi::AcceptedCliSecretFilter),
 }
 
 /// A response endpoint that does not retain `ClientInner`.
@@ -1592,6 +1598,7 @@ impl JsonRpcClient {
             self.connection_closed.clone(),
             JsonRpcRequest::new(id, method, Some(params)),
             ResponseMode::Parsed(None),
+            RequestAdmission::Ordinary,
         );
         let write_tx = self.write_tx.clone();
         async move {
@@ -1647,6 +1654,7 @@ impl JsonRpcClient {
                 connection_closed,
                 request,
                 ResponseMode::Parsed(inline_callback),
+                RequestAdmission::Ordinary,
             );
             drop(write_tx);
             pending?.await?.into_response()
@@ -1669,6 +1677,7 @@ impl JsonRpcClient {
             self.connection_closed.clone(),
             JsonRpcRequest::new(id, method, params),
             ResponseMode::Parsed(inline_callback),
+            RequestAdmission::Ordinary,
         )?;
         Ok(async move { pending.await?.into_response() })
     }
@@ -1689,9 +1698,32 @@ impl JsonRpcClient {
                 ResponseMode::Raw {
                     _request: RawRequest::new(self.raw_requests.clone()),
                 },
+                RequestAdmission::Ordinary,
             )?;
             pending.await
         })
+    }
+
+    #[cfg(all(copilot_cli_host, feature = "in-process"))]
+    pub(crate) fn begin_cli_secret_filter(
+        &self,
+        method: &str,
+        params: Value,
+        admission: crate::ffi::AcceptedCliSecretFilter,
+    ) -> Result<
+        impl std::future::Future<Output = Result<JsonRpcResponse, Error>> + Send + 'static + use<>,
+        Error,
+    > {
+        let id = self.request_id.fetch_add(1, Ordering::SeqCst);
+        let pending = Self::begin_owned_request(
+            self.pending_requests.clone(),
+            &self.write_tx,
+            self.connection_closed.clone(),
+            JsonRpcRequest::new(id, method, Some(params)),
+            ResponseMode::Parsed(None),
+            RequestAdmission::CliSecretFilter(admission),
+        )?;
+        Ok(async move { pending.await?.into_response() })
     }
 
     // Own the request bookkeeping, not the connection. A pending response may
@@ -1702,6 +1734,7 @@ impl JsonRpcClient {
         connection_closed: CancellationToken,
         request: JsonRpcRequest,
         mode: ResponseMode,
+        admission: RequestAdmission,
     ) -> Result<
         impl std::future::Future<Output = Result<Response, Error>> + Send + 'static + use<>,
         Error,
@@ -1799,7 +1832,19 @@ impl JsonRpcClient {
             pending: guard.map.clone(),
             id,
         });
-        if let Err(error) = Self::enqueue_frame(write_tx, frame, Some(ack_tx), unwritten_request) {
+        let submitted = match admission {
+            RequestAdmission::Ordinary => {
+                Self::enqueue_frame(write_tx, frame, Some(ack_tx), unwritten_request)
+            }
+            #[cfg(all(copilot_cli_host, feature = "in-process"))]
+            RequestAdmission::CliSecretFilter(admission) => admission
+                .write_frame(frame.as_bytes())
+                .map(|()| {
+                    let _ = ack_tx.send(Ok(()));
+                })
+                .map_err(Error::from),
+        };
+        if let Err(error) = submitted {
             warn!(
                 elapsed_ms = request_start.elapsed().as_millis(),
                 method = %method,

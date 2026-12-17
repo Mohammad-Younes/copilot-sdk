@@ -167,6 +167,10 @@ test('stages retained package assets with a bounded number of archive passes', (
       fs.writeFileSync(path.join(directory, file), 'excluded');
     }
   }
+  const launcherNodeFiles = ['copilot-node', 'copilot-node.exe'];
+  for (const file of launcherNodeFiles) {
+    fs.writeFileSync(path.join(packageRoot, 'prebuilds', classifier, file), 'excluded');
+  }
   const tarball = path.join(fixture.repoRoot, 'fixture.tgz');
   execFileSync('tar', ['-czf', path.basename(tarball), '-C', path.relative(fixture.repoRoot, path.dirname(packageRoot)), 'package'], {
     cwd: fixture.repoRoot,
@@ -217,7 +221,7 @@ test('stages retained package assets with a bounded number of archive passes', (
   assert.equal(fs.existsSync(path.join(resourceDir, 'copilot')), false);
   assert.equal(fs.existsSync(path.join(resourceDir, 'LICENSE.md')), false);
   assert.equal(fs.existsSync(path.join(resourceDir, 'README.md')), false);
-  for (const file of voiceFiles) {
+  for (const file of [...voiceFiles, ...launcherNodeFiles]) {
     assert.equal(fs.existsSync(path.join(resourceDir, file)), false, file);
   }
   assert.match(fs.readFileSync(path.join(resourceDir, 'runtime-assets.list'), 'utf8'), /ripgrep\/bin\/linux-x64\/rg/);

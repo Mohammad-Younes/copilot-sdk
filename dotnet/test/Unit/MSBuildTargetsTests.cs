@@ -181,6 +181,8 @@ public class MSBuildTargetsTests
         Assert.False(File.Exists(sandbox.ExpectedCacheAsset("prebuilds", GetReleasePlatform(), "copilot-voice")));
         Assert.False(File.Exists(sandbox.ExpectedCacheAsset("prebuilds", GetReleasePlatform(), "copilot-voice-assets.path")));
         Assert.False(Directory.Exists(sandbox.ExpectedCacheAsset("prebuilds", GetReleasePlatform(), "copilot-voice-assets.0123abcd")));
+        Assert.False(File.Exists(sandbox.ExpectedCacheAsset("prebuilds", GetReleasePlatform(), "copilot-node")));
+        Assert.False(File.Exists(sandbox.ExpectedCacheAsset("prebuilds", GetReleasePlatform(), "copilot-node.exe")));
         Assert.Equal(1, server.RequestPaths.Count(path => path == checksumsPath));
         Assert.Equal(1, server.RequestPaths.Count(path => path == assetPath));
         Assert.False(File.Exists(sandbox.ExpectedRuntimeAsset("SHA256SUMS.txt")));
@@ -319,6 +321,11 @@ public class MSBuildTargetsTests
             sandbox.WriteRuntimeCacheAsset([.. voiceAsset, "excluded"]);
             sandbox.WriteRuntimeCacheAsset(["prebuilds", GetReleasePlatform(), .. voiceAsset, "excluded"]);
         }
+        string[] launcherNodeFiles = ["copilot-node", "copilot-node.exe"];
+        foreach (var file in launcherNodeFiles)
+        {
+            sandbox.WriteRuntimeCacheAsset("prebuilds", GetReleasePlatform(), file, "excluded");
+        }
         sandbox.WriteStaleOutputRuntimeAsset("obsolete", "tool", "stale");
 
         var result = await sandbox.BuildAsync(new Dictionary<string, string>
@@ -330,6 +337,10 @@ public class MSBuildTargetsTests
         foreach (var voiceAsset in voiceAssets)
         {
             Assert.False(File.Exists(sandbox.ExpectedRuntimeAsset(voiceAsset)), string.Join("/", voiceAsset));
+        }
+        foreach (var file in launcherNodeFiles)
+        {
+            Assert.False(File.Exists(sandbox.ExpectedRuntimeAsset(file)), file);
         }
         Assert.Equal("ripgrep", File.ReadAllText(sandbox.ExpectedRuntimeAsset("ripgrep", "bin", GetReleasePlatform(), "rg")));
         Assert.Equal("{}", File.ReadAllText(sandbox.ExpectedRuntimeAsset("definitions", "future.json")));
@@ -623,6 +634,8 @@ public class MSBuildTargetsTests
             File.WriteAllText(Path.Combine(prebuildDir, "copilot-voice-assets.path"), "voice");
             Directory.CreateDirectory(Path.Combine(prebuildDir, "copilot-voice-assets.0123abcd"));
             File.WriteAllText(Path.Combine(prebuildDir, "copilot-voice-assets.0123abcd", "libfoundry_local.so"), "voice");
+            File.WriteAllText(Path.Combine(prebuildDir, "copilot-node"), "node");
+            File.WriteAllText(Path.Combine(prebuildDir, "copilot-node.exe"), "node");
 
             var archivePath = Path.Combine(ProjectDir, "release-asset.tgz");
             var tarPath = OperatingSystem.IsWindows()

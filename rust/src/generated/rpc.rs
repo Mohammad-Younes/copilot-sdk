@@ -993,6 +993,14 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         &["ui", "handlePendingElicitation"],
     ),
     (
+        "session.ui.handlePendingFusionFeedback",
+        &["ui", "handlePendingFusionFeedback"],
+    ),
+    (
+        "session.ui.submitFusionFeedbackDetail",
+        &["ui", "submitFusionFeedbackDetail"],
+    ),
+    (
         "session.ui.handleHumanAskUser",
         &["ui", "handleHumanAskUser"],
     ),
@@ -4743,6 +4751,38 @@ impl<'a> ClientRpcCloudTasks<'a> {
         let wire_params = serde_json::to_value(params)?;
         self.client
             .call_typed(rpc_methods::CLOUDTASKS_GETSESSION, Some(wire_params))
+            .await
+    }
+
+    /// Checks whether a GitHub repository can host a multiplayer cloud task. The runtime resolves the repository's numeric GitHub id and asks Mission Control under the supplied credential, so no raw token crosses the SDK boundary and a repository the user cannot see is reported as `repository_required`. `baseUrl` is the host-selected Mission Control endpoint, including any configured staging override. Read `repositoryFound` first, then `ok`; a failed Mission Control request carries `statusCode` and `errorMessage`, while a successful one carries `eligible` and an optional service-provided `reason`.
+    ///
+    /// Wire method: `cloudTasks.getMultiplayerEligibility`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Checks whether the supplied GitHub repository can host a multiplayer cloud task.
+    ///
+    /// # Returns
+    ///
+    /// The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn get_multiplayer_eligibility(
+        &self,
+        params: CloudTasksGetMultiplayerEligibilityParams,
+    ) -> Result<CloudTasksGetMultiplayerEligibilityResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(
+                rpc_methods::CLOUDTASKS_GETMULTIPLAYERELIGIBILITY,
+                Some(wire_params),
+            )
             .await
     }
 
@@ -15450,6 +15490,35 @@ impl<'a> ClientRpcSessions<'a> {
             .await
     }
 
+    /// Lists persisted local sessions with optional exact working-directory, repository, detached-session, and result-limit pushdown. Hydrates disk-backed session metadata lazily in newest-modified, ascending-ID order until the limit is satisfied.
+    ///
+    /// Wire method: `sessions.listLocal`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Lists persisted local sessions with optional filter and result limit pushdown.
+    ///
+    /// # Returns
+    ///
+    /// Sessions matching the filter, ordered most-recently-modified first.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn list_local(
+        &self,
+        params: SessionsListLocalRequest,
+    ) -> Result<SessionList, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::SESSIONS_LISTLOCAL, Some(wire_params))
+            .await
+    }
+
     /// Lists one step of the signed-in user's Mission Control tasks, including archived tasks, as remote session metadata. Each step follows the task list's `Link: rel="next"` header (falling back to the next page number when there is none) for up to one active and one archived page, and returns a continuation for the next step. HTTP failures are reported in `failure` rather than as an RPC error so callers keep the status, payload and `retryAfterMs`.
     ///
     /// Wire method: `sessions.listRemotePage`.
@@ -15508,7 +15577,7 @@ impl<'a> ClientRpcSessions<'a> {
             .await
     }
 
-    /// Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.
+    /// Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private, and binaryReferences 'keep' omits them because the response's images stay referenced by the tool.execution_complete that follows it. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.
     ///
     /// Wire method: `sessions.readPersistedEvents`.
     ///
@@ -15534,6 +15603,66 @@ impl<'a> ClientRpcSessions<'a> {
         let wire_params = serde_json::to_value(params)?;
         self.client
             .call_typed(rpc_methods::SESSIONS_READPERSISTEDEVENTS, Some(wire_params))
+            .await
+    }
+
+    /// Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private, and binaryReferences 'keep' omits them because the response's images stay referenced by the tool.execution_complete that follows it. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.
+    ///
+    /// Wire method: `sessions.readPersistedEvents`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Pagination options for reading an inactive or active local session's persisted event journal.
+    ///
+    /// # Returns
+    ///
+    /// Batch of session events returned by a read, with cursor and continuation metadata.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    ///
+    /// Accepts [`SessionsReadPersistedEventsOptions`], including inputs added after [`SessionsReadPersistedEventsRequest`].
+    pub async fn read_persisted_events_with_options(
+        &self,
+        params: SessionsReadPersistedEventsOptions,
+    ) -> Result<EventsReadResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::SESSIONS_READPERSISTEDEVENTS, Some(wire_params))
+            .await
+    }
+
+    /// Reads one binary asset that a local session's history references by assetId, such as a reference returned by session.eventLog.read or sessions.readPersistedEvents with binaryReferences 'keep', without creating, resuming, or activating the session. An active session answers from its asset registry and stored history; otherwise, or when the active session cannot answer, the runtime reads the persisted journal, including archived predecessor journals that still exist and checkpoint copies that outlived a deleted predecessor. The result omits the asset when the history holds no usable record with this id. A missing or unreadable journal is an RPC error, like sessions.readPersistedEvents. An inactive read may scan the whole persisted history. It opens the journal from the same limited pool as sessions.readPersistedEvents snapshots, but never evicts an idle snapshot to do so: when the pool is full it fails with the same capacity error, and the caller can retry after an active read finishes or an idle snapshot expires.
+    ///
+    /// Wire method: `sessions.readBinaryAsset`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Session and content-addressed id of a binary asset to read from its persisted history.
+    ///
+    /// # Returns
+    ///
+    /// The requested binary asset, when the session's history holds a usable copy of it.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn read_binary_asset(
+        &self,
+        params: SessionsReadBinaryAssetRequest,
+    ) -> Result<SessionsReadBinaryAssetResult, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::SESSIONS_READBINARYASSET, Some(wire_params))
             .await
     }
 
@@ -22272,6 +22401,39 @@ impl<'a> SessionRpcEventLog<'a> {
     pub async fn read(
         &self,
         params: EventLogReadRequest,
+    ) -> Result<crate::types::EventsReadResultWithMetadata, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_EVENTLOG_READ, Some(wire_params))
+            .await
+    }
+
+    /// Reads a batch of session events from a cursor, optionally waiting for new events. Supports tail-first reads via `direction: backward`.
+    ///
+    /// Wire method: `session.eventLog.read`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Cursor, batch size, and optional long-poll/filter parameters for reading session events.
+    ///
+    /// # Returns
+    ///
+    /// Batch of session events returned by a read, with cursor and continuation metadata.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    ///
+    /// Accepts [`EventLogReadOptions`], including inputs added after [`EventLogReadRequest`].
+    pub async fn read_with_options(
+        &self,
+        params: EventLogReadOptions,
     ) -> Result<crate::types::EventsReadResultWithMetadata, Error> {
         let mut wire_params = serde_json::to_value(params)?;
         wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
@@ -30819,6 +30981,37 @@ impl<'a> SessionRpcPrAuto<'a> {
             .call_typed(rpc_methods::SESSION_PRAUTO_STOP, Some(wire_params))
             .await
     }
+
+    /// Stops the session's runtime-owned pull request automation controller.
+    ///
+    /// Wire method: `session.prAuto.stop`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Stop the session's runtime-owned pull request automation controller.
+    ///
+    /// # Returns
+    ///
+    /// Result of stopping the session's runtime-owned pull request automation controller.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub(crate) async fn stop_with_params(
+        &self,
+        params: PrAutoStopRequest,
+    ) -> Result<PrAutoStopResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_PRAUTO_STOP, Some(wire_params))
+            .await
+    }
 }
 
 /// `session.provider.*` RPCs.
@@ -34630,6 +34823,70 @@ impl<'a> SessionRpcUi<'a> {
                 Some(wire_params),
             )
             .await
+    }
+
+    /// Records one positive or negative rating for a live Fusion feedback request in this session. Optional nonempty written detail is accepted only with a negative rating. Unknown, invalid, cross-session, and duplicate submissions return RPC errors. Returns null on success.
+    ///
+    /// Wire method: `session.ui.handlePendingFusionFeedback`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn handle_pending_fusion_feedback(
+        &self,
+        params: SessionUiHandlePendingFusionFeedbackParams,
+    ) -> Result<(), Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        let _: serde::de::IgnoredAny = self
+            .session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_UI_HANDLEPENDINGFUSIONFEEDBACK,
+                Some(wire_params),
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Adds nonempty written detail once to an already accepted negative Fusion rating in this session. Unknown, invalid, cross-session, premature, and duplicate submissions return RPC errors. Returns null on success.
+    ///
+    /// Wire method: `session.ui.submitFusionFeedbackDetail`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Add written detail once to an already accepted negative Fusion rating.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn submit_fusion_feedback_detail(
+        &self,
+        params: SessionUiSubmitFusionFeedbackDetailParams,
+    ) -> Result<(), Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        let _: serde::de::IgnoredAny = self
+            .session
+            .client()
+            .call_typed(
+                rpc_methods::SESSION_UI_SUBMITFUSIONFEEDBACKDETAIL,
+                Some(wire_params),
+            )
+            .await?;
+        Ok(())
     }
 
     /// Resolves a pending elicitation request after direct interaction in the trusted in-process client or authenticated owning host. Only a response to the built-in ask_user tool becomes trusted human evidence; a decline or dismissal records the person's refusal, which grants nothing.

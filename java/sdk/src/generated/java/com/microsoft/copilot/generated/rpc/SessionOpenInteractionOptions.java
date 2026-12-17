@@ -24,7 +24,9 @@ public record SessionOpenInteractionOptions(
     /** Whether ask_user is explicitly disabled. */
     @JsonProperty("askUserDisabled") Boolean askUserDisabled,
     /** Whether the host is an interactive UI. */
-    @JsonProperty("runningInInteractiveMode") Boolean runningInInteractiveMode
+    @JsonProperty("runningInInteractiveMode") Boolean runningInInteractiveMode,
+    /** Whether this connection shows Copilot Fusion feedback requests. The opt-in takes effect when the connection creates or resumes the session through the SDK client; a raw `sessions.open` does not subscribe the connection to session events. The runtime asks only while an opted-in connection is attached. */
+    @JsonProperty("requestFusionFeedback") Boolean requestFusionFeedback
 ) {
 
     /**
@@ -48,6 +50,7 @@ public record SessionOpenInteractionOptions(
         private Builder() {}
         private Boolean askUserDisabled;
         private Boolean runningInInteractiveMode;
+        private Boolean requestFusionFeedback;
 
         /**
          * Sets the {@code askUserDisabled} property.
@@ -72,13 +75,24 @@ public record SessionOpenInteractionOptions(
         }
 
         /**
+         * Sets the {@code requestFusionFeedback} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder requestFusionFeedback(Boolean value) {
+            this.requestFusionFeedback = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public SessionOpenInteractionOptions build() {
-            return new SessionOpenInteractionOptions(askUserDisabled, runningInInteractiveMode);
+            return new SessionOpenInteractionOptions(askUserDisabled, runningInInteractiveMode, requestFusionFeedback);
         }
     }
 }

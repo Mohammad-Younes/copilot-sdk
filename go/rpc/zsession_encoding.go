@@ -647,6 +647,24 @@ func (e *SessionEvent) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		e.Data = &d
+	case SessionEventTypeSessionFusionFeedbackCompleted:
+		var d SessionFusionFeedbackCompletedData
+		if err := json.Unmarshal(raw.Data, &d); err != nil {
+			return err
+		}
+		e.Data = &d
+	case SessionEventTypeSessionFusionFeedbackDetailSubmitted:
+		var d SessionFusionFeedbackDetailSubmittedData
+		if err := json.Unmarshal(raw.Data, &d); err != nil {
+			return err
+		}
+		e.Data = &d
+	case SessionEventTypeSessionFusionFeedbackRequested:
+		var d SessionFusionFeedbackRequestedData
+		if err := json.Unmarshal(raw.Data, &d); err != nil {
+			return err
+		}
+		e.Data = &d
 	case SessionEventTypeSessionFusionResolved:
 		var d SessionFusionResolvedData
 		if err := json.Unmarshal(raw.Data, &d); err != nil {
@@ -1134,6 +1152,7 @@ func (r *SessionIndexedSearchData) UnmarshalJSON(data []byte) error {
 
 func (r *UserMessageData) UnmarshalJSON(data []byte) error {
 	type rawUserMessageData struct {
+		ActorLogin                       *string               `json:"actorLogin,omitempty"`
 		AgentMode                        *UserMessageAgentMode `json:"agentMode,omitempty"`
 		Attachments                      []json.RawMessage     `json:"attachments,omitzero"`
 		CausalDependencies               []string              `json:"causalDependencies,omitzero"`
@@ -1159,6 +1178,7 @@ func (r *UserMessageData) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	r.ActorLogin = raw.ActorLogin
 	r.AgentMode = raw.AgentMode
 	if raw.Attachments != nil {
 		r.Attachments = make([]Attachment, 0, len(raw.Attachments))

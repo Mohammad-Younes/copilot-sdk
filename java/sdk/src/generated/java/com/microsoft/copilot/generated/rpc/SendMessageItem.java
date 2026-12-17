@@ -14,7 +14,7 @@ import java.util.List;
 import javax.annotation.processing.Generated;
 
 /**
- * A message to append to the session as part of a `session.sendMessages` turn.
+ * A message to apply to the session as part of a `session.sendMessages` turn.
  *
  * @since 1.0.0
  */
@@ -25,8 +25,8 @@ public record SendMessageItem(
     /** User prompt or, for `system` and `developer`, literal nonblank instruction text. */
     @JsonProperty("prompt") String prompt,
     /** Defaults to `user`. Only the owning in-process SDK host can send `system` or
-`developer` on supported BYOK routes. These roles use only `prompt`, bypass
-user prompt hooks, and ignore all other message options. History preserves
+`developer` on supported BYOK routes. These roles use literal `prompt` text,
+bypass user prompt hooks, and ignore options other than `lifetime` and `position`. History preserves
 their role and position; they are not user inputs or fixed session policy.
 OpenAI Responses and Chat Completions routes with inline support send them
 in place. Other Chat Completions routes send them as leading system instructions.
@@ -37,13 +37,21 @@ instructions can invalidate the prompt cache. */
     /** Defaults to `session`. Only `system` and `developer` messages may use `turn`.
 A `turn` instruction stays in every model request of the agent
 turn this batch starts, including tool-call iterations and steering that turn
-consumes, at its position among the messages it was sent with; a compaction
-within the turn places it after the summary and retained messages. It is
+consumes. Compaction keeps `start` instructions before the summary and
+keeps other active turn instructions after the summary. It is
 removed when that turn ends. It is not recorded in session
 events, history, or resumed sessions, and later turns and subagents never see
 it. Removing it changes the conversation prefix, so the next turn's prompt
 cache diverges where it was. */
     @JsonProperty("lifetime") SendMessageLifetime lifetime,
+    /** Only `system` and `developer` messages accept this option. Omitted or `end`
+preserves ordered-batch append behavior. `start` requires `lifetime: "turn"`
+and places the instruction after the runtime system prefix, before existing
+conversation history. Positions use the same pre-batch boundaries and keep
+submitted order on each side, including user messages in the appended portion.
+Placement happens once before the agent loop, not on each model request.
+Provider-format adaptation described by `role` still applies. */
+    @JsonProperty("position") SendMessagePosition position,
     /** If provided, this is shown in the timeline instead of `prompt` */
     @JsonProperty("displayPrompt") String displayPrompt,
     /** Optional attachments (files, directories, selections, blobs, GitHub references) to include with this message */
@@ -78,6 +86,7 @@ cache diverges where it was. */
         private String prompt;
         private SendMessageRole role;
         private SendMessageLifetime lifetime;
+        private SendMessagePosition position;
         private String displayPrompt;
         private List<Object> attachments;
         private Boolean billable;
@@ -114,6 +123,17 @@ cache diverges where it was. */
          */
         public Builder lifetime(SendMessageLifetime value) {
             this.lifetime = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code position} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder position(SendMessagePosition value) {
+            this.position = value;
             return this;
         }
 
@@ -180,7 +200,7 @@ cache diverges where it was. */
          */
         public SendMessageItem build() {
             if (prompt == null) throw new IllegalStateException("Missing required property: prompt");
-            return new SendMessageItem(prompt, role, lifetime, displayPrompt, attachments, billable, requiredTool, source);
+            return new SendMessageItem(prompt, role, lifetime, position, displayPrompt, attachments, billable, requiredTool, source);
         }
     }
 }

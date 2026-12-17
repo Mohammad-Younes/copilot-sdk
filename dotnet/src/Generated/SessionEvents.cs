@@ -128,6 +128,9 @@ namespace Microsoft.Copilot;
 [JsonDerivedType(typeof(SessionExtensionsAttachmentsPushedEvent), "session.extensions.attachments_pushed")]
 [JsonDerivedType(typeof(SessionFeedbackNudgeEvent), "session.feedback_nudge")]
 [JsonDerivedType(typeof(SessionFusionCompletedEvent), "session.fusion_completed")]
+[JsonDerivedType(typeof(SessionFusionFeedbackCompletedEvent), "session.fusion_feedback_completed")]
+[JsonDerivedType(typeof(SessionFusionFeedbackDetailSubmittedEvent), "session.fusion_feedback_detail_submitted")]
+[JsonDerivedType(typeof(SessionFusionFeedbackRequestedEvent), "session.fusion_feedback_requested")]
 [JsonDerivedType(typeof(SessionFusionResolvedEvent), "session.fusion_resolved")]
 [JsonDerivedType(typeof(SessionFusionRouteFailedEvent), "session.fusion_route_failed")]
 [JsonDerivedType(typeof(SessionFusionRouteStartedEvent), "session.fusion_route_started")]
@@ -640,6 +643,10 @@ internal sealed partial class SessionEventJsonConverter : JsonConverter<SessionE
                     return SessionEventsJsonContext.Default.SessionRemoteSteerableChangedEvent;
                 break;
             case 33:
+                if (type.SequenceEqual("session.fusion_feedback_completed"u8))
+                    return SessionEventsJsonContext.Default.SessionFusionFeedbackCompletedEvent;
+                if (type.SequenceEqual("session.fusion_feedback_requested"u8))
+                    return SessionEventsJsonContext.Default.SessionFusionFeedbackRequestedEvent;
                 if (type.SequenceEqual("session.managed_settings_enforced"u8))
                     return SessionEventsJsonContext.Default.SessionManagedSettingsEnforcedEvent;
                 if (type.SequenceEqual("session.managed_settings_resolved"u8))
@@ -678,6 +685,10 @@ internal sealed partial class SessionEventJsonConverter : JsonConverter<SessionE
             case 39:
                 if (type.SequenceEqual("permission.messageAuthorizationDegraded"u8))
                     return SessionEventsJsonContext.Default.PermissionMessageAuthorizationDegradedEvent;
+                break;
+            case 40:
+                if (type.SequenceEqual("session.fusion_feedback_detail_submitted"u8))
+                    return SessionEventsJsonContext.Default.SessionFusionFeedbackDetailSubmittedEvent;
                 break;
         }
         return null;
@@ -1156,6 +1167,48 @@ public sealed partial class SessionFeedbackNudgeEvent : SessionEvent
     public required SessionFeedbackNudgeData Data { get; set; }
 }
 
+/// <summary>Live-only invitation to rate Fusion, not evidence that a client displayed it.</summary>
+/// <remarks>Represents the <c>session.fusion_feedback_requested</c> event.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackRequestedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Type => "session.fusion_feedback_requested";
+
+    /// <summary>The <c>session.fusion_feedback_requested</c> event payload.</summary>
+    [JsonPropertyName("data")]
+    public required SessionFusionFeedbackRequestedData Data { get; set; }
+}
+
+/// <summary>Live-only accepted rating with the original request's authoritative context.</summary>
+/// <remarks>Represents the <c>session.fusion_feedback_completed</c> event.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackCompletedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Type => "session.fusion_feedback_completed";
+
+    /// <summary>The <c>session.fusion_feedback_completed</c> event payload.</summary>
+    [JsonPropertyName("data")]
+    public required SessionFusionFeedbackCompletedData Data { get; set; }
+}
+
+/// <summary>Live-only written detail for an accepted negative rating; never persisted or replayed.</summary>
+/// <remarks>Represents the <c>session.fusion_feedback_detail_submitted</c> event.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackDetailSubmittedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Type => "session.fusion_feedback_detail_submitted";
+
+    /// <summary>The <c>session.fusion_feedback_detail_submitted</c> event payload.</summary>
+    [JsonPropertyName("data")]
+    public required SessionFusionFeedbackDetailSubmittedData Data { get; set; }
+}
+
 /// <summary>A transient Auto preference failure emitted when the runtime cannot mint or accept a usable model and token pair. The previously effective preference remains active, so SDK clients can surface a non-blocking failure without changing their committed-tier state. This event is ephemeral and is not persisted or replayed on resume.</summary>
 /// <remarks>Represents the <c>session.auto_tier_switch_failed</c> event.</remarks>
 public sealed partial class SessionAutoTierSwitchFailedEvent : SessionEvent
@@ -1528,7 +1581,7 @@ public sealed partial class SessionPermissionRecoveryEvent : SessionEvent
     public required SessionPermissionRecoveryData Data { get; set; }
 }
 
-/// <summary>Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.</summary>
+/// <summary>Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.</summary>
 /// <remarks>Represents the <c>user.message</c> event.</remarks>
 public sealed partial class UserMessageEvent : SessionEvent
 {
@@ -3954,6 +4007,137 @@ public sealed partial class SessionFeedbackNudgeData
     public required long ModelSwitchCount { get; set; }
 }
 
+/// <summary>Live-only invitation to rate Fusion, not evidence that a client displayed it.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackRequestedData
+{
+    /// <summary>Auto tier after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("autoTier")]
+    public string? AutoTier { get; set; }
+
+    /// <summary>
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("modelChangeEventId")]
+    public string? ModelChangeEventId { get; set; }
+
+    /// <summary>Selected model after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("newModel")]
+    public string? NewModel { get; set; }
+
+    /// <summary>Auto tier before the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("previousAutoTier")]
+    public string? PreviousAutoTier { get; set; }
+
+    /// <summary>User-initiated change that prompted this request.</summary>
+    [JsonPropertyName("reason")]
+    public required FusionFeedbackReason Reason { get; set; }
+
+    /// <summary>Runtime-owned request identity, scoped to this session activation.</summary>
+    [JsonPropertyName("requestId")]
+    public required string RequestId { get; set; }
+
+    /// <summary>Concrete model resolved for the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("resolvedModel")]
+    public string? ResolvedModel { get; set; }
+}
+
+/// <summary>Live-only accepted rating with the original request's authoritative context.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackCompletedData
+{
+    /// <summary>Auto tier after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("autoTier")]
+    public string? AutoTier { get; set; }
+
+    /// <summary>
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("modelChangeEventId")]
+    public string? ModelChangeEventId { get; set; }
+
+    /// <summary>Selected model after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("newModel")]
+    public string? NewModel { get; set; }
+
+    /// <summary>Auto tier before the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("previousAutoTier")]
+    public string? PreviousAutoTier { get; set; }
+
+    /// <summary>User-initiated change that prompted this request.</summary>
+    [JsonPropertyName("reason")]
+    public required FusionFeedbackReason Reason { get; set; }
+
+    /// <summary>Runtime-owned request identity, scoped to this session activation.</summary>
+    [JsonPropertyName("requestId")]
+    public required string RequestId { get; set; }
+
+    /// <summary>Concrete model resolved for the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("resolvedModel")]
+    public string? ResolvedModel { get; set; }
+
+    /// <summary>Rating accepted exactly once for this request; written detail is a separate event.</summary>
+    [JsonPropertyName("response")]
+    public required FusionFeedbackResponse Response { get; set; }
+}
+
+/// <summary>Live-only written detail for an accepted negative rating; never persisted or replayed.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionFusionFeedbackDetailSubmittedData
+{
+    /// <summary>Auto tier after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("autoTier")]
+    public string? AutoTier { get; set; }
+
+    /// <summary>User-authored detail, permitted only in restricted telemetry properties.</summary>
+    [JsonPropertyName("detail")]
+    public required string Detail { get; set; }
+
+    /// <summary>
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("modelChangeEventId")]
+    public string? ModelChangeEventId { get; set; }
+
+    /// <summary>Selected model after the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("newModel")]
+    public string? NewModel { get; set; }
+
+    /// <summary>Auto tier before the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("previousAutoTier")]
+    public string? PreviousAutoTier { get; set; }
+
+    /// <summary>User-initiated change that prompted this request.</summary>
+    [JsonPropertyName("reason")]
+    public required FusionFeedbackReason Reason { get; set; }
+
+    /// <summary>Runtime-owned request identity, scoped to this session activation.</summary>
+    [JsonPropertyName("requestId")]
+    public required string RequestId { get; set; }
+
+    /// <summary>Concrete model resolved for the change, when known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("resolvedModel")]
+    public string? ResolvedModel { get; set; }
+}
+
 /// <summary>A transient Auto preference failure emitted when the runtime cannot mint or accept a usable model and token pair. The previously effective preference remains active, so SDK clients can surface a non-blocking failure without changing their committed-tier state. This event is ephemeral and is not persisted or replayed on resume.</summary>
 public sealed partial class SessionAutoTierSwitchFailedData
 {
@@ -5228,9 +5412,14 @@ public sealed partial class SessionPermissionRecoveryData
     public required PermissionRecoveryStatus Status { get; set; }
 }
 
-/// <summary>Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.</summary>
+/// <summary>Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.</summary>
 public sealed partial class UserMessageData
 {
+    /// <summary>GitHub login attributed by the host to the multiplayer participant who sent this message. Absent when the host did not provide participant attribution.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("actorLogin")]
+    public string? ActorLogin { get; set; }
+
     /// <summary>True when the host marked this message as written by an agent and delivered in the user role, such as the kickoff of a session another agent created. Only automatic permission decisions read it; absent in other messages and in older events.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonInclude]
@@ -6926,6 +7115,11 @@ public sealed partial class ModelCallFailureData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("transportNetworkErrorCode")]
     public string? TransportNetworkErrorCode { get; set; }
+
+    /// <summary>Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("transportProtocolReason")]
+    public string? TransportProtocolReason { get; set; }
 
     /// <summary>Recovery action taken for this failed physical WebSocket attempt, such as stale_reconnect, lost_turn_retry, http_fallback, or returned. Absent for non-WebSocket calls, HTTP fallbacks, attempts without a WebSocket attempt record, and older runtimes. New disposition labels can be added.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -11927,17 +12121,17 @@ public sealed partial class AttachmentBlob : Attachment
     [JsonIgnore]
     public override string Type => "blob";
 
-    /// <summary>Internal: content-addressed id of the session.binary_asset event holding this attachment's model-facing bytes (e.g. "sha256:..."). Absent externally.</summary>
+    /// <summary>Content-addressed id of the session.binary_asset record holding this attachment's model-facing bytes (e.g. "sha256:..."). Present in persisted events and in history reads with binaryReferences 'keep', which omit data; read the bytes with sessions.readBinaryAsset. Absent from other external reads, which return data instead.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("assetId")]
     public string? AssetId { get; set; }
 
-    /// <summary>Internal: decoded byte length of the attachment's model-facing bytes. Absent externally.</summary>
+    /// <summary>Decoded byte length of the attachment's model-facing bytes. Present alongside assetId.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("byteLength")]
     public long? ByteLength { get; set; }
 
-    /// <summary>Base64-encoded content. Present on input and for external consumers; replaced by an internal `assetId` reference in persisted events when interned to a content-addressed asset.</summary>
+    /// <summary>Base64-encoded content. Present on input and for external consumers; replaced by an `assetId` reference in persisted events when interned to a content-addressed asset. A history read with binaryReferences 'keep' returns that reference without data.</summary>
     [Base64String]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("data")]
@@ -18540,6 +18734,128 @@ public readonly struct RecommendedAutoTier : IEquatable<RecommendedAutoTier>
         public override void Write(Utf8JsonWriter writer, RecommendedAutoTier value, JsonSerializerOptions options)
         {
             GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(RecommendedAutoTier));
+        }
+    }
+}
+
+/// <summary>User-initiated change that prompted Fusion feedback.</summary>
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct FusionFeedbackReason : IEquatable<FusionFeedbackReason>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="FusionFeedbackReason"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="FusionFeedbackReason"/>.</param>
+    [JsonConstructor]
+    public FusionFeedbackReason(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="FusionFeedbackReason"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>The user switched from Fusion to a concrete model.</summary>
+    public static FusionFeedbackReason LeftFusion { get; } = new("left_fusion");
+
+    /// <summary>The user changed Fusion tiers.</summary>
+    public static FusionFeedbackReason SwitchedTier { get; } = new("switched_tier");
+
+    /// <summary>Returns a value indicating whether two <see cref="FusionFeedbackReason"/> instances are equivalent.</summary>
+    public static bool operator ==(FusionFeedbackReason left, FusionFeedbackReason right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="FusionFeedbackReason"/> instances are not equivalent.</summary>
+    public static bool operator !=(FusionFeedbackReason left, FusionFeedbackReason right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is FusionFeedbackReason other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(FusionFeedbackReason other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{FusionFeedbackReason}"/> for serializing <see cref="FusionFeedbackReason"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<FusionFeedbackReason>
+    {
+        /// <inheritdoc />
+        public override FusionFeedbackReason Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, FusionFeedbackReason value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(FusionFeedbackReason));
+        }
+    }
+}
+
+/// <summary>User's rating of the Fusion experience.</summary>
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct FusionFeedbackResponse : IEquatable<FusionFeedbackResponse>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="FusionFeedbackResponse"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="FusionFeedbackResponse"/>.</param>
+    [JsonConstructor]
+    public FusionFeedbackResponse(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="FusionFeedbackResponse"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>The experience was good.</summary>
+    public static FusionFeedbackResponse Positive { get; } = new("positive");
+
+    /// <summary>The experience was bad.</summary>
+    public static FusionFeedbackResponse Negative { get; } = new("negative");
+
+    /// <summary>Returns a value indicating whether two <see cref="FusionFeedbackResponse"/> instances are equivalent.</summary>
+    public static bool operator ==(FusionFeedbackResponse left, FusionFeedbackResponse right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="FusionFeedbackResponse"/> instances are not equivalent.</summary>
+    public static bool operator !=(FusionFeedbackResponse left, FusionFeedbackResponse right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is FusionFeedbackResponse other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(FusionFeedbackResponse other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{FusionFeedbackResponse}"/> for serializing <see cref="FusionFeedbackResponse"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<FusionFeedbackResponse>
+    {
+        /// <inheritdoc />
+        public override FusionFeedbackResponse Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, FusionFeedbackResponse value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(FusionFeedbackResponse));
         }
     }
 }
@@ -27997,6 +28313,12 @@ public readonly struct NextActionSuggestionKind : IEquatable<NextActionSuggestio
 [JsonSerializable(typeof(SessionFeedbackNudgeEvent))]
 [JsonSerializable(typeof(SessionFusionCompletedData))]
 [JsonSerializable(typeof(SessionFusionCompletedEvent))]
+[JsonSerializable(typeof(SessionFusionFeedbackCompletedData))]
+[JsonSerializable(typeof(SessionFusionFeedbackCompletedEvent))]
+[JsonSerializable(typeof(SessionFusionFeedbackDetailSubmittedData))]
+[JsonSerializable(typeof(SessionFusionFeedbackDetailSubmittedEvent))]
+[JsonSerializable(typeof(SessionFusionFeedbackRequestedData))]
+[JsonSerializable(typeof(SessionFusionFeedbackRequestedEvent))]
 [JsonSerializable(typeof(SessionFusionResolvedData))]
 [JsonSerializable(typeof(SessionFusionResolvedEvent))]
 [JsonSerializable(typeof(SessionFusionRouteFailedData))]

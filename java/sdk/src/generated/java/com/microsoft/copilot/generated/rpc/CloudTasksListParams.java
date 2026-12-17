@@ -43,6 +43,8 @@ record CloudTasksListParams(
     @JsonProperty("maxRecords") Long maxRecords,
     /** Preserve all tasks instead of only resumable remote sessions. */
     @JsonProperty("taskCatalog") Boolean taskCatalog,
+    /** List the multiplayer tasks the user created or joined instead of the tasks they own. */
+    @JsonProperty("joined") Boolean joined,
     /** GitHub repository-enrichment endpoint override. */
     @JsonProperty("debugGithubApiUrl") String debugGitHubApiUrl,
     /** Overall listing deadline in milliseconds. */
@@ -80,6 +82,7 @@ record CloudTasksListParams(
         private Long page;
         private Long maxRecords;
         private Boolean taskCatalog;
+        private Boolean joined;
         private String debugGitHubApiUrl;
         private Double timeoutMs;
 
@@ -193,6 +196,18 @@ record CloudTasksListParams(
         }
 
         /**
+         * Sets the {@code joined} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder joined(Boolean value) {
+            this.joined = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code debugGithubApiUrl} property.
          * @param value the property value
          * @return this builder
@@ -230,7 +245,7 @@ record CloudTasksListParams(
             if (allPages == null) throw new IllegalStateException("Missing required property: allPages");
             if (taskCatalog == null) throw new IllegalStateException("Missing required property: taskCatalog");
             if (timeoutMs == null) throw new IllegalStateException("Missing required property: timeoutMs");
-            return new CloudTasksListParams(authInfo, authContextId, integrationId, includeArchived, limit, allPages, page, maxRecords, taskCatalog, debugGitHubApiUrl, timeoutMs);
+            return new CloudTasksListParams(authInfo, authContextId, integrationId, includeArchived, limit, allPages, page, maxRecords, taskCatalog, joined, debugGitHubApiUrl, timeoutMs);
         }
     }
 }

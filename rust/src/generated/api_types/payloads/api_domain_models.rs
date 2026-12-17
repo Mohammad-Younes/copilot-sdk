@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,

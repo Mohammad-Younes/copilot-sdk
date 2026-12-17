@@ -423,6 +423,58 @@ impl Drop for Peer {
     }
 }
 
+#[cfg(copilot_cli_host)]
+#[tokio::test]
+async fn ordinary_sdk_write_can_progress_during_notice_frame_work() {
+    unsafe extern "C" fn write_notice(
+        admission: *mut c_void,
+        _bytes: *const u8,
+        _length: usize,
+    ) -> bool {
+        let host = unsafe { Box::from_raw(admission.cast::<Arc<FfiShared>>()) };
+        // A nonblocking probe detects whether an ordinary write would wait here.
+        let Some(operation) = host.operation_lock.try_lock() else {
+            return false;
+        };
+        drop(operation);
+        let frame = crate::jsonrpc::encode_frame(&json!({
+            "jsonrpc": "2.0",
+            "method": "mcp.resolveGitHubConfig",
+            "params": {}
+        }))
+        .unwrap();
+        host.write_frame(frame.as_bytes()).is_ok()
+    }
+
+    unsafe extern "C" fn release_notice(admission: *mut c_void) {
+        drop(unsafe { Box::from_raw(admission.cast::<Arc<FfiShared>>()) });
+    }
+
+    let peer = Peer::new();
+    let notice = crate::jsonrpc::encode_frame(&json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "secrets.filterForHost",
+        "params": {"text": "test notice"}
+    }))
+    .unwrap();
+    let submission = AcceptedCliSecretFilter {
+        host: peer.shared.clone(),
+        admission: std::ptr::NonNull::new(Box::into_raw(Box::new(peer.shared.clone())).cast()),
+        write: write_notice,
+        release: release_notice,
+    }
+    .write_frame(notice.as_bytes());
+    assert!(
+        submission.is_ok(),
+        "notice frame work blocked the ordinary SDK write: {submission:?}"
+    );
+    assert_eq!(
+        peer.native.frames.lock()[0]["method"],
+        "mcp.resolveGitHubConfig"
+    );
+}
+
 fn completion(
     future: impl Future<Output = crate::Result<Value>> + Send + 'static,
 ) -> impl Future<Output = crate::Result<Value>> + Send + 'static {

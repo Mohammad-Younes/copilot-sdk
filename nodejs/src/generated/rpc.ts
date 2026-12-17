@@ -9,7 +9,7 @@ import { sendCancellableRequest } from "../rpcCancellation.js";
 import { sendRequestWithSignal } from "../jsonrpcTypes.js";
 import { assertStrictJson, validateMaxToolTurns } from "../jsonValue.js";
 import { settingsResponseParams, type SettingsResponse, type SettingsResponseOptions } from "../settingsJson.js";
-import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, EscalationTarget, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
+import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, EscalationTarget, FusionFeedbackResponse, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
 import type { LifecycleDiagnosticEvent } from "./lifecycle-diagnostics.js";
 
 import type { PermissionRequest } from "./session-events.js";
@@ -363,6 +363,13 @@ export type AccountLoginProcessRequest =
     }
   | {
       operation: "openBrowser";
+      /**
+       * The opaque handle returned by open.
+       */
+      ownerId: string;
+    }
+  | {
+      operation: "cancelFlow";
       /**
        * The opaque handle returned by open.
        */
@@ -885,6 +892,14 @@ export type AhpConnectionTransport =
        * Saved GitHub.com account to use for this connection's reauthorization retry.
        */
       gitHubAccountId?: string | null;
+      /**
+       * Mission Control session a participant is joining.
+       */
+      sessionId?: string | null;
+      /**
+       * Mission Control reported this as a multiplayer participant lane.
+       */
+      multiplayer?: boolean;
     };
 /**
  * An event from the runtime-owned protocol engine.
@@ -4384,6 +4399,18 @@ export type EventsReadDirection =
   | "forward"
   /** Tail-first: return the newest events and page toward older events. */
   | "backward";
+/**
+ * How a history read presents binary data that persisted events store once on a private asset record and reference by assetId: tool.execution_complete and hook binaryResultsForLlm entries, and user.message blob attachments.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "EventsBinaryReferences".
+ */
+/** @experimental */
+export type EventsBinaryReferences =
+  /** Replace each reference with its inline base64 data (default). */
+  | "resolve"
+  /** Return each reference with its assetId, mimeType and byteLength but without data, and without loading the asset bytes. Read the bytes with sessions.readBinaryAsset. */
+  | "keep";
 /**
  * Cursor status: 'ok' means the read succeeded against the requested history; 'expired' means the requested continuation is unavailable. Recovery is endpoint-specific: session.eventLog.read returns a boundary window of remaining active history that may overlap prior pages, while sessions.readPersistedEvents returns an empty terminal page and never switches journal generations. An expired persisted read is not successful completion; a complete persisted snapshot requires cursorStatus 'ok' and hasMore false.
  *
@@ -8790,7 +8817,9 @@ export type PrAutoGoal =
   /** Drive the pull request to green checks, resolved feedback, and no merge conflicts without merging. */
   | "green"
   /** Drive the pull request to green and merge it once all requirements pass. */
-  | "merge";
+  | "merge"
+  /** Watch the pull request for authoritative state changes and run a custom prompt or skill. */
+  | "changed";
 /**
  * Lifecycle state of the session's runtime-owned pull request automation controller.
  *
@@ -9846,6 +9875,18 @@ export type SendMessageLifetime =
   /** Applies only to the agent turn the batch starts and is never persisted. */
   | "turn";
 /**
+ * Where a host instruction is placed relative to the conversation before its batch.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SendMessagePosition".
+ */
+/** @experimental */
+export type SendMessagePosition =
+  /** Before the existing conversation, after the runtime system prefix. Requires turn lifetime. */
+  | "start"
+  /** In the appended portion, in submitted batch order. */
+  | "end";
+/**
  * Current authentication information, or null when no authentication is active.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -10395,6 +10436,18 @@ export type SessionQuotaPlanTier =
   | "max"
   /** The account's plan tier is not known. */
   | "unknown";
+/**
+ * Binary asset type discriminator.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionsBinaryAssetType".
+ */
+/** @experimental */
+export type SessionsBinaryAssetType =
+  /** An image. */
+  | "image"
+  /** Other binary data. */
+  | "resource";
 /**
  * Client metadata outcome for one requested local session.
  *
@@ -14869,6 +14922,11 @@ export interface AhpConnectionSessionOptions {
    * Optional project to provision before session creation.
    */
   project?: AhpConnectionProjectOptions | null;
+  /**
+   * UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+   * task passes its allocated root session ID, which other participants' clients bind to.
+   */
+  sessionId?: string | null;
 }
 /**
  * Seeds a model selection on a newly created AHP session.
@@ -20467,6 +20525,10 @@ export interface CloudTasksCreateParams {
    */
   repositoryName?: string;
   /**
+   * Creates an organization-owned, unlisted multiplayer task when true.
+   */
+  multiplayer?: boolean;
+  /**
    * Account the task is created for when it is not tied to a repository. Supply it only when `repositoryOwner` and `repositoryName` are omitted.
    */
   owner?: string;
@@ -20572,6 +20634,74 @@ export interface CloudTasksDeleteResult {
    * The error body the service returned, preserved verbatim so a host can surface the service's own message.
    */
   errorPayloadJson?: string;
+}
+/**
+ * Checks whether the supplied GitHub repository can host a multiplayer cloud task.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "CloudTasksGetMultiplayerEligibilityParams".
+ */
+/** @experimental */
+/** @internal */
+export interface CloudTasksGetMultiplayerEligibilityParams {
+  /**
+   * The credential the repository lookup and Mission Control request use, carried opaquely so no raw token crosses the SDK boundary.
+   */
+  authInfo: JsonValue;
+  /**
+   * Selects which stored credential to resolve when the host holds more than one.
+   */
+  authContextId?: string;
+  /**
+   * Name of the embedding client, reported to Mission Control.
+   */
+  integrationId: string;
+  /**
+   * Optional Mission Control base URL override. When omitted, the runtime selects the credential owner's route, including any configured staging override.
+   */
+  baseUrl?: string;
+  /**
+   * GitHub repository owner.
+   */
+  repositoryOwner: string;
+  /**
+   * GitHub repository name.
+   */
+  repositoryName: string;
+}
+/**
+ * The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "CloudTasksGetMultiplayerEligibilityResult".
+ */
+/** @experimental */
+/** @internal */
+export interface CloudTasksGetMultiplayerEligibilityResult {
+  /**
+   * Whether the supplied GitHub credential can resolve the repository.
+   */
+  repositoryFound: boolean;
+  /**
+   * Whether the Mission Control request succeeded. Meaningful only when `repositoryFound` is true.
+   */
+  ok: boolean;
+  /**
+   * Whether Mission Control allows multiplayer for the repository. Absent when the request failed.
+   */
+  eligible?: boolean;
+  /**
+   * The service-provided eligibility reason, or `repository_required` when the repository is unavailable to this credential.
+   */
+  reason?: string;
+  /**
+   * HTTP status code when the Mission Control request failed.
+   */
+  statusCode?: number;
+  /**
+   * Human-readable explanation when the Mission Control request failed.
+   */
+  errorMessage?: string;
 }
 /**
  * Identifies one cloud coding-agent task and the credential to read it under.
@@ -20859,6 +20989,10 @@ export interface CloudTasksListParams {
    * Preserve all tasks instead of only resumable remote sessions.
    */
   taskCatalog: boolean;
+  /**
+   * List the multiplayer tasks the user created or joined instead of the tasks they own.
+   */
+  joined?: boolean;
   /**
    * GitHub repository-enrichment endpoint override.
    */
@@ -24024,7 +24158,7 @@ export interface McpSafeForTelemetryFields {
   inputsNames: boolean;
 }
 /**
- * Authentication settings with optional redirect port configuration.
+ * Authentication settings with optional redirect port and path configuration.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
  * via the `definition` "McpServerAuthConfigRedirectPort".
@@ -24035,6 +24169,10 @@ export interface McpServerAuthConfigRedirectPort {
    * Fixed port for the OAuth redirect callback server.
    */
   redirectPort?: number;
+  /**
+   * Custom callback path for the OAuth loopback redirect URI (for example "/callback").
+   */
+  redirectPath?: string;
 }
 /**
  * Remote MCP server configuration accessed over HTTP or SSE.
@@ -24865,6 +25003,12 @@ export interface EventLogReadRequest {
    * When false, skip ephemeral events entirely and return only durable (persisted) events. History-backfill callers that discard ephemerals anyway should set this so the read is bounded by the durable log length instead of racing the ephemeral ring on a busy session. Defaults to true (ephemerals are interleaved with durable events in creation order). Ignored by backward reads, which always cover persisted history only.
    */
   includeEphemeral?: boolean;
+  /**
+   * How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset.
+   *
+   * @experimental
+   */
+  binaryReferences?: EventsBinaryReferences;
 }
 /**
  * Indicates whether the operation succeeded.
@@ -37268,6 +37412,10 @@ export interface McpOauthAuthenticateRequest {
    */
   redirectPort?: number;
   /**
+   * Custom callback path for the OAuth loopback redirect URI.
+   */
+  redirectPath?: string;
+  /**
    * Reject the cached access token but permit a refresh grant.
    */
   skipCachedAccessToken?: boolean;
@@ -47770,6 +47918,23 @@ export interface PrAutoStatusResult {
    * Concise human-readable status summary.
    */
   summary?: string;
+  /**
+   * Configured user prompt or extra instructions for the active controller, when provided.
+   */
+  instructions?: string;
+}
+/**
+ * Stop the session's runtime-owned pull request automation controller.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "PrAutoStopRequest".
+ */
+/** @experimental */
+export interface PrAutoStopRequest {
+  /**
+   * Optional target goal that must match the active controller for stop to detach it.
+   */
+  expectedGoal?: PrAutoGoal;
 }
 /**
  * Result of stopping the session's runtime-owned pull request automation controller.
@@ -52685,7 +52850,7 @@ export interface SendAttachmentsToMessageParams {
   attachments: PushAttachment[];
 }
 /**
- * A message to append to the session as part of a `session.sendMessages` turn.
+ * A message to apply to the session as part of a `session.sendMessages` turn.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
  * via the `definition` "SendMessageItem".
@@ -52698,8 +52863,8 @@ export interface SendMessageItem {
   prompt: string;
   /**
    * Defaults to `user`. Only the owning in-process SDK host can send `system` or
-   * `developer` on supported BYOK routes. These roles use only `prompt`, bypass
-   * user prompt hooks, and ignore all other message options. History preserves
+   * `developer` on supported BYOK routes. These roles use literal `prompt` text,
+   * bypass user prompt hooks, and ignore options other than `lifetime` and `position`. History preserves
    * their role and position; they are not user inputs or fixed session policy.
    * OpenAI Responses and Chat Completions routes with inline support send them
    * in place. Other Chat Completions routes send them as leading system instructions.
@@ -52712,14 +52877,24 @@ export interface SendMessageItem {
    * Defaults to `session`. Only `system` and `developer` messages may use `turn`.
    * A `turn` instruction stays in every model request of the agent
    * turn this batch starts, including tool-call iterations and steering that turn
-   * consumes, at its position among the messages it was sent with; a compaction
-   * within the turn places it after the summary and retained messages. It is
+   * consumes. Compaction keeps `start` instructions before the summary and
+   * keeps other active turn instructions after the summary. It is
    * removed when that turn ends. It is not recorded in session
    * events, history, or resumed sessions, and later turns and subagents never see
    * it. Removing it changes the conversation prefix, so the next turn's prompt
    * cache diverges where it was.
    */
   lifetime?: SendMessageLifetime;
+  /**
+   * Only `system` and `developer` messages accept this option. Omitted or `end`
+   * preserves ordered-batch append behavior. `start` requires `lifetime: "turn"`
+   * and places the instruction after the runtime system prefix, before existing
+   * conversation history. Positions use the same pre-batch boundaries and keep
+   * submitted order on each side, including user messages in the appended portion.
+   * Placement happens once before the agent loop, not on each model request.
+   * Provider-format adaptation described by `role` still applies.
+   */
+  position?: SendMessagePosition;
   /**
    * If provided, this is shown in the timeline instead of `prompt`
    */
@@ -52758,7 +52933,7 @@ export interface SendMessagesRequest {
    */
   maxToolTurns?: number;
   /**
-   * Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.
+   * Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.
    */
   messages: SendMessageItem[];
   /**
@@ -55494,6 +55669,10 @@ export interface SessionOpenInteractionOptions {
    * Whether the host is an interactive UI.
    */
   runningInInteractiveMode?: boolean;
+  /**
+   * Whether this connection shows Copilot Fusion feedback requests. The opt-in takes effect when the connection creates or resumes the session through the SDK client; a raw `sessions.open` does not subscribe the connection to session events. The runtime asks only while an opted-in connection is attached.
+   */
+  requestFusionFeedback?: boolean;
 }
 /**
  * MCP servers, OAuth, and renderer capability.
@@ -56691,6 +56870,45 @@ export interface SessionRepositoryDisabledNamesRequest {
   key: RepositoryDisabledKey;
 }
 /**
+ * A content-addressed binary asset with its bytes.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionsBinaryAsset".
+ */
+/** @experimental */
+export interface SessionsBinaryAsset {
+  /**
+   * Content-addressed id of the asset (e.g. "sha256:...").
+   */
+  assetId: string;
+  /**
+   * Binary asset type discriminator: "image" for images and "resource" otherwise.
+   */
+  type: SessionsBinaryAssetType;
+  /**
+   * MIME type of the asset.
+   */
+  mimeType: string;
+  /**
+   * Decoded byte length of the asset.
+   */
+  byteLength: number;
+  /**
+   * Base64-encoded asset bytes.
+   */
+  data: string;
+  /**
+   * Human-readable description recorded with the asset.
+   */
+  description?: string;
+  /**
+   * Metadata recorded with the asset by its producing tool.
+   */
+  metadata?: {
+    [k: string]: JsonValue | undefined;
+  };
+}
+/**
  * Session IDs to close, deactivate, and delete from disk.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -57862,6 +58080,32 @@ export interface SessionsListActiveResult {
   activity?: SessionsListActiveActivity[];
 }
 /**
+ * Lists persisted local sessions with optional filter and result limit pushdown.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionsListLocalRequest".
+ */
+/** @experimental */
+/** @internal */
+export interface SessionsListLocalRequest {
+  /**
+   * Maximum number of matching local sessions to return, ordered newest modified time first with ascending session ID tie-breaking.
+   */
+  limit?: number;
+  /**
+   * Exact working directory filter, compared after lexical path normalization (case-insensitively on Windows).
+   */
+  cwd?: string;
+  /**
+   * Repository filter (`owner/repo`), matched ASCII case-insensitively.
+   */
+  repository?: string;
+  /**
+   * Whether to include detached sessions. Defaults to `false` when omitted.
+   */
+  includeDetached?: boolean;
+}
+/**
  * Limit for non-empty local session IDs.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -58041,6 +58285,36 @@ export interface SessionsPruneOldRequest {
   excludeSessionIds?: string[];
 }
 /**
+ * Session and content-addressed id of a binary asset to read from its persisted history.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionsReadBinaryAssetRequest".
+ */
+/** @experimental */
+export interface SessionsReadBinaryAssetRequest {
+  /**
+   * Session ID whose history holds the asset.
+   */
+  sessionId: string;
+  /**
+   * Asset id exactly as a reference returned by a history read with binaryReferences 'keep' carries it: 'sha256:' followed by 64 lowercase hexadecimal digits, prefixed by 'image-edit:' for the preview of an image attached for editing.
+   */
+  assetId: string;
+}
+/**
+ * The requested binary asset, when the session's history holds a usable copy of it.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionsReadBinaryAssetResult".
+ */
+/** @experimental */
+export interface SessionsReadBinaryAssetResult {
+  /**
+   * The asset, omitted when the session's history, including archived predecessor journals that still exist, holds no usable record with this id.
+   */
+  asset?: SessionsBinaryAsset;
+}
+/**
  * Pagination options for reading an inactive or active local session's persisted event journal.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -58064,6 +58338,14 @@ export interface SessionsReadPersistedEventsRequest {
    * Direction to page through persisted history. Forward starts at the beginning; backward starts with the newest events. Events in each page remain chronological. This selects the initial read only; a continuation always uses the direction bound into its cursor.
    */
   direction?: EventsReadDirection;
+  /**
+   * How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. With 'keep', a recorded built-in ask_user response is returned without its session.binary_asset children: its images remain referenced by the tool.execution_complete that follows it. Each page applies the value passed with it, including continuations.
+   *
+   * @experimental
+   *
+   * @experimental
+   */
+  binaryReferences?: EventsBinaryReferences;
 }
 /**
  * Session ID whose in-use lock should be released.
@@ -62678,6 +62960,27 @@ export interface UIExitPlanModeResponse {
   deferImplementation?: boolean;
 }
 /**
+ * Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "UIFusionFeedbackRequest".
+ */
+/** @experimental */
+export interface UIFusionFeedbackRequest {
+  /**
+   * Runtime-owned identity from the session's live feedback request.
+   */
+  requestId: string;
+  /**
+   * Positive or negative rating; ignoring the invitation is not a response.
+   */
+  response: FusionFeedbackResponse;
+  /**
+   * Optional nonempty written detail, accepted only with a negative rating.
+   */
+  detail?: string;
+}
+/**
  * Request ID of a pending `auto_mode_switch.requested` event and the user's response.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -63220,6 +63523,23 @@ export interface UISnapshot {
    * Runtime-owned plugin discovery and trust policy, or null when absent.
    */
   pluginActivationPolicy?: UIPluginActivationPolicy | null;
+}
+/**
+ * Add written detail once to an already accepted negative Fusion rating.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "UISubmitFusionFeedbackDetailRequest".
+ */
+/** @experimental */
+export interface UISubmitFusionFeedbackDetailRequest {
+  /**
+   * Runtime-owned identity of the negatively rated request in this session.
+   */
+  requestId: string;
+  /**
+   * Nonempty user-authored detail, accepted only once.
+   */
+  detail: string;
 }
 /**
  * Identifies one runtime-owned native action for an in-process SDK UI dispatcher.
@@ -69704,6 +70024,10 @@ export interface CloudTasksListRequest {
    */
   taskCatalog: boolean;
   /**
+   * List the multiplayer tasks the user created or joined instead of the tasks they own.
+   */
+  joined?: boolean;
+  /**
    * GitHub repository-enrichment endpoint override.
    */
   debugGithubApiUrl?: string;
@@ -70897,6 +71221,10 @@ export interface SessionMcpOauthAuthenticateRequest {
    * Fixed callback port. A busy port fails without fallback.
    */
   redirectPort?: number;
+  /**
+   * Custom callback path for the OAuth loopback redirect URI.
+   */
+  redirectPath?: string;
   /**
    * Reject the cached access token but permit a refresh grant.
    */
@@ -72231,6 +72559,44 @@ export interface SessionCapabilitiesGetLocalResult {
    * UI capabilities of this runtime's session representation.
    */
   ui: LocalSessionUICapabilities;
+}
+/**
+ * Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionUiHandlePendingFusionFeedbackRequest".
+ */
+/** @experimental */
+export interface SessionUiHandlePendingFusionFeedbackRequest {
+  /**
+   * Runtime-owned identity from the session's live feedback request.
+   */
+  requestId: string;
+  /**
+   * Positive or negative rating; ignoring the invitation is not a response.
+   */
+  response: FusionFeedbackResponse;
+  /**
+   * Optional nonempty written detail, accepted only with a negative rating.
+   */
+  detail?: string;
+}
+/**
+ * Add written detail once to an already accepted negative Fusion rating.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SessionUiSubmitFusionFeedbackDetailRequest".
+ */
+/** @experimental */
+export interface SessionUiSubmitFusionFeedbackDetailRequest {
+  /**
+   * Runtime-owned identity of the negatively rated request in this session.
+   */
+  requestId: string;
+  /**
+   * Nonempty user-authored detail, accepted only once.
+   */
+  detail: string;
 }
 
 /** @experimental */
@@ -74259,7 +74625,7 @@ export function createServerRpc(connection: MessageConnection) {
             getClientMetadata: async (params: SessionsGetClientMetadataRequest): Promise<SessionsGetClientMetadataResult> =>
                 connection.sendRequest("sessions.getClientMetadata", params),
             /**
-             * Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.
+             * Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private, and binaryReferences 'keep' omits them because the response's images stay referenced by the tool.execution_complete that follows it. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.
              *
              * @param params Pagination options for reading an inactive or active local session's persisted event journal.
              *
@@ -74267,6 +74633,15 @@ export function createServerRpc(connection: MessageConnection) {
              */
             readPersistedEvents: async (params: SessionsReadPersistedEventsRequest): Promise<EventsReadResult> =>
                 connection.sendRequest("sessions.readPersistedEvents", params),
+            /**
+             * Reads one binary asset that a local session's history references by assetId, such as a reference returned by session.eventLog.read or sessions.readPersistedEvents with binaryReferences 'keep', without creating, resuming, or activating the session. An active session answers from its asset registry and stored history; otherwise, or when the active session cannot answer, the runtime reads the persisted journal, including archived predecessor journals that still exist and checkpoint copies that outlived a deleted predecessor. The result omits the asset when the history holds no usable record with this id. A missing or unreadable journal is an RPC error, like sessions.readPersistedEvents. An inactive read may scan the whole persisted history. It opens the journal from the same limited pool as sessions.readPersistedEvents snapshots, but never evicts an idle snapshot to do so: when the pool is full it fails with the same capacity error, and the caller can retry after an active read finishes or an idle snapshot expires.
+             *
+             * @param params Session and content-addressed id of a binary asset to read from its persisted history.
+             *
+             * @returns The requested binary asset, when the session's history holds a usable copy of it.
+             */
+            readBinaryAsset: async (params: SessionsReadBinaryAssetRequest): Promise<SessionsReadBinaryAssetResult> =>
+                connection.sendRequest("sessions.readBinaryAsset", params),
             /**
              * Finds the local session bound to a GitHub task ID, if any.
              *
@@ -76291,6 +76666,15 @@ export function createInternalServerRpc(connection: MessageConnection) {
              */
             getMetadata: async (params: SessionsGetMetadataRequest): Promise<SessionsGetMetadataResult> =>
                 connection.sendRequest("sessions.getMetadata", params),
+            /**
+             * Lists persisted local sessions with optional exact working-directory, repository, detached-session, and result-limit pushdown. Hydrates disk-backed session metadata lazily in newest-modified, ascending-ID order until the limit is satisfied.
+             *
+             * @param params Lists persisted local sessions with optional filter and result limit pushdown.
+             *
+             * @returns Sessions matching the filter, ordered most-recently-modified first.
+             */
+            listLocal: async (params: SessionsListLocalRequest): Promise<SessionList> =>
+                connection.sendRequest("sessions.listLocal", params),
             /**
              * Lists one step of the signed-in user's Mission Control tasks, including archived tasks, as remote session metadata. Each step follows the task list's `Link: rel="next"` header (falling back to the next page number when there is none) for up to one active and one archived page, and returns a continuation for the next step. HTTP failures are reported in `failure` rather than as an RPC error so callers keep the status, payload and `retryAfterMs`.
              *
@@ -78523,6 +78907,15 @@ export function createInternalServerRpc(connection: MessageConnection) {
              */
             getSession: async (params: CloudTasksGetSessionParams): Promise<CloudTasksGetResult> =>
                 connection.sendRequest("cloudTasks.getSession", params),
+            /**
+             * Checks whether a GitHub repository can host a multiplayer cloud task. The runtime resolves the repository's numeric GitHub id and asks Mission Control under the supplied credential, so no raw token crosses the SDK boundary and a repository the user cannot see is reported as `repository_required`. `baseUrl` is the host-selected Mission Control endpoint, including any configured staging override. Read `repositoryFound` first, then `ok`; a failed Mission Control request carries `statusCode` and `errorMessage`, while a successful one carries `eligible` and an optional service-provided `reason`.
+             *
+             * @param params Checks whether the supplied GitHub repository can host a multiplayer cloud task.
+             *
+             * @returns The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.
+             */
+            getMultiplayerEligibility: async (params: CloudTasksGetMultiplayerEligibilityParams): Promise<CloudTasksGetMultiplayerEligibilityResult> =>
+                connection.sendRequest("cloudTasks.getMultiplayerEligibility", params),
             /**
              * Reads the logs a cloud coding-agent session produced, from Mission Control through GitHub's API gateway. Answered above any session, for the same reason as `cloudTasks.get`: the session being asked about runs remotely and has no local counterpart. Read `resolved` first. It is false when no Copilot API URL could be resolved for the credential, which is a different outcome from a request that was made and failed, and a caller that treats the two alike will report a transport error for an account that simply has no API endpoint. When `resolved` is true, `debugMessages` carries the diagnostics the fetch produced and should be logged whatever the outcome, `errorString` reports a retrieval fault, and only then do `ok` and `statusCode` describe the HTTP result.
              *
@@ -80984,6 +81377,20 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
             handlePendingElicitation: async (params: UIHandlePendingElicitationRequest): Promise<UIElicitationResult> =>
                 connection.sendRequest("session.ui.handlePendingElicitation", { ...params, sessionId }),
             /**
+             * Records one positive or negative rating for a live Fusion feedback request in this session. Optional nonempty written detail is accepted only with a negative rating. Unknown, invalid, cross-session, and duplicate submissions return RPC errors. Returns null on success.
+             *
+             * @param params Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+             */
+            handlePendingFusionFeedback: async (params: SessionUiHandlePendingFusionFeedbackRequest): Promise<void> =>
+                connection.sendRequest("session.ui.handlePendingFusionFeedback", { ...params, sessionId }),
+            /**
+             * Adds nonempty written detail once to an already accepted negative Fusion rating in this session. Unknown, invalid, cross-session, premature, and duplicate submissions return RPC errors. Returns null on success.
+             *
+             * @param params Add written detail once to an already accepted negative Fusion rating.
+             */
+            submitFusionFeedbackDetail: async (params: SessionUiSubmitFusionFeedbackDetailRequest): Promise<void> =>
+                connection.sendRequest("session.ui.submitFusionFeedbackDetail", { ...params, sessionId }),
+            /**
              * Resolves a pending `user_input.requested` event with the user's response.
              *
              * @param params Request ID of a pending `user_input.requested` event and the user's response.
@@ -83179,10 +83586,12 @@ export function createInternalSessionRpc(connection: MessageConnection, sessionI
             /**
              * Stops the session's runtime-owned pull request automation controller.
              *
+             * @param params Stop the session's runtime-owned pull request automation controller.
+             *
              * @returns Result of stopping the session's runtime-owned pull request automation controller.
              */
-            stop: async (): Promise<PrAutoStopResult> =>
-                connection.sendRequest("session.prAuto.stop", { sessionId }),
+            stop: async (params?: PrAutoStopRequest): Promise<PrAutoStopResult> =>
+                connection.sendRequest("session.prAuto.stop", { ...params, sessionId }),
         },
         /** @experimental */
         cafeMetrics: {

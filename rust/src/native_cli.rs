@@ -9,6 +9,9 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 pub use crate::ffi::resolve_library_path;
+use crate::generated::api_types::{
+    SecretFilterFormat, SecretsFilterRequest, SecretsFilterResult, rpc_methods,
+};
 use crate::{Client, ClientOptions, Error, ErrorKind, RuntimeConnection};
 
 /// A runtime notification from the CLI's existing SDK connection.
@@ -353,6 +356,43 @@ pub fn admit_process_log(client: &Client, path: &Path) -> Result<(), Error> {
         )
     })?;
     host.admit_cli_process_log(path)
+}
+
+/// Capture the notice's redaction state now. Encode and send its ordinary SDK
+/// request on a worker, before the presentation queue consumes the result.
+pub fn begin_prompt_notice_redaction(
+    client: &Client,
+    text: String,
+) -> Result<impl Future<Output = Result<String, Error>> + Send + 'static + use<>, Error> {
+    let method = client.request_method(rpc_methods::SECRETS_FILTERFORHOST)?;
+    let host = client.inner.ffi_host.lock().clone().ok_or_else(|| {
+        Error::with_message(
+            ErrorKind::InvalidConfig,
+            "CLI notice redaction requires an active in-process connection",
+        )
+    })?;
+    let admission = host.prepare_cli_secret_filter()?;
+    let client = client.clone();
+    Ok(async move {
+        let response = tokio::task::spawn_blocking(move || {
+            let params = serde_json::to_value(SecretsFilterRequest {
+                text,
+                format: Some(SecretFilterFormat::Text),
+            })?;
+            client
+                .inner
+                .rpc
+                .begin_cli_secret_filter(method, params, admission)
+        })
+        .await
+        .map_err(|error| Error::with_message(ErrorKind::InvalidConfig, error.to_string()))??;
+        let result = Client::call_result(
+            response.await?,
+            None,
+            Client::preserve_rpc_error_text(method),
+        )?;
+        Ok(serde_json::from_value::<SecretsFilterResult>(result)?.value)
+    })
 }
 
 /// Install an owner-scoped timing consumer during the native CLI's connection setup.

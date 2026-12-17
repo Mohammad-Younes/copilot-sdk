@@ -37,6 +37,8 @@ record CloudTasksCreateParams(
     @JsonProperty("repositoryOwner") String repositoryOwner,
     /** Name of the repository the task runs against. Supply it together with `repositoryOwner`. */
     @JsonProperty("repositoryName") String repositoryName,
+    /** Creates an organization-owned, unlisted multiplayer task when true. */
+    @JsonProperty("multiplayer") Boolean multiplayer,
     /** Account the task is created for when it is not tied to a repository. Supply it only when `repositoryOwner` and `repositoryName` are omitted. */
     @JsonProperty("owner") String owner
 ) {
@@ -69,6 +71,7 @@ record CloudTasksCreateParams(
         private String integrationId;
         private String repositoryOwner;
         private String repositoryName;
+        private Boolean multiplayer;
         private String owner;
 
         /**
@@ -145,6 +148,18 @@ record CloudTasksCreateParams(
         }
 
         /**
+         * Sets the {@code multiplayer} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder multiplayer(Boolean value) {
+            this.multiplayer = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code owner} property.
          * @param value the property value
          * @return this builder
@@ -165,7 +180,7 @@ record CloudTasksCreateParams(
         public CloudTasksCreateParams build() {
             if (!$presence1) throw new IllegalStateException("Missing required property: authInfo");
             if (integrationId == null) throw new IllegalStateException("Missing required property: integrationId");
-            return new CloudTasksCreateParams(baseUrl, authInfo, authContextId, integrationId, repositoryOwner, repositoryName, owner);
+            return new CloudTasksCreateParams(baseUrl, authInfo, authContextId, integrationId, repositoryOwner, repositoryName, multiplayer, owner);
         }
     }
 }

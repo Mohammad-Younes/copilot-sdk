@@ -82,6 +82,33 @@ pub enum SessionEventType {
     /// </div>
     #[serde(rename = "session.feedback_nudge")]
     SessionFeedbackNudge,
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_requested")]
+    SessionFusionFeedbackRequested,
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_completed")]
+    SessionFusionFeedbackCompleted,
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_detail_submitted")]
+    SessionFusionFeedbackDetailSubmitted,
     #[serde(rename = "session.auto_tier_switch_failed")]
     SessionAutoTierSwitchFailed,
     #[serde(rename = "session.mode_changed")]
@@ -743,6 +770,33 @@ pub enum SessionEventData {
     /// </div>
     #[serde(rename = "session.feedback_nudge")]
     SessionFeedbackNudge(SessionFeedbackNudgeData),
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_requested")]
+    SessionFusionFeedbackRequested(SessionFusionFeedbackRequestedData),
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_completed")]
+    SessionFusionFeedbackCompleted(SessionFusionFeedbackCompletedData),
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.fusion_feedback_detail_submitted")]
+    SessionFusionFeedbackDetailSubmitted(SessionFusionFeedbackDetailSubmittedData),
     #[serde(rename = "session.auto_tier_switch_failed")]
     SessionAutoTierSwitchFailed(SessionAutoTierSwitchFailedData),
     #[serde(rename = "session.mode_changed")]
@@ -2108,6 +2162,94 @@ crate::record_serde::wire_record!(SessionFeedbackNudgeData {
     frustrated_message_count: "frustratedMessageCount",
     model_switch_count: "modelSwitchCount"
 });
+
+/// Session event "session.fusion_feedback_requested". Live-only invitation to rate Fusion, not evidence that a client displayed it.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionFusionFeedbackRequestedData {
+    /// Auto tier after the change, when known.
+    pub auto_tier: Option<String>,
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    pub model_change_event_id: Option<String>,
+    /// Selected model after the change, when known.
+    pub new_model: Option<String>,
+    /// Auto tier before the change, when known.
+    pub previous_auto_tier: Option<String>,
+    /// User-initiated change that prompted this request.
+    pub reason: FusionFeedbackReason,
+    /// Runtime-owned request identity, scoped to this session activation.
+    pub request_id: RequestId,
+    /// Concrete model resolved for the change, when known.
+    pub resolved_model: Option<String>,
+}
+crate::record_serde::wire_record!(SessionFusionFeedbackRequestedData { auto_tier: "autoTier" if is_none, model_change_event_id: "modelChangeEventId" if is_none, new_model: "newModel" if is_none, previous_auto_tier: "previousAutoTier" if is_none, reason: "reason", request_id: "requestId", resolved_model: "resolvedModel" if is_none });
+
+/// Session event "session.fusion_feedback_completed". Live-only accepted rating with the original request's authoritative context.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionFusionFeedbackCompletedData {
+    /// Auto tier after the change, when known.
+    pub auto_tier: Option<String>,
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    pub model_change_event_id: Option<String>,
+    /// Selected model after the change, when known.
+    pub new_model: Option<String>,
+    /// Auto tier before the change, when known.
+    pub previous_auto_tier: Option<String>,
+    /// User-initiated change that prompted this request.
+    pub reason: FusionFeedbackReason,
+    /// Runtime-owned request identity, scoped to this session activation.
+    pub request_id: RequestId,
+    /// Concrete model resolved for the change, when known.
+    pub resolved_model: Option<String>,
+    /// Rating accepted exactly once for this request; written detail is a separate event.
+    pub response: FusionFeedbackResponse,
+}
+crate::record_serde::wire_record!(SessionFusionFeedbackCompletedData { auto_tier: "autoTier" if is_none, model_change_event_id: "modelChangeEventId" if is_none, new_model: "newModel" if is_none, previous_auto_tier: "previousAutoTier" if is_none, reason: "reason", request_id: "requestId", resolved_model: "resolvedModel" if is_none, response: "response" });
+
+/// Session event "session.fusion_feedback_detail_submitted". Live-only written detail for an accepted negative rating; never persisted or replayed.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionFusionFeedbackDetailSubmittedData {
+    /// Auto tier after the change, when known.
+    pub auto_tier: Option<String>,
+    /// User-authored detail, permitted only in restricted telemetry properties.
+    pub detail: String,
+    /// Model-change event that prompted the request; absent when a tier selection prompted it
+    /// before the next prompt applied that tier.
+    pub model_change_event_id: Option<String>,
+    /// Selected model after the change, when known.
+    pub new_model: Option<String>,
+    /// Auto tier before the change, when known.
+    pub previous_auto_tier: Option<String>,
+    /// User-initiated change that prompted this request.
+    pub reason: FusionFeedbackReason,
+    /// Runtime-owned request identity, scoped to this session activation.
+    pub request_id: RequestId,
+    /// Concrete model resolved for the change, when known.
+    pub resolved_model: Option<String>,
+}
+crate::record_serde::wire_record!(SessionFusionFeedbackDetailSubmittedData { auto_tier: "autoTier" if is_none, detail: "detail", model_change_event_id: "modelChangeEventId" if is_none, new_model: "newModel" if is_none, previous_auto_tier: "previousAutoTier" if is_none, reason: "reason", request_id: "requestId", resolved_model: "resolvedModel" if is_none });
 
 /// Session event "session.auto_tier_switch_failed". A transient Auto preference failure emitted when the runtime cannot mint or accept a usable model and token pair. The previously effective preference remains active, so SDK clients can surface a non-blocking failure without changing their committed-tier state. This event is ephemeral and is not persisted or replayed on resume.
 #[derive(Debug, Clone, Default)]
@@ -4119,9 +4261,11 @@ pub struct ResponsesTextFormat {
 }
 crate::record_serde::wire_record!(ResponsesTextFormat { format: "format" if is_none, initial_format: "initialFormat" if is_none });
 
-/// Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+/// Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
 #[derive(Debug, Clone, Default)]
 pub struct UserMessageData {
+    /// GitHub login attributed by the host to the multiplayer participant who sent this message. Absent when the host did not provide participant attribution.
+    pub actor_login: Option<String>,
     /// True when the host marked this message as written by an agent and delivered in the user role, such as the kickoff of a session another agent created. Only automatic permission decisions read it; absent in other messages and in older events.
     #[doc(hidden)]
     pub agent_authored: Option<bool>,
@@ -4166,7 +4310,7 @@ pub struct UserMessageData {
     /// The agent-loop turn ID that consumed this message; absent when no agent-loop turn consumed it
     pub turn_id: Option<String>,
 }
-crate::record_serde::wire_record!(UserMessageData { agent_authored: "agentAuthored" if is_none, agent_mode: "agentMode" if is_none, attachments: "attachments" if is_none, causal_dependencies: "causalDependencies" if is_none, client_turn_id: "clientTurnId" if is_none, content: "content", delivery: "delivery" if is_none, has_submitted_task: "hasSubmittedTask" if is_none, host_instructions_after: "hostInstructionsAfter" if is_none, host_instructions_before: "hostInstructionsBefore" if is_none, interaction_id: "interactionId" if is_none, is_autopilot_continuation: "isAutopilotContinuation" if is_none, message_id: "messageId" if is_none, native_document_path_fallback_paths: "nativeDocumentPathFallbackPaths" if is_none, parent_agent_task_id: "parentAgentTaskId" if is_none, responses_reasoning: "responsesReasoning" if is_none, responses_text_format: "responsesTextFormat" if is_none, source: "source" if is_none, supported_native_document_mime_types: "supportedNativeDocumentMimeTypes" if is_none, transformed_content: "transformedContent" if is_none, turn_id: "turnId" if is_none });
+crate::record_serde::wire_record!(UserMessageData { actor_login: "actorLogin" if is_none, agent_authored: "agentAuthored" if is_none, agent_mode: "agentMode" if is_none, attachments: "attachments" if is_none, causal_dependencies: "causalDependencies" if is_none, client_turn_id: "clientTurnId" if is_none, content: "content", delivery: "delivery" if is_none, has_submitted_task: "hasSubmittedTask" if is_none, host_instructions_after: "hostInstructionsAfter" if is_none, host_instructions_before: "hostInstructionsBefore" if is_none, interaction_id: "interactionId" if is_none, is_autopilot_continuation: "isAutopilotContinuation" if is_none, message_id: "messageId" if is_none, native_document_path_fallback_paths: "nativeDocumentPathFallbackPaths" if is_none, parent_agent_task_id: "parentAgentTaskId" if is_none, responses_reasoning: "responsesReasoning" if is_none, responses_text_format: "responsesTextFormat" if is_none, source: "source" if is_none, supported_native_document_mime_types: "supportedNativeDocumentMimeTypes" if is_none, transformed_content: "transformedContent" if is_none, turn_id: "turnId" if is_none });
 
 /// Session event "pending_messages.modified". Empty payload; the event signals that the pending message queue has changed
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -5574,6 +5718,9 @@ pub struct ModelCallFailureData {
     /// Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_network_error_code: Option<String>,
+    /// Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_protocol_reason: Option<String>,
     /// Recovery action taken for this failed physical WebSocket attempt, such as stale_reconnect, lost_turn_retry, http_fallback, or returned. Absent for non-WebSocket calls, HTTP fallbacks, attempts without a WebSocket attempt record, and older runtimes. New disposition labels can be added.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub websocket_attempt_disposition: Option<String>,
@@ -6166,7 +6313,8 @@ pub struct ToolExecutionCompleteUIResource {
 crate::record_serde::wire_record!(ToolExecutionCompleteUIResource { meta: "_meta" if is_none, blob: "blob" if is_none, mime_type: "mimeType", text: "text" if is_none, uri: "uri" });
 
 /// Tool execution result on success
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ToolExecutionCompleteResult {
     /// Model-facing binary results (base64 inline or size-omitted markers) sent to the LLM for this tool call
     ///
@@ -6176,6 +6324,7 @@ pub struct ToolExecutionCompleteResult {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub binary_results_for_llm: Option<Vec<PersistedBinaryResult>>,
     /// Provider-neutral source material this tool makes available to the model as citable content. Persisted so it survives session resume. Experimental.
     ///
@@ -6185,12 +6334,15 @@ pub struct ToolExecutionCompleteResult {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub citable_sources: Option<Vec<CitableSource>>,
     /// Concise tool result text sent to the LLM for chat completion, potentially truncated for token efficiency
     pub content: String,
     /// Structured content blocks (text, images, audio, resources) returned by the tool in their native format
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub contents: Option<Vec<ToolExecutionCompleteContent>>,
     /// Detailed tool result for UI/timeline display, preserving complete content such as diffs for most tools. Successful skill invocations intentionally use the concise model-facing content here; the authoritative skill body is carried by the corresponding skill invocation event. Falls back to content when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub detailed_content: Option<String>,
     /// FIDES IFC label projected from tool ingress metadata (MCP `CallToolResult._meta` or synthesized built-in ingress labels) — persisted as `{ ifc: ... }` (only the `ifc` key, not the whole `_meta`). Persisted so the FIDES IFC label survives session resume: the engine rehydrates accumulated taint by replaying these on load. Populated for ingress sources when FIDES IFC is on. Experimental.
     ///
@@ -6200,6 +6352,7 @@ pub struct ToolExecutionCompleteResult {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mcp_meta: Option<serde_json::Value>,
     /// MCP `CallToolResult._meta` returned verbatim by an MCP Apps tool, for delivery to the app UI only; never sent to the model. Experimental.
     ///
@@ -6209,6 +6362,7 @@ pub struct ToolExecutionCompleteResult {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mcp_result_meta: Option<HashMap<String, serde_json::Value>>,
     /// Sensitivity label the tool reported for its result, for display only; never sent to the model. Absent when the tool reported no label. Experimental.
     ///
@@ -6218,15 +6372,19 @@ pub struct ToolExecutionCompleteResult {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sensitivity_label: Option<SensitivityLabel>,
     /// Structured content (arbitrary JSON) returned verbatim by the MCP tool
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "crate::jsonrpc::present_json_field")]
     pub structured_content: Option<serde_json::Value>,
     /// Tool names discovered by client-side tool search, preserved so replay restores the original tool-reference content. References do not grant execution permission.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_references: Option<Vec<String>>,
     /// MCP Apps UI resource content for rendering in a sandboxed iframe
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ui_resource: Option<ToolExecutionCompleteUIResource>,
 }
-crate::record_serde::wire_record!(ToolExecutionCompleteResult { binary_results_for_llm: "binaryResultsForLlm" if is_none, citable_sources: "citableSources" if is_none, content: "content", contents: "contents" if is_none, detailed_content: "detailedContent" if is_none, mcp_meta: "mcpMeta" if is_none, mcp_result_meta: "mcpResultMeta" if is_none, sensitivity_label: "sensitivityLabel" if is_none, structured_content: "structuredContent" if is_none, tool_references: "toolReferences" if is_none, ui_resource: "uiResource" if is_none });
 
 /// Experimental. What this tool call reported to the session's sandbox decision stream, counted when each decision was handed to the emitter. A missing count means zero. Carries no command, path, resource or identifier.
 ///
@@ -11438,6 +11596,66 @@ impl<'de> Deserialize<'de> for RecommendedAutoTier {
             "balance" => Self::Balance,
             "intelligence" => Self::Intelligence,
             _ => Self::Custom(value),
+        })
+    }
+}
+
+/// User-initiated change that prompted Fusion feedback.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum FusionFeedbackReason {
+    /// The user switched from Fusion to a concrete model.
+    #[serde(rename = "left_fusion")]
+    LeftFusion,
+    /// The user changed Fusion tiers.
+    #[serde(rename = "switched_tier")]
+    SwitchedTier,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for FusionFeedbackReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "FusionFeedbackReason",
+            &["left_fusion", "switched_tier", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::LeftFusion,
+            1 => Self::SwitchedTier,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// User's rating of the Fusion experience.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum FusionFeedbackResponse {
+    /// The experience was good.
+    #[serde(rename = "positive")]
+    Positive,
+    /// The experience was bad.
+    #[serde(rename = "negative")]
+    Negative,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for FusionFeedbackResponse {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "FusionFeedbackResponse",
+            &["positive", "negative", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Positive,
+            1 => Self::Negative,
+            _ => Self::Unknown,
         })
     }
 }

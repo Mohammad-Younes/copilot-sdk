@@ -174,6 +174,12 @@ class SessionEventType(Enum):
     SESSION_AUTO_TIER_RECOMMENDATION = "session.auto_tier_recommendation"
     # Experimental: this event is part of an experimental API and may change or be removed.
     SESSION_FEEDBACK_NUDGE = "session.feedback_nudge"
+    # Experimental: this event is part of an experimental API and may change or be removed.
+    SESSION_FUSION_FEEDBACK_REQUESTED = "session.fusion_feedback_requested"
+    # Experimental: this event is part of an experimental API and may change or be removed.
+    SESSION_FUSION_FEEDBACK_COMPLETED = "session.fusion_feedback_completed"
+    # Experimental: this event is part of an experimental API and may change or be removed.
+    SESSION_FUSION_FEEDBACK_DETAIL_SUBMITTED = "session.fusion_feedback_detail_submitted"
     SESSION_AUTO_TIER_SWITCH_FAILED = "session.auto_tier_switch_failed"
     SESSION_MODE_CHANGED = "session.mode_changed"
     SESSION_MODE_NOTICE_DELIVERED = "session.mode_notice_delivered"
@@ -3129,6 +3135,161 @@ class SessionFusionCompletedData:
             result["reasoningEffort"] = from_union([from_none, from_str], self.reasoning_effort)
         if self.review_skipped_reason is not None:
             result["reviewSkippedReason"] = from_union([from_none, from_str], self.review_skipped_reason)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class SessionFusionFeedbackCompletedData:
+    "Live-only accepted rating with the original request's authoritative context."
+    reason: FusionFeedbackReason
+    request_id: str
+    response: FusionFeedbackResponse
+    auto_tier: str | None = None
+    model_change_event_id: str | None = None
+    new_model: str | None = None
+    previous_auto_tier: str | None = None
+    resolved_model: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "SessionFusionFeedbackCompletedData":
+        assert isinstance(obj, dict)
+        reason = parse_enum(FusionFeedbackReason, obj.get("reason"))
+        request_id = from_str(obj.get("requestId"))
+        response = parse_enum(FusionFeedbackResponse, obj.get("response"))
+        auto_tier = from_union([from_none, from_str], obj.get("autoTier"))
+        model_change_event_id = from_union([from_none, from_str], obj.get("modelChangeEventId"))
+        new_model = from_union([from_none, from_str], obj.get("newModel"))
+        previous_auto_tier = from_union([from_none, from_str], obj.get("previousAutoTier"))
+        resolved_model = from_union([from_none, from_str], obj.get("resolvedModel"))
+        return SessionFusionFeedbackCompletedData(
+            reason=reason,
+            request_id=request_id,
+            response=response,
+            auto_tier=auto_tier,
+            model_change_event_id=model_change_event_id,
+            new_model=new_model,
+            previous_auto_tier=previous_auto_tier,
+            resolved_model=resolved_model,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["reason"] = to_enum(FusionFeedbackReason, self.reason)
+        result["requestId"] = from_str(self.request_id)
+        result["response"] = to_enum(FusionFeedbackResponse, self.response)
+        if self.auto_tier is not None:
+            result["autoTier"] = from_union([from_none, from_str], self.auto_tier)
+        if self.model_change_event_id is not None:
+            result["modelChangeEventId"] = from_union([from_none, from_str], self.model_change_event_id)
+        if self.new_model is not None:
+            result["newModel"] = from_union([from_none, from_str], self.new_model)
+        if self.previous_auto_tier is not None:
+            result["previousAutoTier"] = from_union([from_none, from_str], self.previous_auto_tier)
+        if self.resolved_model is not None:
+            result["resolvedModel"] = from_union([from_none, from_str], self.resolved_model)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class SessionFusionFeedbackDetailSubmittedData:
+    "Live-only written detail for an accepted negative rating; never persisted or replayed."
+    detail: str
+    reason: FusionFeedbackReason
+    request_id: str
+    auto_tier: str | None = None
+    model_change_event_id: str | None = None
+    new_model: str | None = None
+    previous_auto_tier: str | None = None
+    resolved_model: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "SessionFusionFeedbackDetailSubmittedData":
+        assert isinstance(obj, dict)
+        detail = from_str(obj.get("detail"))
+        reason = parse_enum(FusionFeedbackReason, obj.get("reason"))
+        request_id = from_str(obj.get("requestId"))
+        auto_tier = from_union([from_none, from_str], obj.get("autoTier"))
+        model_change_event_id = from_union([from_none, from_str], obj.get("modelChangeEventId"))
+        new_model = from_union([from_none, from_str], obj.get("newModel"))
+        previous_auto_tier = from_union([from_none, from_str], obj.get("previousAutoTier"))
+        resolved_model = from_union([from_none, from_str], obj.get("resolvedModel"))
+        return SessionFusionFeedbackDetailSubmittedData(
+            detail=detail,
+            reason=reason,
+            request_id=request_id,
+            auto_tier=auto_tier,
+            model_change_event_id=model_change_event_id,
+            new_model=new_model,
+            previous_auto_tier=previous_auto_tier,
+            resolved_model=resolved_model,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["detail"] = from_str(self.detail)
+        result["reason"] = to_enum(FusionFeedbackReason, self.reason)
+        result["requestId"] = from_str(self.request_id)
+        if self.auto_tier is not None:
+            result["autoTier"] = from_union([from_none, from_str], self.auto_tier)
+        if self.model_change_event_id is not None:
+            result["modelChangeEventId"] = from_union([from_none, from_str], self.model_change_event_id)
+        if self.new_model is not None:
+            result["newModel"] = from_union([from_none, from_str], self.new_model)
+        if self.previous_auto_tier is not None:
+            result["previousAutoTier"] = from_union([from_none, from_str], self.previous_auto_tier)
+        if self.resolved_model is not None:
+            result["resolvedModel"] = from_union([from_none, from_str], self.resolved_model)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class SessionFusionFeedbackRequestedData:
+    "Live-only invitation to rate Fusion, not evidence that a client displayed it."
+    reason: FusionFeedbackReason
+    request_id: str
+    auto_tier: str | None = None
+    model_change_event_id: str | None = None
+    new_model: str | None = None
+    previous_auto_tier: str | None = None
+    resolved_model: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "SessionFusionFeedbackRequestedData":
+        assert isinstance(obj, dict)
+        reason = parse_enum(FusionFeedbackReason, obj.get("reason"))
+        request_id = from_str(obj.get("requestId"))
+        auto_tier = from_union([from_none, from_str], obj.get("autoTier"))
+        model_change_event_id = from_union([from_none, from_str], obj.get("modelChangeEventId"))
+        new_model = from_union([from_none, from_str], obj.get("newModel"))
+        previous_auto_tier = from_union([from_none, from_str], obj.get("previousAutoTier"))
+        resolved_model = from_union([from_none, from_str], obj.get("resolvedModel"))
+        return SessionFusionFeedbackRequestedData(
+            reason=reason,
+            request_id=request_id,
+            auto_tier=auto_tier,
+            model_change_event_id=model_change_event_id,
+            new_model=new_model,
+            previous_auto_tier=previous_auto_tier,
+            resolved_model=resolved_model,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["reason"] = to_enum(FusionFeedbackReason, self.reason)
+        result["requestId"] = from_str(self.request_id)
+        if self.auto_tier is not None:
+            result["autoTier"] = from_union([from_none, from_str], self.auto_tier)
+        if self.model_change_event_id is not None:
+            result["modelChangeEventId"] = from_union([from_none, from_str], self.model_change_event_id)
+        if self.new_model is not None:
+            result["newModel"] = from_union([from_none, from_str], self.new_model)
+        if self.previous_auto_tier is not None:
+            result["previousAutoTier"] = from_union([from_none, from_str], self.previous_auto_tier)
+        if self.resolved_model is not None:
+            result["resolvedModel"] = from_union([from_none, from_str], self.resolved_model)
         return result
 
 
@@ -8610,6 +8771,7 @@ class ModelCallFailureData:
     transport_error_phase: str | None = field(default=None, kw_only=True)
     transport_failure_class: str | None = field(default=None, kw_only=True)
     transport_network_error_code: str | None = field(default=None, kw_only=True)
+    transport_protocol_reason: str | None = field(default=None, kw_only=True)
     websocket_attempt_disposition: str | None = field(default=None, kw_only=True)
     websocket_connection_reused: bool | None = field(default=None, kw_only=True)
     websocket_fallback_after: timedelta | None = None
@@ -8674,6 +8836,7 @@ class ModelCallFailureData:
         transport_error_phase = from_union([from_none, from_str], obj.get("transportErrorPhase"))
         transport_failure_class = from_union([from_none, from_str], obj.get("transportFailureClass"))
         transport_network_error_code = from_union([from_none, from_str], obj.get("transportNetworkErrorCode"))
+        transport_protocol_reason = from_union([from_none, from_str], obj.get("transportProtocolReason"))
         websocket_attempt_disposition = from_union([from_none, from_str], obj.get("websocketAttemptDisposition"))
         websocket_connection_reused = from_union([from_none, from_bool], obj.get("websocketConnectionReused"))
         websocket_fallback_after = from_union([from_none, from_timedelta], obj.get("websocketFallbackAfterMs"))
@@ -8735,6 +8898,7 @@ class ModelCallFailureData:
             transport_error_phase=transport_error_phase,
             transport_failure_class=transport_failure_class,
             transport_network_error_code=transport_network_error_code,
+            transport_protocol_reason=transport_protocol_reason,
             websocket_attempt_disposition=websocket_attempt_disposition,
             websocket_connection_reused=websocket_connection_reused,
             websocket_fallback_after=websocket_fallback_after,
@@ -8847,6 +9011,8 @@ class ModelCallFailureData:
             result["transportFailureClass"] = from_union([from_none, from_str], self.transport_failure_class)
         if self.transport_network_error_code is not None:
             result["transportNetworkErrorCode"] = from_union([from_none, from_str], self.transport_network_error_code)
+        if self.transport_protocol_reason is not None:
+            result["transportProtocolReason"] = from_union([from_none, from_str], self.transport_protocol_reason)
         if self.websocket_attempt_disposition is not None:
             result["websocketAttemptDisposition"] = from_union([from_none, from_str], self.websocket_attempt_disposition)
         if self.websocket_connection_reused is not None:
@@ -17405,8 +17571,9 @@ class UserInputRequestedData:
 
 @dataclass
 class UserMessageData:
-    "Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs."
+    "Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs."
     content: str
+    actor_login: str | None = field(default=None, kw_only=True)
     # Internal: this field is an internal SDK API and is not part of the public surface.
     _agent_authored: bool | None = None
     agent_mode: UserMessageAgentMode | None = None
@@ -17433,6 +17600,7 @@ class UserMessageData:
     def from_dict(obj: Any) -> "UserMessageData":
         assert isinstance(obj, dict)
         content = from_str(obj.get("content"))
+        actor_login = from_union([from_none, from_str], obj.get("actorLogin"))
         _agent_authored = from_union([from_none, from_bool], obj.get("agentAuthored"))
         agent_mode = from_union([from_none, lambda x: parse_enum(UserMessageAgentMode, x)], obj.get("agentMode"))
         attachments = from_union([from_none, lambda x: from_list(_load_Attachment, x)], obj.get("attachments"))
@@ -17455,6 +17623,7 @@ class UserMessageData:
         turn_id = from_union([from_none, from_str], obj.get("turnId"))
         return UserMessageData(
             content=content,
+            actor_login=actor_login,
             _agent_authored=_agent_authored,
             agent_mode=agent_mode,
             attachments=attachments,
@@ -17480,6 +17649,8 @@ class UserMessageData:
     def to_dict(self) -> dict:
         result: dict = {}
         result["content"] = from_str(self.content)
+        if self.actor_login is not None:
+            result["actorLogin"] = from_union([from_none, from_str], self.actor_login)
         if self._agent_authored is not None:
             result["agentAuthored"] = from_union([from_none, from_bool], self._agent_authored)
         if self.agent_mode is not None:
@@ -18544,6 +18715,22 @@ class ExtensionsLoadedExtensionStatus(Enum):
     FAILED = "failed"
     # The extension process is starting.
     STARTING = "starting"
+
+
+class FusionFeedbackReason(Enum):
+    "User-initiated change that prompted Fusion feedback."
+    # The user switched from Fusion to a concrete model.
+    LEFT_FUSION = "left_fusion"
+    # The user changed Fusion tiers.
+    SWITCHED_TIER = "switched_tier"
+
+
+class FusionFeedbackResponse(Enum):
+    "User's rating of the Fusion experience."
+    # The experience was good.
+    POSITIVE = "positive"
+    # The experience was bad.
+    NEGATIVE = "negative"
 
 
 class HandoffSourceType(Enum):
@@ -19925,7 +20112,7 @@ class WorkspaceFileChangedOperation(Enum):
     UPDATE = "update"
 
 
-SessionEventData = SessionSandboxStateChangedData | IdeConnectionChangedData | IdeSelectionChangedData | IdeAddFileReferenceData | IdeElicitationCompleteData | SessionJournalLinkData | SessionStartData | SessionResumeData | SessionRemoteSteerableChangedData | SessionErrorData | SessionIdleData | SessionAutopilotStoppedData | SessionTitleChangedData | SessionScheduleCreatedData | SessionScheduleCancelledData | SessionScheduleRearmedData | SessionAutopilotObjectiveChangedData | SessionInfoData | SessionIndexedSearchData | SessionWarningData | SessionModelChangeData | SessionServiceTierChangedData | SessionModelDeselectedData | SessionAutoTierRecommendationData | SessionFeedbackNudgeData | SessionAutoTierSwitchFailedData | SessionModeChangedData | SessionModeNoticeDeliveredData | SessionSessionLimitsChangedData | SessionPermissionsChangedData | SessionPlanChangedData | SessionTodosChangedData | SessionWorkspaceFileChangedData | SessionHandoffData | SessionTruncationData | SessionSnapshotRewindData | SessionShutdownData | SessionUsageCheckpointData | SessionQuotaObservationData | SessionSensitivityLabelObservationData | SessionContextChangedData | SessionUsageInfoData | SessionContextClearedData | SessionCompactionStartData | SessionCompactionSummarizedData | SessionCompactionCompleteData | SessionTaskCompleteData | SessionCompletionReceiptData | SessionFusionRouteStartedData | SessionFusionRouteFailedData | SessionFusionResolvedData | SessionFusionCompletedData | SessionPermissionRecoveryData | UserMessageData | PendingMessagesModifiedData | AssistantTurnStartData | AssistantTurnRetryData | AssistantServiceTierWaitData | AgentInterruptedData | AssistantIntentData | AssistantFusionPhaseStartedData | AssistantFusionPhaseActivityData | AssistantFusionPhaseCompletedData | AssistantFusionPhaseFailedData | AssistantServerToolProgressData | AssistantReasoningData | AssistantReasoningDeltaData | AssistantToolCallDeltaData | AssistantStreamingDeltaData | AssistantMessageData | AssistantMessageStartData | AssistantMessageDeltaData | AssistantTurnEndData | AssistantIdleData | AssistantUsageData | PromptCacheBreakData | ModelCallFailureData | ModelCallFinalResultData | ModelCallFinishedData | ModelCallStartData | AbortData | ToolUserRequestedData | ToolExecutionStartData | ToolShellOutputData | ToolExecutionProgressData | ToolExecutionCompleteData | ToolSearchActivatedData | SkillInvokedData | SkillInvokedRefData | SkillContextDeliveredData | SkillContextDeliveredRefData | SandboxDecisionData | SubagentStartedData | SubagentConfiguredData | SubagentCompletedData | SubagentFailedData | SubagentSelectedData | SubagentDeselectedData | HookStartData | HookEndData | HookProgressData | SessionBinaryAssetData | SystemMessageData | InstructionUpdateData | SystemNotificationData | PermissionRequestedData | PermissionCompletedData | PermissionCarriedForwardData | PermissionMessageAuthorizationData | PermissionMessageAuthorizationReadData | PermissionMessageAuthorizationDegradedData | PermissionAssentDetectedData | PermissionContextualAuthorizationData | UserInputRequestedData | UserInputCompletedData | ElicitationRequestedData | ElicitationCompletedData | SamplingRequestedData | SamplingCompletedData | McpOauthRequiredData | McpOauthCompletedData | McpOauthRecoveryCompletedData | McpHeadersRefreshRequiredData | McpHeadersRefreshCompletedData | SessionCustomNotificationData | UiEphemeralQueryData | ExternalToolRequestedData | ExternalToolCompletedData | CommandQueuedData | CommandExecuteData | CommandCompletedData | AutoModeSwitchRequestedData | AutoModeSwitchCompletedData | AutoModeRecoveryConsentRequestedData | AutoModeRecoveryConsentCompletedData | AutoModeRecoveryOutcomeData | SessionLimitsExhaustedRequestedData | SessionLimitsExhaustedCompletedData | SessionAutoModeResolvedData | SessionEscalatedData | SessionEscalationResetData | SessionManagedPluginProgressData | SessionManagedSettingsResolvedData | SessionManagedSettingsEnforcedData | CommandsChangedData | CapabilitiesChangedData | ExitPlanModeRequestedData | ExitPlanModeCompletedData | HumanResponseRecordedData | SessionToolsUpdatedData | SessionBackgroundTasksChangedData | WorkflowRunUpdatedData | WorkflowRunStartedData | WorkflowRunSettledData | SessionSkillsLoadedData | SessionCustomAgentsUpdatedData | SessionMcpServersLoadedData | SessionMcpServerStatusChangedData | SessionMcpServerToolsLoadedData | SessionMcpServerRemovedData | SessionMcpServerNeedsReconnectData | McpToolsListChangedData | McpResourcesListChangedData | McpPromptsListChangedData | SessionExtensionsLoadedData | SessionCanvasOpenedData | SessionCanvasRegistryChangedData | SessionCanvasClosedData | SessionCanvasUnavailableData | SessionCanvasRecordedData | SessionCanvasRemovedData | SessionExtensionsAttachmentsPushedData | McpAppToolCallCompleteData | NextActionPredictionChangedData | RawSessionEventData | Data
+SessionEventData = SessionSandboxStateChangedData | IdeConnectionChangedData | IdeSelectionChangedData | IdeAddFileReferenceData | IdeElicitationCompleteData | SessionJournalLinkData | SessionStartData | SessionResumeData | SessionRemoteSteerableChangedData | SessionErrorData | SessionIdleData | SessionAutopilotStoppedData | SessionTitleChangedData | SessionScheduleCreatedData | SessionScheduleCancelledData | SessionScheduleRearmedData | SessionAutopilotObjectiveChangedData | SessionInfoData | SessionIndexedSearchData | SessionWarningData | SessionModelChangeData | SessionServiceTierChangedData | SessionModelDeselectedData | SessionAutoTierRecommendationData | SessionFeedbackNudgeData | SessionFusionFeedbackRequestedData | SessionFusionFeedbackCompletedData | SessionFusionFeedbackDetailSubmittedData | SessionAutoTierSwitchFailedData | SessionModeChangedData | SessionModeNoticeDeliveredData | SessionSessionLimitsChangedData | SessionPermissionsChangedData | SessionPlanChangedData | SessionTodosChangedData | SessionWorkspaceFileChangedData | SessionHandoffData | SessionTruncationData | SessionSnapshotRewindData | SessionShutdownData | SessionUsageCheckpointData | SessionQuotaObservationData | SessionSensitivityLabelObservationData | SessionContextChangedData | SessionUsageInfoData | SessionContextClearedData | SessionCompactionStartData | SessionCompactionSummarizedData | SessionCompactionCompleteData | SessionTaskCompleteData | SessionCompletionReceiptData | SessionFusionRouteStartedData | SessionFusionRouteFailedData | SessionFusionResolvedData | SessionFusionCompletedData | SessionPermissionRecoveryData | UserMessageData | PendingMessagesModifiedData | AssistantTurnStartData | AssistantTurnRetryData | AssistantServiceTierWaitData | AgentInterruptedData | AssistantIntentData | AssistantFusionPhaseStartedData | AssistantFusionPhaseActivityData | AssistantFusionPhaseCompletedData | AssistantFusionPhaseFailedData | AssistantServerToolProgressData | AssistantReasoningData | AssistantReasoningDeltaData | AssistantToolCallDeltaData | AssistantStreamingDeltaData | AssistantMessageData | AssistantMessageStartData | AssistantMessageDeltaData | AssistantTurnEndData | AssistantIdleData | AssistantUsageData | PromptCacheBreakData | ModelCallFailureData | ModelCallFinalResultData | ModelCallFinishedData | ModelCallStartData | AbortData | ToolUserRequestedData | ToolExecutionStartData | ToolShellOutputData | ToolExecutionProgressData | ToolExecutionCompleteData | ToolSearchActivatedData | SkillInvokedData | SkillInvokedRefData | SkillContextDeliveredData | SkillContextDeliveredRefData | SandboxDecisionData | SubagentStartedData | SubagentConfiguredData | SubagentCompletedData | SubagentFailedData | SubagentSelectedData | SubagentDeselectedData | HookStartData | HookEndData | HookProgressData | SessionBinaryAssetData | SystemMessageData | InstructionUpdateData | SystemNotificationData | PermissionRequestedData | PermissionCompletedData | PermissionCarriedForwardData | PermissionMessageAuthorizationData | PermissionMessageAuthorizationReadData | PermissionMessageAuthorizationDegradedData | PermissionAssentDetectedData | PermissionContextualAuthorizationData | UserInputRequestedData | UserInputCompletedData | ElicitationRequestedData | ElicitationCompletedData | SamplingRequestedData | SamplingCompletedData | McpOauthRequiredData | McpOauthCompletedData | McpOauthRecoveryCompletedData | McpHeadersRefreshRequiredData | McpHeadersRefreshCompletedData | SessionCustomNotificationData | UiEphemeralQueryData | ExternalToolRequestedData | ExternalToolCompletedData | CommandQueuedData | CommandExecuteData | CommandCompletedData | AutoModeSwitchRequestedData | AutoModeSwitchCompletedData | AutoModeRecoveryConsentRequestedData | AutoModeRecoveryConsentCompletedData | AutoModeRecoveryOutcomeData | SessionLimitsExhaustedRequestedData | SessionLimitsExhaustedCompletedData | SessionAutoModeResolvedData | SessionEscalatedData | SessionEscalationResetData | SessionManagedPluginProgressData | SessionManagedSettingsResolvedData | SessionManagedSettingsEnforcedData | CommandsChangedData | CapabilitiesChangedData | ExitPlanModeRequestedData | ExitPlanModeCompletedData | HumanResponseRecordedData | SessionToolsUpdatedData | SessionBackgroundTasksChangedData | WorkflowRunUpdatedData | WorkflowRunStartedData | WorkflowRunSettledData | SessionSkillsLoadedData | SessionCustomAgentsUpdatedData | SessionMcpServersLoadedData | SessionMcpServerStatusChangedData | SessionMcpServerToolsLoadedData | SessionMcpServerRemovedData | SessionMcpServerNeedsReconnectData | McpToolsListChangedData | McpResourcesListChangedData | McpPromptsListChangedData | SessionExtensionsLoadedData | SessionCanvasOpenedData | SessionCanvasRegistryChangedData | SessionCanvasClosedData | SessionCanvasUnavailableData | SessionCanvasRecordedData | SessionCanvasRemovedData | SessionExtensionsAttachmentsPushedData | McpAppToolCallCompleteData | NextActionPredictionChangedData | RawSessionEventData | Data
 
 
 _EVENT_DATA_TYPES: dict[SessionEventType, type[SessionEventData]] = {
@@ -19954,6 +20141,9 @@ _EVENT_DATA_TYPES: dict[SessionEventType, type[SessionEventData]] = {
     SessionEventType.SESSION_MODEL_DESELECTED: SessionModelDeselectedData,
     SessionEventType.SESSION_AUTO_TIER_RECOMMENDATION: SessionAutoTierRecommendationData,
     SessionEventType.SESSION_FEEDBACK_NUDGE: SessionFeedbackNudgeData,
+    SessionEventType.SESSION_FUSION_FEEDBACK_REQUESTED: SessionFusionFeedbackRequestedData,
+    SessionEventType.SESSION_FUSION_FEEDBACK_COMPLETED: SessionFusionFeedbackCompletedData,
+    SessionEventType.SESSION_FUSION_FEEDBACK_DETAIL_SUBMITTED: SessionFusionFeedbackDetailSubmittedData,
     SessionEventType.SESSION_AUTO_TIER_SWITCH_FAILED: SessionAutoTierSwitchFailedData,
     SessionEventType.SESSION_MODE_CHANGED: SessionModeChangedData,
     SessionEventType.SESSION_MODE_NOTICE_DELIVERED: SessionModeNoticeDeliveredData,
@@ -20307,6 +20497,8 @@ __all__ = [
     "FusionAttribution",
     "FusionConversationScope",
     "FusionCritic",
+    "FusionFeedbackReason",
+    "FusionFeedbackResponse",
     "FusionFollowUpAction",
     "FusionFollowUpRecommendation",
     "FusionPattern",
@@ -20573,6 +20765,9 @@ __all__ = [
     "SessionExtensionsLoadedData",
     "SessionFeedbackNudgeData",
     "SessionFusionCompletedData",
+    "SessionFusionFeedbackCompletedData",
+    "SessionFusionFeedbackDetailSubmittedData",
+    "SessionFusionFeedbackRequestedData",
     "SessionFusionResolvedData",
     "SessionFusionRouteFailedData",
     "SessionFusionRouteStartedData",

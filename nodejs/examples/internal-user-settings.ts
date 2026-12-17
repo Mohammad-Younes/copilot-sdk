@@ -6,6 +6,16 @@ import { ResponseError } from "vscode-jsonrpc/node";
 import type { createInternalServerRpc, createServerRpc } from "../src/generated/rpc.js";
 import type { JsonValue, UserSettingsJsonValue } from "../src/index.js";
 
+// Unlike the retired fallback lookup, this preserves an absent endpoint override.
+export async function inspectHostEndpointSettings(
+    settings: ReturnType<typeof createInternalServerRpc>["user"]["settings"],
+    request: Parameters<typeof settings.buildRuntime>[0]
+) {
+    const resolved = await settings.buildRuntime(request);
+    console.log("Host endpoint settings:", JSON.stringify(resolved.api, ["copilot", "url"]));
+    return resolved;
+}
+
 export async function inspectUserModelPreferences(
     settings: ReturnType<typeof createInternalServerRpc>["user"]["settings"],
     request: Parameters<typeof settings.loadWithWarning>[0]

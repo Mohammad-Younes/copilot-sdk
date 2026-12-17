@@ -23,7 +23,9 @@ enum PrAutoGoal {
     /** The {@code green} variant. */
     GREEN("green"),
     /** The {@code merge} variant. */
-    MERGE("merge");
+    MERGE("merge"),
+    /** The {@code changed} variant. */
+    CHANGED("changed");
 
     private final String value;
     PrAutoGoal(String value) { this.value = value; }

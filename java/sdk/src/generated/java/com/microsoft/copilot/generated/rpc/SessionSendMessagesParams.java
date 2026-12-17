@@ -30,7 +30,7 @@ public record SessionSendMessagesParams(
     @JsonProperty("sessionId") String sessionId,
     /** Overrides the maximum logical model turns for the entire batch, including an empty batch. Zero permits no model turns. Not supported for immediate steering. */
     @JsonProperty("maxToolTurns") Long maxToolTurns,
-    /** Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery. */
+    /** Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery. */
     @JsonProperty("messages") List<SendMessageItem> messages,
     /** How to deliver the messages. `enqueue` (default) appends to the message queue. `immediate` interjects during an in-progress turn. */
     @JsonProperty("mode") SendMode mode,

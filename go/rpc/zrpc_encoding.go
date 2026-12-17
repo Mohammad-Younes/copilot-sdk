@@ -257,6 +257,12 @@ func unmarshalAccountLoginProcessRequest(data []byte) (AccountLoginProcessReques
 	}
 
 	switch raw.Operation {
+	case AccountLoginProcessRequestOperationCancelFlow:
+		var d AccountLoginProcessRequestCancelFlow
+		if err := json.Unmarshal(data, &d); err != nil {
+			return nil, err
+		}
+		return &d, nil
 	case AccountLoginProcessRequestOperationClose:
 		var d AccountLoginProcessRequestClose
 		if err := json.Unmarshal(data, &d); err != nil {
@@ -330,6 +336,17 @@ func (r RawAccountLoginProcessRequestData) MarshalJSON() ([]byte, error) {
 		Operation AccountLoginProcessRequestOperation `json:"operation"`
 	}{
 		Operation: r.Discriminator,
+	})
+}
+
+func (r AccountLoginProcessRequestCancelFlow) MarshalJSON() ([]byte, error) {
+	type alias AccountLoginProcessRequestCancelFlow
+	return json.Marshal(struct {
+		Operation AccountLoginProcessRequestOperation `json:"operation"`
+		alias
+	}{
+		Operation: r.Operation(),
+		alias:     alias(r),
 	})
 }
 
@@ -9811,6 +9828,7 @@ func (r *MCPOauthAuthenticateRequest) UnmarshalJSON(data []byte) error {
 		ForceReauth                         *bool                           `json:"forceReauth,omitempty"`
 		IncludeExistingTokenScopes          *bool                           `json:"includeExistingTokenScopes,omitempty"`
 		PreservePendingFlowReplacementFlags *bool                           `json:"preservePendingFlowReplacementFlags,omitempty"`
+		RedirectPath                        *string                         `json:"redirectPath,omitempty"`
 		RedirectPort                        *int64                          `json:"redirectPort,omitempty"`
 		ResourceMetadata                    *string                         `json:"resourceMetadata,omitempty"`
 		SandboxProxy                        *string                         `json:"sandboxProxy,omitempty"`
@@ -9840,6 +9858,7 @@ func (r *MCPOauthAuthenticateRequest) UnmarshalJSON(data []byte) error {
 	r.ForceReauth = raw.ForceReauth
 	r.IncludeExistingTokenScopes = raw.IncludeExistingTokenScopes
 	r.PreservePendingFlowReplacementFlags = raw.PreservePendingFlowReplacementFlags
+	r.RedirectPath = raw.RedirectPath
 	r.RedirectPort = raw.RedirectPort
 	r.ResourceMetadata = raw.ResourceMetadata
 	r.SandboxProxy = raw.SandboxProxy
@@ -14280,6 +14299,7 @@ func (r *SendMessageItem) UnmarshalJSON(data []byte) error {
 		Billable      *bool                `json:"billable,omitempty"`
 		DisplayPrompt *string              `json:"displayPrompt,omitempty"`
 		Lifetime      *SendMessageLifetime `json:"lifetime,omitempty"`
+		Position      *SendMessagePosition `json:"position,omitempty"`
 		Prompt        string               `json:"prompt"`
 		RequiredTool  *string              `json:"requiredTool,omitempty"`
 		Role          *SendMessageRole     `json:"role,omitempty"`
@@ -14302,6 +14322,7 @@ func (r *SendMessageItem) UnmarshalJSON(data []byte) error {
 	r.Billable = raw.Billable
 	r.DisplayPrompt = raw.DisplayPrompt
 	r.Lifetime = raw.Lifetime
+	r.Position = raw.Position
 	r.Prompt = raw.Prompt
 	r.RequiredTool = raw.RequiredTool
 	r.Role = raw.Role
@@ -14935,6 +14956,7 @@ func (r *SessionMCPOauthAuthenticateRequest) UnmarshalJSON(data []byte) error {
 		ForceReauth                         *bool                           `json:"forceReauth,omitempty"`
 		IncludeExistingTokenScopes          *bool                           `json:"includeExistingTokenScopes,omitempty"`
 		PreservePendingFlowReplacementFlags *bool                           `json:"preservePendingFlowReplacementFlags,omitempty"`
+		RedirectPath                        *string                         `json:"redirectPath,omitempty"`
 		RedirectPort                        *int64                          `json:"redirectPort,omitempty"`
 		ResourceMetadata                    *string                         `json:"resourceMetadata,omitempty"`
 		SandboxProxy                        *string                         `json:"sandboxProxy,omitempty"`
@@ -14964,6 +14986,7 @@ func (r *SessionMCPOauthAuthenticateRequest) UnmarshalJSON(data []byte) error {
 	r.ForceReauth = raw.ForceReauth
 	r.IncludeExistingTokenScopes = raw.IncludeExistingTokenScopes
 	r.PreservePendingFlowReplacementFlags = raw.PreservePendingFlowReplacementFlags
+	r.RedirectPath = raw.RedirectPath
 	r.RedirectPort = raw.RedirectPort
 	r.ResourceMetadata = raw.ResourceMetadata
 	r.SandboxProxy = raw.SandboxProxy

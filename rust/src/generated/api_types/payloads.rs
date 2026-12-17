@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 pub(crate) use super::lifecycle_diagnostics::LifecycleDiagnosticEvent;
 pub use super::session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -271,12 +271,16 @@ pub mod rpc_methods {
     pub(crate) const SESSIONS_LISTACTIVE: &str = "sessions.listActive";
     /// `sessions.getMetadata`
     pub(crate) const SESSIONS_GETMETADATA: &str = "sessions.getMetadata";
+    /// `sessions.listLocal`
+    pub(crate) const SESSIONS_LISTLOCAL: &str = "sessions.listLocal";
     /// `sessions.listRemotePage`
     pub(crate) const SESSIONS_LISTREMOTEPAGE: &str = "sessions.listRemotePage";
     /// `sessions.getClientMetadata`
     pub const SESSIONS_GETCLIENTMETADATA: &str = "sessions.getClientMetadata";
     /// `sessions.readPersistedEvents`
     pub const SESSIONS_READPERSISTEDEVENTS: &str = "sessions.readPersistedEvents";
+    /// `sessions.readBinaryAsset`
+    pub const SESSIONS_READBINARYASSET: &str = "sessions.readBinaryAsset";
     /// `sessions.listNonEmptySessionIds`
     pub(crate) const SESSIONS_LISTNONEMPTYSESSIONIDS: &str = "sessions.listNonEmptySessionIds";
     /// `sessions.findByTaskId`
@@ -1097,6 +1101,9 @@ pub mod rpc_methods {
     pub(crate) const CLOUDTASKS_GET: &str = "cloudTasks.get";
     /// `cloudTasks.getSession`
     pub(crate) const CLOUDTASKS_GETSESSION: &str = "cloudTasks.getSession";
+    /// `cloudTasks.getMultiplayerEligibility`
+    pub(crate) const CLOUDTASKS_GETMULTIPLAYERELIGIBILITY: &str =
+        "cloudTasks.getMultiplayerEligibility";
     /// `cloudTasks.getSessionLogs`
     pub(crate) const CLOUDTASKS_GETSESSIONLOGS: &str = "cloudTasks.getSessionLogs";
     /// `cloudTasks.assembleSessionEvents`
@@ -1976,6 +1983,11 @@ pub mod rpc_methods {
     pub const SESSION_UI_ELICITATION: &str = "session.ui.elicitation";
     /// `session.ui.handlePendingElicitation`
     pub const SESSION_UI_HANDLEPENDINGELICITATION: &str = "session.ui.handlePendingElicitation";
+    /// `session.ui.handlePendingFusionFeedback`
+    pub const SESSION_UI_HANDLEPENDINGFUSIONFEEDBACK: &str =
+        "session.ui.handlePendingFusionFeedback";
+    /// `session.ui.submitFusionFeedbackDetail`
+    pub const SESSION_UI_SUBMITFUSIONFEEDBACKDETAIL: &str = "session.ui.submitFusionFeedbackDetail";
     /// `session.ui.handleHumanAskUser`
     pub(crate) const SESSION_UI_HANDLEHUMANASKUSER: &str = "session.ui.handleHumanAskUser";
     /// `session.ui.handlePendingUserInput`
@@ -2382,9 +2394,9 @@ pub use api_domain_shared::{
     DebugCollectLogsSource, DiagnosticCursorStatus, DiagnosticLogLevel, DiagnosticSeverity,
     DiagnosticSourcesConfiguration, DiscoveredCanvas, DiscoveredExtension,
     DiscoveredExtensionCanvas, DiscoveredExtensionMode, DiscoveredExtensionPlugin,
-    DiscoveredExtensionSource, DiscoveredModel, EligiblePluginExtensionEntry, EventsCursorStatus,
-    EventsReadDirection, Extension, ExtensionSource, ExtensionStatus,
-    ExternalToolTextResultForLlmBinaryResultsForLlm,
+    DiscoveredExtensionSource, DiscoveredModel, EligiblePluginExtensionEntry,
+    EventsBinaryReferences, EventsCursorStatus, EventsReadDirection, Extension, ExtensionSource,
+    ExtensionStatus, ExternalToolTextResultForLlmBinaryResultsForLlm,
     ExternalToolTextResultForLlmBinaryResultsForLlmType, FeatureFlagAssignmentsUpdate,
     FeatureFlagConfigPatch, FeatureFlagEnabledOverride, FeatureFlagExpOverrideQuery,
     FeatureFlagReasoningSummariesArm, FeatureFlagServiceSnapshot, FileLogLevel,
@@ -2890,8 +2902,8 @@ pub use api_domain_session::{
     SessionPluginsMarketplacesSearchResult, SessionPluginsResolveActivationParams,
     SessionPluginsResolveActivationResult, SessionPluginsRetryManagedRequest,
     SessionPluginsRetryManagedResult, SessionPluginsUpdateResult, SessionPrAutoStartResult,
-    SessionPrAutoStatusParams, SessionPrAutoStatusResult, SessionPrAutoStopParams,
-    SessionPrAutoStopResult, SessionProviderAddResult, SessionProviderGetEndpointResult,
+    SessionPrAutoStatusParams, SessionPrAutoStatusResult, SessionPrAutoStopResult,
+    SessionProviderAddResult, SessionProviderGetEndpointResult,
     SessionProviderGetSelectedModelUsageStatusParams,
     SessionProviderGetSelectedModelUsageStatusResult, SessionProviderGetStatusParams,
     SessionProviderGetStatusResult, SessionProviderSyncResult, SessionProviderUpdateModelParams,
@@ -2970,13 +2982,14 @@ pub use api_domain_session::{
     SessionUiEphemeralQueryResult, SessionUiHandleHumanAskUserResult,
     SessionUiHandleHumanExitPlanModeResult, SessionUiHandleHumanUserInputResult,
     SessionUiHandlePendingAutoModeSwitchResult, SessionUiHandlePendingElicitationResult,
-    SessionUiHandlePendingExitPlanModeResult, SessionUiHandlePendingSamplingResult,
-    SessionUiHandlePendingSessionLimitsExhaustedResult, SessionUiHandlePendingUserInputResult,
-    SessionUiRegisterDirectAutoModeSwitchHandlerResult, SessionUiSnapshotParams,
-    SessionUiSnapshotResult, SessionUiUnregisterDirectAutoModeSwitchHandlerResult,
-    SessionUpdateAgentOptions, SessionUpdateEventOptions, SessionUpdateExecutionOptions,
-    SessionUpdateExperimentOptions, SessionUpdateGitHubOptions, SessionUpdateGitOptions,
-    SessionUpdateHookOptions, SessionUpdateInferenceOptions, SessionUpdateInstructionOptions,
+    SessionUiHandlePendingExitPlanModeResult, SessionUiHandlePendingFusionFeedbackParams,
+    SessionUiHandlePendingSamplingResult, SessionUiHandlePendingSessionLimitsExhaustedResult,
+    SessionUiHandlePendingUserInputResult, SessionUiRegisterDirectAutoModeSwitchHandlerResult,
+    SessionUiSnapshotParams, SessionUiSnapshotResult, SessionUiSubmitFusionFeedbackDetailParams,
+    SessionUiUnregisterDirectAutoModeSwitchHandlerResult, SessionUpdateAgentOptions,
+    SessionUpdateEventOptions, SessionUpdateExecutionOptions, SessionUpdateExperimentOptions,
+    SessionUpdateGitHubOptions, SessionUpdateGitOptions, SessionUpdateHookOptions,
+    SessionUpdateInferenceOptions, SessionUpdateInstructionOptions,
     SessionUpdateInteractionOptions, SessionUpdateMcpOptions, SessionUpdateOptionsParams,
     SessionUpdateOptionsResult, SessionUpdatePermissionOptions, SessionUpdatePluginOptions,
     SessionUpdatePolicyOptions, SessionUpdateSkillOptions, SessionUpdateStateOptions,
@@ -3005,9 +3018,9 @@ pub use api_domain_session::{
     SessionWorkspacesSaveLargePasteResultSaved, SessionWorkspacesStatFileResult,
     SessionWorkspacesTruncateSummariesResult, SessionWorkspacesTruncateSummariesResultWorkspace,
     SessionWorkspacesUpdateMetadataResult, SessionWorkspacesUpdateMetadataResultWorkspace,
-    SessionWorkspacesWriteAutopilotObjectiveResult, SessionsBulkDeleteRequest,
-    SessionsBulkDeleteResult, SessionsCheckInUseRequest, SessionsCheckInUseResult,
-    SessionsCloseRequest, SessionsCloseResult, SessionsConnectResult,
+    SessionWorkspacesWriteAutopilotObjectiveResult, SessionsBinaryAsset, SessionsBinaryAssetType,
+    SessionsBulkDeleteRequest, SessionsBulkDeleteResult, SessionsCheckInUseRequest,
+    SessionsCheckInUseResult, SessionsCloseRequest, SessionsCloseResult, SessionsConnectResult,
     SessionsCreateWorkspaceRequest, SessionsCreateWorkspaceResult, SessionsDeleteRequest,
     SessionsEnrichMetadataRequest, SessionsEnrichMetadataResult, SessionsFindByNameRequest,
     SessionsFindByNameResult, SessionsFindByPrefixRequest, SessionsFindByPrefixResult,
@@ -3023,7 +3036,7 @@ pub use api_domain_session::{
     SessionsGetSizesResult, SessionsHasEventsRequest, SessionsHasEventsResult,
     SessionsImportResult, SessionsImportSemanticOptions, SessionsImportSemanticRequest,
     SessionsImportSemanticResult, SessionsListActiveActivity, SessionsListActiveRequest,
-    SessionsListActiveResult, SessionsListNonEmptySessionIdsRequest,
+    SessionsListActiveResult, SessionsListLocalResult, SessionsListNonEmptySessionIdsRequest,
     SessionsListNonEmptySessionIdsResult, SessionsListRequest, SessionsListResult,
     SessionsLoadDeferredRepoHooksRequest, SessionsLoadDeferredRepoHooksResult,
     SessionsLoadWorkspaceRequest, SessionsLoadWorkspaceResult, SessionsOpenAttach,
@@ -3033,19 +3046,20 @@ pub use api_domain_session::{
     SessionsOpenProgressStep, SessionsOpenRemote, SessionsOpenRemoteKind, SessionsOpenResult,
     SessionsOpenResume, SessionsOpenResumeKind, SessionsOpenResumeLast, SessionsOpenResumeLastKind,
     SessionsOpenStatus, SessionsPruneOldRequest, SessionsPruneOldResult,
-    SessionsReadPersistedEventsRequest, SessionsReadPersistedEventsResult,
-    SessionsReleaseLockRequest, SessionsReleaseLockResult, SessionsReloadPluginHooksOptions,
-    SessionsReloadPluginHooksRequest, SessionsReloadPluginHooksResult,
-    SessionsResolvePersistedPrefixResult, SessionsSaveOptions, SessionsSaveRequest,
-    SessionsSaveResult, SessionsSetAdditionalPluginsRequest, SessionsSetAdditionalPluginsResult,
-    SessionsSetRemoteControlSteeringRequest, SessionsSetRemoteControlSteeringResult,
-    SessionsStartRemoteControlRequest, SessionsStartRemoteControlResult,
-    SessionsStopRemoteControlRequest, SessionsStopRemoteControlResult,
-    SessionsTransferRemoteControlRequest, SessionsTransferRemoteControlResult,
-    SessionsUpdateWorkspaceFieldsRequest, SessionsUpdateWorkspaceFieldsResult,
-    SessionsValidateNameRequest, SessionsValidateNameResult, SettableAuthInfo,
-    SettableTokenAuthInfo, SettableTokenAuthInfoType, TargetProvider, TaskAgentInfo,
-    TaskAgentInfoType, TaskAgentProgress, TaskAgentProgressType,
+    SessionsReadBinaryAssetRequest, SessionsReadBinaryAssetResult,
+    SessionsReadPersistedEventsOptions, SessionsReadPersistedEventsRequest,
+    SessionsReadPersistedEventsResult, SessionsReleaseLockRequest, SessionsReleaseLockResult,
+    SessionsReloadPluginHooksOptions, SessionsReloadPluginHooksRequest,
+    SessionsReloadPluginHooksResult, SessionsResolvePersistedPrefixResult, SessionsSaveOptions,
+    SessionsSaveRequest, SessionsSaveResult, SessionsSetAdditionalPluginsRequest,
+    SessionsSetAdditionalPluginsResult, SessionsSetRemoteControlSteeringRequest,
+    SessionsSetRemoteControlSteeringResult, SessionsStartRemoteControlRequest,
+    SessionsStartRemoteControlResult, SessionsStopRemoteControlRequest,
+    SessionsStopRemoteControlResult, SessionsTransferRemoteControlRequest,
+    SessionsTransferRemoteControlResult, SessionsUpdateWorkspaceFieldsRequest,
+    SessionsUpdateWorkspaceFieldsResult, SessionsValidateNameRequest, SessionsValidateNameResult,
+    SettableAuthInfo, SettableTokenAuthInfo, SettableTokenAuthInfoType, TargetProvider,
+    TaskAgentInfo, TaskAgentInfoType, TaskAgentProgress, TaskAgentProgressType,
     TaskAnalyticsClassifyTrajectoryRequest, TaskAnalyticsClassifyTrajectoryResult,
     TaskAnalyticsJudge, TaskAnalyticsTrajectoryClassification, TaskAnalyticsTrajectoryValidation,
     TaskClientActiveStatus, TaskClientExecutionMode, TaskClientInfo, TaskClientOwner,
@@ -3140,8 +3154,8 @@ pub(crate) use api_domain_session::{
     SessionSkillsLoadedSnapshotResult, SessionUsageSetCodeChangesParams,
     SessionsForgeProposalsBeginResult, SessionsForgeProposalsBinaryBeforeResult,
     SessionsForgeProposalsListResult, SessionsForgeProposalsTransitionResult,
-    SessionsListRemotePageRequest, SessionsListRemotePageResult, SessionsReserveNewRequest,
-    SessionsReserveNewResult,
+    SessionsListLocalRequest, SessionsListRemotePageRequest, SessionsListRemotePageResult,
+    SessionsReserveNewRequest, SessionsReserveNewResult,
 };
 
 mod api_domain_configuration;
@@ -3619,7 +3633,8 @@ pub(crate) use api_domain_host::{
     AccountDescribeAuthInfoRequest, AccountDescribeAuthInfoResult, AccountGetGistSupportRequest,
     AccountGetGistSupportResult, AccountGetHostUrlRequest, AccountGetHostUrlResult,
     AccountGetTokenEnvVarResult, AccountGetWebUrlRequest, AccountGetWebUrlResult,
-    AccountLoginProcessRequest, AccountLoginProcessRequestClose,
+    AccountLoginProcessRequest, AccountLoginProcessRequestCancelFlow,
+    AccountLoginProcessRequestCancelFlowOperation, AccountLoginProcessRequestClose,
     AccountLoginProcessRequestCloseOperation, AccountLoginProcessRequestComplete,
     AccountLoginProcessRequestCompleteOperation, AccountLoginProcessRequestContinue,
     AccountLoginProcessRequestContinueOperation, AccountLoginProcessRequestDiscard,
@@ -3907,7 +3922,7 @@ pub use api_domain_services::{
     EntraTokenGetTokenRequest, EnvironmentCapabilities, EnvironmentKind, EnvironmentsDeleteRequest,
     EnvironmentsDeleteResult, EnvironmentsGetRequest, EnvironmentsGetResult,
     EnvironmentsListOptions, EnvironmentsListRequest, EnvironmentsListResult, EscalateRequest,
-    EscalateResult, EventLogReadRequest, EventLogReleaseInterestResult,
+    EscalateResult, EventLogReadOptions, EventLogReadRequest, EventLogReleaseInterestResult,
     EventLogResolveBinaryReferencesRequest, EventLogResolveBinaryReferencesResult,
     EventLogTailResult, EventsAgentScope, EventsReadResult, EventsReadView, ExecuteCommandParams,
     ExecuteCommandResult, ExternalToolTextResultForLlm, ExternalToolTextResultForLlmContentAudio,
@@ -4022,7 +4037,7 @@ pub use api_domain_services::{
     PendingExternalToolRequestList, PendingPermissionRequestList,
     PersistenceWriteRawJsonLockedRequest, PersistenceWriteRawJsonLockedResult, PingRequest,
     PingResult, PlanReadResult, PlanReadSqlTodosResult, PlanReadSqlTodosWithDependenciesResult,
-    PlanUpdateRequest, PrAutoStartRequest, PrAutoStopResult, ProtocolAppendMode,
+    PlanUpdateRequest, PrAutoStartRequest, PrAutoStopRequest, PrAutoStopResult, ProtocolAppendMode,
     ProtocolCustomizeMode, ProtocolReplaceMode, ProtocolStaticSectionAction,
     ProtocolStaticSectionOverride, ProtocolStatusResponse, ProtocolSystemMessageAppendConfig,
     ProtocolSystemMessageCustomizeConfig, ProtocolSystemMessageReplaceConfig, PushAttachmentBlob,
@@ -4066,16 +4081,16 @@ pub use api_domain_services::{
     SecretsRemoveFilterValuesRequest, SecretsRemoveFilterValuesResult,
     SemanticMemoryConflictPolicy, SemanticMemoryImportCounts, SemanticMemoryImportItemResult,
     SemanticMemoryImportItemStatus, SendAndWaitResult, SendAttachmentsToMessageParams,
-    SendMessageItem, SendMessageLifetime, SendMessageRole, SendMessagesOptions,
-    SendMessagesRequest, SendMessagesRequestResponseFormat, SendMessagesRequestResponseFormatType,
-    SendMessagesResult, SendMode, SendOptions, SendRequest, SendRequestResponseFormat,
-    SendRequestResponseFormatType, SendResult, SendSystemNotificationRequest, SessionLogLevel,
-    SessionWorkingDirectoryContext, ShellBuildInteractiveEnvironmentRequest,
-    ShellBuildInteractiveEnvironmentResult, ShellCancelUserRequestedRequest, ShellExecRequest,
-    ShellExecResult, ShellExecuteUserRequestedRequest, ShellKillRequest, ShellKillResult,
-    ShellKillSignal, ShutdownRequest, SlashCommandAddTimelineEntryResult,
-    SlashCommandAddTimelineEntryResultKind, SlashCommandAgentPromptResult,
-    SlashCommandAgentPromptResultKind, SlashCommandCompletedResult,
+    SendMessageItem, SendMessageLifetime, SendMessagePosition, SendMessageRole,
+    SendMessagesOptions, SendMessagesRequest, SendMessagesRequestResponseFormat,
+    SendMessagesRequestResponseFormatType, SendMessagesResult, SendMode, SendOptions, SendRequest,
+    SendRequestResponseFormat, SendRequestResponseFormatType, SendResult,
+    SendSystemNotificationRequest, SessionLogLevel, SessionWorkingDirectoryContext,
+    ShellBuildInteractiveEnvironmentRequest, ShellBuildInteractiveEnvironmentResult,
+    ShellCancelUserRequestedRequest, ShellExecRequest, ShellExecResult,
+    ShellExecuteUserRequestedRequest, ShellKillRequest, ShellKillResult, ShellKillSignal,
+    ShutdownRequest, SlashCommandAddTimelineEntryResult, SlashCommandAddTimelineEntryResultKind,
+    SlashCommandAgentPromptResult, SlashCommandAgentPromptResultKind, SlashCommandCompletedResult,
     SlashCommandCompletedResultKind, SlashCommandInfoWithMetadata, SlashCommandInvocationResult,
     SlashCommandModelPickerDialog, SlashCommandModelPickerDialogKind,
     SlashCommandSelectSubcommandOption, SlashCommandSelectSubcommandResult,
@@ -4097,17 +4112,17 @@ pub use api_domain_services::{
     UIElicitationSchemaPropertyStringType, UIElicitationSchemaType, UIElicitationStringEnumField,
     UIElicitationStringEnumFieldType, UIElicitationStringOneOfField,
     UIElicitationStringOneOfFieldOneOf, UIElicitationStringOneOfFieldType, UIEphemeralQueryRequest,
-    UIEphemeralQueryResult, UIExitPlanModeResponse, UIHandlePendingAutoModeSwitchRequest,
-    UIHandlePendingElicitationRequest, UIHandlePendingExitPlanModeRequest, UIHandlePendingResult,
-    UIHandlePendingSamplingRequest, UIHandlePendingSamplingResponse,
-    UIHandlePendingSessionLimitsExhaustedRequest, UIHandlePendingUserInputRequest,
-    UIHandlePendingUserInputWithImagesRequest, UIRegisterDirectAutoModeSwitchHandlerRequest,
-    UIRegisterDirectAutoModeSwitchHandlerResult, UISessionLimitsExhaustedResponse,
-    UISessionLimitsExhaustedResponseAction, UISnapshot,
-    UIUnregisterDirectAutoModeSwitchHandlerRequest, UIUnregisterDirectAutoModeSwitchHandlerResult,
-    UIUserInputResponse, UIUserInputResponseWithImages, UiThreadRunRequest,
-    UnsupportedEnqueueCommandResult, UpdateSubagentSettingsRequest, VisibilityGetResult,
-    VisibilitySetRequest, VisibilitySetResult,
+    UIEphemeralQueryResult, UIExitPlanModeResponse, UIFusionFeedbackRequest,
+    UIHandlePendingAutoModeSwitchRequest, UIHandlePendingElicitationRequest,
+    UIHandlePendingExitPlanModeRequest, UIHandlePendingResult, UIHandlePendingSamplingRequest,
+    UIHandlePendingSamplingResponse, UIHandlePendingSessionLimitsExhaustedRequest,
+    UIHandlePendingUserInputRequest, UIHandlePendingUserInputWithImagesRequest,
+    UIRegisterDirectAutoModeSwitchHandlerRequest, UIRegisterDirectAutoModeSwitchHandlerResult,
+    UISessionLimitsExhaustedResponse, UISessionLimitsExhaustedResponseAction, UISnapshot,
+    UISubmitFusionFeedbackDetailRequest, UIUnregisterDirectAutoModeSwitchHandlerRequest,
+    UIUnregisterDirectAutoModeSwitchHandlerResult, UIUserInputResponse,
+    UIUserInputResponseWithImages, UiThreadRunRequest, UnsupportedEnqueueCommandResult,
+    UpdateSubagentSettingsRequest, VisibilityGetResult, VisibilitySetRequest, VisibilitySetResult,
 };
 pub(crate) use api_domain_services::{
     AgentAvailableSnapshotResult, AgentGeneratedMetadata, AgentMetadataGeneration,
@@ -4133,6 +4148,7 @@ pub(crate) use api_domain_services::{
     CloudTasksAssembleSessionEventsParams, CloudTasksAssembleSessionEventsResult,
     CloudTasksBuildSessionMetadataParams, CloudTasksBuildSessionMetadataResult,
     CloudTasksCreateParams, CloudTasksCreateResult, CloudTasksDeleteParams, CloudTasksDeleteResult,
+    CloudTasksGetMultiplayerEligibilityParams, CloudTasksGetMultiplayerEligibilityResult,
     CloudTasksGetParams, CloudTasksGetResult, CloudTasksGetSessionLogsParams,
     CloudTasksGetSessionLogsResult, CloudTasksGetSessionParams, CloudTasksGetSessionReplayParams,
     CloudTasksGetSessionReplayResult, CloudTasksGetSessionResult, CloudTasksGetSharingStatusParams,

@@ -137,6 +137,12 @@ def test_hostless_runtime_path_omits_cli_voice_artifacts(prefix, voice_path):
     assert _cli_download._hostless_runtime_path(f"{prefix}/{voice_path}", "linux-x64") is None
 
 
+@pytest.mark.parametrize("file_name", ["copilot-node", "copilot-node.exe"])
+def test_hostless_runtime_path_omits_cli_launcher_node(file_name):
+    member_name = f"package/prebuilds/linux-x64/{file_name}"
+    assert _cli_download._hostless_runtime_path(member_name, "linux-x64") is None
+
+
 def test_rejects_release_package_checksum_mismatch(tmp_path):
     runtime_platform = "linux-x64"
     data = _release_package(runtime_platform)

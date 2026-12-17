@@ -559,6 +559,7 @@ func hostlessRuntimePath(name, runtimePlatform, wrapperName string) (string, boo
 		(strings.HasPrefix(topLevel, "tree-sitter") && strings.HasSuffix(topLevel, ".wasm")) ||
 		(strings.HasPrefix(topLevel, "voice-") && strings.HasSuffix(topLevel, ".js")) ||
 		fileName == "cli-native.node" || fileName == "runtime.node" || fileName == wrapperName ||
+		fileName == "copilot-node" || fileName == "copilot-node.exe" ||
 		strings.HasPrefix(fileName, "copilot-runtime-bin") {
 		return "", false
 	}

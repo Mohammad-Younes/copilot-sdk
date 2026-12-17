@@ -2034,6 +2034,12 @@ type sessionOptions struct {
 	// Requires OnAutoModeSwitchRequest; re-supply on resume. The handler must
 	// not resend or rewind the request.
 	AutoModeRecovery bool
+	// FusionFeedback opts in to Copilot Fusion feedback. The runtime asks only
+	// while an opted-in client is attached, and sends
+	// session.fusion_feedback_requested only to opted-in clients. Leave false if the
+	// client cannot show the question, so it does not use up the shared 24-hour
+	// cooldown. Re-supply on resume.
+	FusionFeedback bool
 
 	// AllowMultipleToolCalls permits multiple model tool calls per response (default true).
 	// False is a provider hint, not an execution guarantee: all returned calls are
@@ -3060,6 +3066,12 @@ type resumeOptions struct {
 	// Requires OnAutoModeSwitchRequest; re-supply on resume. The handler must
 	// not resend or rewind the request.
 	AutoModeRecovery bool
+	// FusionFeedback opts in to Copilot Fusion feedback. The runtime asks only
+	// while an opted-in client is attached, and sends
+	// session.fusion_feedback_requested only to opted-in clients. Leave false if the
+	// client cannot show the question, so it does not use up the shared 24-hour
+	// cooldown. Re-supply on resume.
+	FusionFeedback bool
 
 	// AllowMultipleToolCalls permits multiple model tool calls per response (default true).
 	// False is a provider hint, not an execution guarantee: all returned calls are
@@ -4048,6 +4060,7 @@ type createSessionRequest struct {
 	RequestExitPlanMode                *bool                          `json:"requestExitPlanMode,omitempty"`
 	RequestAutoModeSwitch              *bool                          `json:"requestAutoModeSwitch,omitempty"`
 	RequestAutoModeRecovery            *bool                          `json:"requestAutoModeRecovery,omitempty"`
+	RequestFusionFeedback              *bool                          `json:"requestFusionFeedback,omitempty"`
 	Hooks                              *bool                          `json:"hooks,omitempty"`
 	WorkingDirectory                   string                         `json:"workingDirectory,omitempty"`
 	AdditionalDirectories              []string                       `json:"additionalDirectories,omitzero"`
@@ -4175,6 +4188,7 @@ type resumeSessionRequest struct {
 	RequestExitPlanMode                *bool                          `json:"requestExitPlanMode,omitempty"`
 	RequestAutoModeSwitch              *bool                          `json:"requestAutoModeSwitch,omitempty"`
 	RequestAutoModeRecovery            *bool                          `json:"requestAutoModeRecovery,omitempty"`
+	RequestFusionFeedback              *bool                          `json:"requestFusionFeedback,omitempty"`
 	Hooks                              *bool                          `json:"hooks,omitempty"`
 	WorkingDirectory                   string                         `json:"workingDirectory,omitempty"`
 	AdditionalDirectories              []string                       `json:"additionalDirectories,omitzero"`

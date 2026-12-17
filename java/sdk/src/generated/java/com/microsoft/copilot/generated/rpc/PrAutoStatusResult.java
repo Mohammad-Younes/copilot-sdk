@@ -44,7 +44,9 @@ record PrAutoStatusResult(
     /** Reason the controller is blocked, when state is blocked. */
     @JsonProperty("blockedReason") String blockedReason,
     /** Concise human-readable status summary. */
-    @JsonProperty("summary") String summary
+    @JsonProperty("summary") String summary,
+    /** Configured user prompt or extra instructions for the active controller, when provided. */
+    @JsonProperty("instructions") String instructions
 ) {
 
     /**
@@ -78,6 +80,7 @@ record PrAutoStatusResult(
         private PrAutoTransportMode transportMode;
         private String blockedReason;
         private String summary;
+        private String instructions;
 
         /**
          * Sets the {@code active} property.
@@ -200,6 +203,18 @@ record PrAutoStatusResult(
         }
 
         /**
+         * Sets the {@code instructions} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder instructions(String value) {
+            this.instructions = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -208,7 +223,7 @@ record PrAutoStatusResult(
         public PrAutoStatusResult build() {
             if (active == null) throw new IllegalStateException("Missing required property: active");
             if (state == null) throw new IllegalStateException("Missing required property: state");
-            return new PrAutoStatusResult(active, state, owner, repo, number, goal, headSha, transportMode, blockedReason, summary);
+            return new PrAutoStatusResult(active, state, owner, repo, number, goal, headSha, transportMode, blockedReason, summary, instructions);
         }
     }
 }

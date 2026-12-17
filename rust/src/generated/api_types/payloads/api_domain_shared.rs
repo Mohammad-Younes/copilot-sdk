@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -6632,6 +6632,8 @@ pub struct PrAutoStatusResult {
     pub goal: Option<PrAutoGoal>,
     /// Most recently observed pull request head commit SHA.
     pub head_sha: Option<String>,
+    /// Configured user prompt or extra instructions for the active controller, when provided.
+    pub instructions: Option<String>,
     /// Pull request number, when configured.
     pub number: Option<i64>,
     /// Repository owner for the watched pull request, when configured.
@@ -6645,7 +6647,7 @@ pub struct PrAutoStatusResult {
     /// Current wake transport mode.
     pub transport_mode: Option<PrAutoTransportMode>,
 }
-crate::record_serde::wire_record!(PrAutoStatusResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
+crate::record_serde::wire_record!(PrAutoStatusResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, instructions: "instructions" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
 
 /// Opt into native CAPI image generation.
 #[derive(Debug, Clone, Default)]
@@ -11954,6 +11956,43 @@ impl<'de> Deserialize<'de> for EventsReadDirection {
     }
 }
 
+/// How a history read presents binary data that persisted events store once on a private asset record and reference by assetId: tool.execution_complete and hook binaryResultsForLlm entries, and user.message blob attachments.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum EventsBinaryReferences {
+    /// Replace each reference with its inline base64 data (default).
+    #[serde(rename = "resolve")]
+    Resolve,
+    /// Return each reference with its assetId, mimeType and byteLength but without data, and without loading the asset bytes. Read the bytes with sessions.readBinaryAsset.
+    #[serde(rename = "keep")]
+    Keep,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for EventsBinaryReferences {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "EventsBinaryReferences",
+            &["resolve", "keep", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Resolve,
+            1 => Self::Keep,
+            _ => Self::Unknown,
+        })
+    }
+}
+
 /// Cursor status: 'ok' means the read succeeded against the requested history; 'expired' means the requested continuation is unavailable. Recovery is endpoint-specific: session.eventLog.read returns a boundary window of remaining active history that may overlap prior pages, while sessions.readPersistedEvents returns an empty terminal page and never switches journal generations. An expired persisted read is not successful completion; a complete persisted snapshot requires cursorStatus 'ok' and hasMore false.
 ///
 /// <div class="warning">
@@ -14974,6 +15013,9 @@ pub enum PrAutoGoal {
     /// Drive the pull request to green and merge it once all requirements pass.
     #[serde(rename = "merge")]
     Merge,
+    /// Watch the pull request for authoritative state changes and run a custom prompt or skill.
+    #[serde(rename = "changed")]
+    Changed,
     /// Unknown variant for forward compatibility.
     #[default]
     #[serde(other)]
@@ -14984,12 +15026,13 @@ impl<'de> Deserialize<'de> for PrAutoGoal {
         let index = crate::enum_serde::deserialize_variant(
             deserializer,
             "PrAutoGoal",
-            &["green", "merge", "Unknown"],
-            Some(2),
+            &["green", "merge", "changed", "Unknown"],
+            Some(3),
         )?;
         Ok(match index {
             0 => Self::Green,
             1 => Self::Merge,
+            2 => Self::Changed,
             _ => Self::Unknown,
         })
     }

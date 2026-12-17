@@ -3042,6 +3042,9 @@ pub struct SessionInteractionOptions {
     pub on_shell_authentication_request: Option<Arc<dyn ShellAuthenticationHandler>>,
     /// Re-enroll in retained-request recovery. Requires an auto-mode-switch handler.
     pub auto_mode_recovery: bool,
+    /// Render Copilot Fusion feedback requests for model changes this client makes.
+    /// See [`Self::with_fusion_feedback`].
+    pub fusion_feedback: bool,
 }
 impl std::fmt::Debug for SessionInteractionOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -3067,6 +3070,7 @@ impl SessionInteractionOptions {
             request_exit_plan_mode: self.on_exit_plan_mode_request.is_some(),
             request_auto_mode_switch: self.on_auto_mode_switch_request.is_some(),
             request_auto_mode_recovery: self.auto_mode_recovery.then_some(true),
+            request_fusion_feedback: self.fusion_feedback.then_some(true),
             request_elicitation: self.on_elicitation_request.is_some(),
             request_shell_authentication: self
                 .on_shell_authentication_request
@@ -3135,6 +3139,15 @@ impl SessionInteractionOptions {
     /// Requires [`Self::on_auto_mode_switch_request`] and runtime acknowledgment.
     pub fn with_auto_mode_recovery(mut self, enabled: bool) -> Self {
         self.auto_mode_recovery = enabled;
+        self
+    }
+
+    /// Opt in to Copilot Fusion feedback. The runtime asks only while an opted-in client
+    /// is attached, and sends `session.fusion_feedback_requested` only to opted-in
+    /// clients. Leave unset if the client cannot show the question, so it does not use
+    /// up the shared 24-hour cooldown.
+    pub fn with_fusion_feedback(mut self, enabled: bool) -> Self {
+        self.fusion_feedback = enabled;
         self
     }
 

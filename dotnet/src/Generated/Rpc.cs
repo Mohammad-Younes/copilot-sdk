@@ -7180,6 +7180,7 @@ internal partial class AccountLoginProcessResultDone : AccountLoginProcessResult
 [JsonDerivedType(typeof(AccountLoginProcessRequestStartWeb), "startWeb")]
 [JsonDerivedType(typeof(AccountLoginProcessRequestComplete), "complete")]
 [JsonDerivedType(typeof(AccountLoginProcessRequestOpenBrowser), "openBrowser")]
+[JsonDerivedType(typeof(AccountLoginProcessRequestCancelFlow), "cancelFlow")]
 [JsonDerivedType(typeof(AccountLoginProcessRequestContinue), "continue")]
 [JsonDerivedType(typeof(AccountLoginProcessRequestPolicy), "policy")]
 [JsonDerivedType(typeof(AccountLoginProcessRequestDiscard), "discard")]
@@ -7300,6 +7301,20 @@ internal partial class AccountLoginProcessRequestOpenBrowser : AccountLoginProce
     /// <inheritdoc />
     [JsonIgnore]
     public override string Operation => "openBrowser";
+
+    /// <summary>The opaque handle returned by open.</summary>
+    [JsonPropertyName("ownerId")]
+    public required string OwnerId { get; set; }
+}
+
+/// <summary>Cancels the owner's active login operation or authorization flow without closing its credential owner.</summary>
+/// <remarks>The <c>cancelFlow</c> variant of <see cref="AccountLoginProcessRequest"/>.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal partial class AccountLoginProcessRequestCancelFlow : AccountLoginProcessRequest
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Operation => "cancelFlow";
 
     /// <summary>The opaque handle returned by open.</summary>
     [JsonPropertyName("ownerId")]
@@ -9811,6 +9826,11 @@ public sealed class SessionOpenInteractionOptions
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AskUserDisabled { get; set; }
 
+    /// <summary>Whether this connection shows Copilot Fusion feedback requests. The opt-in takes effect when the connection creates or resumes the session through the SDK client; a raw `sessions.open` does not subscribe the connection to session events. The runtime asks only while an opted-in connection is attached.</summary>
+    [JsonPropertyName("requestFusionFeedback")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RequestFusionFeedback { get; set; }
+
     /// <summary>Whether the host is an interactive UI.</summary>
     [JsonPropertyName("runningInInteractiveMode")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -11459,6 +11479,31 @@ internal sealed class SessionsGetMetadataRequest
     public string SessionId { get; set; } = string.Empty;
 }
 
+/// <summary>Lists persisted local sessions with optional filter and result limit pushdown.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionsListLocalRequest
+{
+    /// <summary>Exact working directory filter, compared after lexical path normalization (case-insensitively on Windows).</summary>
+    [JsonPropertyName("cwd")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Cwd { get; set; }
+
+    /// <summary>Whether to include detached sessions. Defaults to `false` when omitted.</summary>
+    [JsonPropertyName("includeDetached")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IncludeDetached { get; set; }
+
+    /// <summary>Maximum number of matching local sessions to return, ordered newest modified time first with ascending session ID tie-breaking.</summary>
+    [JsonPropertyName("limit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Limit { get; set; }
+
+    /// <summary>Repository filter (`owner/repo`), matched ASCII case-insensitively.</summary>
+    [JsonPropertyName("repository")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Repository { get; set; }
+}
+
 /// <summary>Why a remote listing step failed, with the HTTP details needed to rebuild the caller's typed error.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 internal sealed class RemoteSessionPageFailure
@@ -11701,8 +11746,14 @@ public sealed class EventsReadResult
 
 /// <summary>Pagination options for reading an inactive or active local session's persisted event journal.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
-internal sealed class SessionsReadPersistedEventsRequest
+public sealed class SessionsReadPersistedEventsRequest
 {
+    /// <summary>How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. With 'keep', a recorded built-in ask_user response is returned without its session.binary_asset children: its images remain referenced by the tool.execution_complete that follows it. Each page applies the value passed with it, including continuations.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonPropertyName("binaryReferences")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsBinaryReferences? BinaryReferences { get; set; }
+
     /// <summary>Opaque, process-local, single-use cursor returned by the previous persisted-event read. Omit on the first call and issue continuations sequentially; reusing the same cursor returns an expired terminal page.</summary>
     [JsonPropertyName("cursor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -11719,6 +11770,66 @@ internal sealed class SessionsReadPersistedEventsRequest
     public long? Max { get; set; }
 
     /// <summary>Session ID whose persisted event journal should be read.</summary>
+    [JsonPropertyName("sessionId")]
+    public required string SessionId { get; set; }
+}
+
+/// <summary>A content-addressed binary asset with its bytes.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class SessionsBinaryAsset
+{
+    /// <summary>Content-addressed id of the asset (e.g. "sha256:...").</summary>
+    [JsonPropertyName("assetId")]
+    public string AssetId { get; set; } = string.Empty;
+
+    /// <summary>Decoded byte length of the asset.</summary>
+    [JsonPropertyName("byteLength")]
+    public long ByteLength { get; set; }
+
+    /// <summary>Base64-encoded asset bytes.</summary>
+    [Base64String]
+    [JsonPropertyName("data")]
+    public string Data { get; set; } = string.Empty;
+
+    /// <summary>Human-readable description recorded with the asset.</summary>
+    [JsonPropertyName("description")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Description { get; set; }
+
+    /// <summary>Metadata recorded with the asset by its producing tool.</summary>
+    [JsonPropertyName("metadata")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IDictionary<string, JsonElement>? Metadata { get; set; }
+
+    /// <summary>MIME type of the asset.</summary>
+    [JsonPropertyName("mimeType")]
+    public string MimeType { get; set; } = string.Empty;
+
+    /// <summary>Binary asset type discriminator: "image" for images and "resource" otherwise.</summary>
+    [JsonPropertyName("type")]
+    public SessionsBinaryAssetType Type { get; set; }
+}
+
+/// <summary>The requested binary asset, when the session's history holds a usable copy of it.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class SessionsReadBinaryAssetResult
+{
+    /// <summary>The asset, omitted when the session's history, including archived predecessor journals that still exist, holds no usable record with this id.</summary>
+    [JsonPropertyName("asset")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SessionsBinaryAsset? Asset { get; set; }
+}
+
+/// <summary>Session and content-addressed id of a binary asset to read from its persisted history.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionsReadBinaryAssetRequest
+{
+    /// <summary>Asset id exactly as a reference returned by a history read with binaryReferences 'keep' carries it: 'sha256:' followed by 64 lowercase hexadecimal digits, prefixed by 'image-edit:' for the preview of an image attached for editing.</summary>
+    [RegularExpression("^(image-edit:)?sha256:[0-9a-f]{64}$")]
+    [JsonPropertyName("assetId")]
+    public string AssetId { get; set; } = string.Empty;
+
+    /// <summary>Session ID whose history holds the asset.</summary>
     [JsonPropertyName("sessionId")]
     public string SessionId { get; set; } = string.Empty;
 }
@@ -15316,6 +15427,14 @@ public sealed class AhpConnectionSessionOptions
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Provider { get; set; }
 
+    /// <summary>
+    /// UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+    /// task passes its allocated root session ID, which other participants' clients bind to.
+    /// </summary>
+    [JsonPropertyName("sessionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SessionId { get; set; }
+
     /// <summary>Directory on the remote host. Omission uses its default.</summary>
     [JsonPropertyName("workingDirectory")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -15452,6 +15571,16 @@ public partial class AhpConnectionTransportMissionControl : AhpConnectionTranspo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("gitHubAccountId")]
     public string? GitHubAccountId { get; set; }
+
+    /// <summary>Mission Control reported this as a multiplayer participant lane.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("multiplayer")]
+    public bool? Multiplayer { get; set; }
+
+    /// <summary>Mission Control session a participant is joining.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("sessionId")]
+    public string? SessionId { get; set; }
 }
 
 /// <summary>Creates an inert outgoing connection under the named owned session's account, else the caller's original auth owner or server auth context.</summary>
@@ -31139,6 +31268,11 @@ internal sealed class CloudTasksCreateParams
     [JsonPropertyName("integrationId")]
     public string IntegrationId { get; set; } = string.Empty;
 
+    /// <summary>Creates an organization-owned, unlisted multiplayer task when true.</summary>
+    [JsonPropertyName("multiplayer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Multiplayer { get; set; }
+
     /// <summary>Account the task is created for when it is not tied to a repository. Supply it only when `repositoryOwner` and `repositoryName` are omitted.</summary>
     [JsonPropertyName("owner")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -31302,6 +31436,11 @@ internal sealed class CloudTasksListRequest
     [JsonPropertyName("integrationId")]
     public string IntegrationId { get; set; } = string.Empty;
 
+    /// <summary>List the multiplayer tasks the user created or joined instead of the tasks they own.</summary>
+    [JsonPropertyName("joined")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Joined { get; set; }
+
     /// <summary>Maximum tasks requested per service page.</summary>
     [JsonPropertyName("limit")]
     public double Limit { get; set; }
@@ -31409,6 +31548,70 @@ internal sealed class CloudTasksGetSessionParams
     /// <summary>Remote Mission Control session identifier.</summary>
     [JsonPropertyName("sessionId")]
     public string SessionId { get; set; } = string.Empty;
+}
+
+/// <summary>The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class CloudTasksGetMultiplayerEligibilityResult
+{
+    /// <summary>Whether Mission Control allows multiplayer for the repository. Absent when the request failed.</summary>
+    [JsonPropertyName("eligible")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Eligible { get; set; }
+
+    /// <summary>Human-readable explanation when the Mission Control request failed.</summary>
+    [JsonPropertyName("errorMessage")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>Whether the Mission Control request succeeded. Meaningful only when `repositoryFound` is true.</summary>
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; }
+
+    /// <summary>The service-provided eligibility reason, or `repository_required` when the repository is unavailable to this credential.</summary>
+    [JsonPropertyName("reason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reason { get; set; }
+
+    /// <summary>Whether the supplied GitHub credential can resolve the repository.</summary>
+    [JsonPropertyName("repositoryFound")]
+    public bool RepositoryFound { get; set; }
+
+    /// <summary>HTTP status code when the Mission Control request failed.</summary>
+    [JsonPropertyName("statusCode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StatusCode { get; set; }
+}
+
+/// <summary>Checks whether the supplied GitHub repository can host a multiplayer cloud task.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class CloudTasksGetMultiplayerEligibilityParams
+{
+    /// <summary>Selects which stored credential to resolve when the host holds more than one.</summary>
+    [JsonPropertyName("authContextId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthContextId { get; set; }
+
+    /// <summary>The credential the repository lookup and Mission Control request use, carried opaquely so no raw token crosses the SDK boundary.</summary>
+    [JsonPropertyName("authInfo")]
+    public JsonElement AuthInfo { get; set; } = JsonElement.Parse("null");
+
+    /// <summary>Optional Mission Control base URL override. When omitted, the runtime selects the credential owner's route, including any configured staging override.</summary>
+    [JsonPropertyName("baseUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BaseUrl { get; set; }
+
+    /// <summary>Name of the embedding client, reported to Mission Control.</summary>
+    [JsonPropertyName("integrationId")]
+    public string IntegrationId { get; set; } = string.Empty;
+
+    /// <summary>GitHub repository name.</summary>
+    [JsonPropertyName("repositoryName")]
+    public string RepositoryName { get; set; } = string.Empty;
+
+    /// <summary>GitHub repository owner.</summary>
+    [JsonPropertyName("repositoryOwner")]
+    public string RepositoryOwner { get; set; } = string.Empty;
 }
 
 /// <summary>The outcome of reading a cloud session's logs. `resolved` distinguishes "this credential has no Copilot API endpoint" from "the request was made and failed"; every other field describes a request that was actually attempted.</summary>
@@ -32612,7 +32815,7 @@ public sealed class SendMessagesResult
     public IList<string> MessageIds { get => field ??= []; set; }
 }
 
-/// <summary>A message to append to the session as part of a `session.sendMessages` turn.</summary>
+/// <summary>A message to apply to the session as part of a `session.sendMessages` turn.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class SendMessageItem
 {
@@ -32636,8 +32839,8 @@ public sealed class SendMessageItem
     /// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
     /// A `turn` instruction stays in every model request of the agent
     /// turn this batch starts, including tool-call iterations and steering that turn
-    /// consumes, at its position among the messages it was sent with; a compaction
-    /// within the turn places it after the summary and retained messages. It is
+    /// consumes. Compaction keeps `start` instructions before the summary and
+    /// keeps other active turn instructions after the summary. It is
     /// removed when that turn ends. It is not recorded in session
     /// events, history, or resumed sessions, and later turns and subagents never see
     /// it. Removing it changes the conversation prefix, so the next turn's prompt
@@ -32646,6 +32849,19 @@ public sealed class SendMessageItem
     [JsonPropertyName("lifetime")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SendMessageLifetime? Lifetime { get; set; }
+
+    /// <summary>
+    /// Only `system` and `developer` messages accept this option. Omitted or `end`
+    /// preserves ordered-batch append behavior. `start` requires `lifetime: "turn"`
+    /// and places the instruction after the runtime system prefix, before existing
+    /// conversation history. Positions use the same pre-batch boundaries and keep
+    /// submitted order on each side, including user messages in the appended portion.
+    /// Placement happens once before the agent loop, not on each model request.
+    /// Provider-format adaptation described by `role` still applies.
+    /// </summary>
+    [JsonPropertyName("position")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SendMessagePosition? Position { get; set; }
 
     /// <summary>User prompt or, for `system` and `developer`, literal nonblank instruction text.</summary>
     [JsonPropertyName("prompt")]
@@ -32658,8 +32874,8 @@ public sealed class SendMessageItem
 
     /// <summary>
     /// Defaults to `user`. Only the owning in-process SDK host can send `system` or
-    /// `developer` on supported BYOK routes. These roles use only `prompt`, bypass
-    /// user prompt hooks, and ignore all other message options. History preserves
+    /// `developer` on supported BYOK routes. These roles use literal `prompt` text,
+    /// bypass user prompt hooks, and ignore options other than `lifetime` and `position`. History preserves
     /// their role and position; they are not user inputs or fixed session policy.
     /// OpenAI Responses and Chat Completions routes with inline support send them
     /// in place. Other Chat Completions routes send them as leading system instructions.
@@ -32698,7 +32914,7 @@ public sealed class SendMessagesRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? MaxToolTurns { get; set; }
 
-    /// <summary>Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</summary>
+    /// <summary>Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</summary>
     [JsonPropertyName("messages")]
     public required IList<SendMessageItem> Messages { get; set; }
 
@@ -32763,7 +32979,7 @@ internal sealed class SendMessagesRequestWithSession
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? MaxToolTurns { get; set; }
 
-    /// <summary>Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</summary>
+    /// <summary>Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</summary>
     [JsonPropertyName("messages")]
     public IList<SendMessageItem> Messages { get => field ??= []; set; }
 
@@ -38630,6 +38846,11 @@ internal sealed class SessionMcpOauthAuthenticateRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? PreservePendingFlowReplacementFlags { get; set; }
 
+    /// <summary>Custom callback path for the OAuth loopback redirect URI.</summary>
+    [JsonPropertyName("redirectPath")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RedirectPath { get; set; }
+
     /// <summary>Fixed callback port. A busy port fails without fallback.</summary>
     [JsonPropertyName("redirectPort")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -40116,7 +40337,7 @@ internal sealed class SessionEventLogPublishRequest
 
 /// <summary>Cursor, batch size, and optional long-poll/filter parameters for reading session events.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
-internal sealed class EventLogReadRequest
+public sealed class EventLogReadRequest
 {
     /// <summary>Optional non-empty list of subagent identifiers. When provided, only events owned by one of these agents are returned; ownership recognizes the event envelope's agentId plus legacy data.agentId and data.parentToolCallId markers. This filter takes precedence over agentScope.</summary>
     [JsonPropertyName("agentIds")]
@@ -40127,6 +40348,69 @@ internal sealed class EventLogReadRequest
     [JsonPropertyName("agentScope")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public EventsAgentScope? AgentScope { get; set; }
+
+    /// <summary>How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonPropertyName("binaryReferences")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsBinaryReferences? BinaryReferences { get; set; }
+
+    /// <summary>Opaque cursor returned by a previous read in the same view. Omit on the first call to start from the beginning of the selected view.</summary>
+    [JsonPropertyName("cursor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Cursor { get; set; }
+
+    /// <summary>Direction to page through the session's persisted event history. 'forward' (default) pages from the cursor toward newer events (or from the start of history when no cursor is given). 'backward' enables tail-first reads: with no cursor it returns the NEWEST `max` events, and the returned cursor pages toward OLDER events on subsequent backward reads. Events within a returned batch are always in chronological (oldest-to-newest) order, even for a backward read. Backward reads cover PERSISTED history only; ephemeral events are never returned by a backward read. `direction` selects the INITIAL read only: the returned cursor is self-describing, so a continuation read pages in the cursor's own direction regardless of the `direction` passed alongside it — a forward cursor always pages forward and a backward cursor always pages backward. Pass the direction that matches the cursor to avoid confusion.</summary>
+    [JsonPropertyName("direction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsReadDirection? Direction { get; set; }
+
+    /// <summary>When false, skip ephemeral events entirely and return only durable (persisted) events. History-backfill callers that discard ephemerals anyway should set this so the read is bounded by the durable log length instead of racing the ephemeral ring on a busy session. Defaults to true (ephemerals are interleaved with durable events in creation order). Ignored by backward reads, which always cover persisted history only.</summary>
+    [JsonPropertyName("includeEphemeral")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IncludeEphemeral { get; set; }
+
+    /// <summary>Maximum number of events to return in this batch (1–1000, default 200).</summary>
+    [JsonPropertyName("max")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Max { get; set; }
+
+    /// <summary>Either '*' to receive all event types, or a non-empty list of event types to receive.</summary>
+    [JsonPropertyName("types")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Types { get; set; }
+
+    /// <summary>Event stream to read. 'history' (default) returns original events and lazily follows predecessor journals, excluding checkpoint copies. 'replay' reads only the active replay head, including checkpoint state, without opening predecessor journals. Use replay for current state and fast transcript previews; use history to reconstruct the original visible transcript. Cursors must remain within the view that produced them.</summary>
+    [JsonPropertyName("view")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsReadView? View { get; set; }
+
+    /// <summary>Milliseconds to wait for new events when the cursor is at the tail of history. 0 (default) returns immediately even if no events are available. Capped at 30000ms. Ephemeral events that arrive during the wait are delivered in this batch but are NOT replayable on a subsequent read (use a non-zero waitMs in your next call to capture future ephemerals as they happen). This applies to forward reads only: a backward read always returns immediately and ignores `waitMs`, because backward paging covers persisted history only while new events append at the tail (the opposite end from a backward page), so no blocking or ephemeral delivery can occur.</summary>
+    [JsonConverter(typeof(MillisecondsTimeSpanConverter))]
+    [JsonPropertyName("waitMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TimeSpan? Wait { get; set; }
+}
+
+/// <summary>Cursor, batch size, and optional long-poll/filter parameters for reading session events.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class EventLogReadRequestWithSession
+{
+    /// <summary>Optional non-empty list of subagent identifiers. When provided, only events owned by one of these agents are returned; ownership recognizes the event envelope's agentId plus legacy data.agentId and data.parentToolCallId markers. This filter takes precedence over agentScope.</summary>
+    [JsonPropertyName("agentIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IList<string>? AgentIds { get; set; }
+
+    /// <summary>Agent-scope filter: 'primary' returns only main-agent events plus events whose type starts with 'subagent.' (matching the typed-subscription default behavior); 'all' returns events from all agents (matching wildcard-subscription behavior). Default is 'all' to preserve wildcard semantics for catch-up callers.</summary>
+    [JsonPropertyName("agentScope")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsAgentScope? AgentScope { get; set; }
+
+    /// <summary>How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonPropertyName("binaryReferences")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EventsBinaryReferences? BinaryReferences { get; set; }
 
     /// <summary>Opaque cursor returned by a previous read in the same view. Omit on the first call to start from the beginning of the selected view.</summary>
     [JsonPropertyName("cursor")]
@@ -52236,6 +52520,45 @@ internal sealed class UIHandlePendingElicitationRequest
     public string SessionId { get; set; } = string.Empty;
 }
 
+/// <summary>Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionUiHandlePendingFusionFeedbackRequest
+{
+    /// <summary>Optional nonempty written detail, accepted only with a negative rating.</summary>
+    [JsonPropertyName("detail")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Detail { get; set; }
+
+    /// <summary>Runtime-owned identity from the session's live feedback request.</summary>
+    [JsonPropertyName("requestId")]
+    public string RequestId { get; set; } = string.Empty;
+
+    /// <summary>Positive or negative rating; ignoring the invitation is not a response.</summary>
+    [JsonPropertyName("response")]
+    public FusionFeedbackResponse Response { get; set; }
+
+    /// <summary>Target session identifier.</summary>
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = string.Empty;
+}
+
+/// <summary>Add written detail once to an already accepted negative Fusion rating.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class SessionUiSubmitFusionFeedbackDetailRequest
+{
+    /// <summary>Nonempty user-authored detail, accepted only once.</summary>
+    [JsonPropertyName("detail")]
+    public string Detail { get; set; } = string.Empty;
+
+    /// <summary>Runtime-owned identity of the negatively rated request in this session.</summary>
+    [JsonPropertyName("requestId")]
+    public string RequestId { get; set; } = string.Empty;
+
+    /// <summary>Target session identifier.</summary>
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = string.Empty;
+}
+
 /// <summary>Indicates whether the pending UI request was resolved by this call.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class UIHandlePendingResult
@@ -58091,6 +58414,11 @@ internal sealed class PrAutoStatusResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? HeadSha { get; set; }
 
+    /// <summary>Configured user prompt or extra instructions for the active controller, when provided.</summary>
+    [JsonPropertyName("instructions")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Instructions { get; set; }
+
     /// <summary>Pull request number, when configured.</summary>
     [JsonPropertyName("number")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -58178,10 +58506,25 @@ internal sealed class PrAutoStopResult
     public bool Stopped { get; set; }
 }
 
-/// <summary>Identifies the target session.</summary>
+/// <summary>Stop the session's runtime-owned pull request automation controller.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
-internal sealed class SessionPrAutoStopRequest
+internal sealed class PrAutoStopRequest
 {
+    /// <summary>Optional target goal that must match the active controller for stop to detach it.</summary>
+    [JsonPropertyName("expectedGoal")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PrAutoGoal? ExpectedGoal { get; set; }
+}
+
+/// <summary>Stop the session's runtime-owned pull request automation controller.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class PrAutoStopRequestWithSession
+{
+    /// <summary>Optional target goal that must match the active controller for stop to detach it.</summary>
+    [JsonPropertyName("expectedGoal")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PrAutoGoal? ExpectedGoal { get; set; }
+
     /// <summary>Target session identifier.</summary>
     [JsonPropertyName("sessionId")]
     public string SessionId { get; set; } = string.Empty;
@@ -65589,6 +65932,69 @@ public readonly struct EventsCursorStatus : IEquatable<EventsCursorStatus>
 }
 
 
+/// <summary>How a history read presents binary data that persisted events store once on a private asset record and reference by assetId: tool.execution_complete and hook binaryResultsForLlm entries, and user.message blob attachments.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct EventsBinaryReferences : IEquatable<EventsBinaryReferences>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="EventsBinaryReferences"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="EventsBinaryReferences"/>.</param>
+    [JsonConstructor]
+    public EventsBinaryReferences(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="EventsBinaryReferences"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Replace each reference with its inline base64 data (default).</summary>
+    public static EventsBinaryReferences Resolve { get; } = new("resolve");
+
+    /// <summary>Return each reference with its assetId, mimeType and byteLength but without data, and without loading the asset bytes. Read the bytes with sessions.readBinaryAsset.</summary>
+    public static EventsBinaryReferences Keep { get; } = new("keep");
+
+    /// <summary>Returns a value indicating whether two <see cref="EventsBinaryReferences"/> instances are equivalent.</summary>
+    public static bool operator ==(EventsBinaryReferences left, EventsBinaryReferences right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="EventsBinaryReferences"/> instances are not equivalent.</summary>
+    public static bool operator !=(EventsBinaryReferences left, EventsBinaryReferences right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is EventsBinaryReferences other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(EventsBinaryReferences other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{EventsBinaryReferences}"/> for serializing <see cref="EventsBinaryReferences"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<EventsBinaryReferences>
+    {
+        /// <inheritdoc />
+        public override EventsBinaryReferences Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, EventsBinaryReferences value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(EventsBinaryReferences));
+        }
+    }
+}
+
+
 /// <summary>Direction to page through the session's persisted event history. 'forward' pages from the cursor toward newer events; 'backward' returns the newest window first (tail-first) and pages toward older events. Events within a returned batch are always chronological (oldest-to-newest), even for a backward read.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 [JsonConverter(typeof(Converter))]
@@ -65647,6 +66053,69 @@ public readonly struct EventsReadDirection : IEquatable<EventsReadDirection>
         public override void Write(Utf8JsonWriter writer, EventsReadDirection value, JsonSerializerOptions options)
         {
             GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(EventsReadDirection));
+        }
+    }
+}
+
+
+/// <summary>Binary asset type discriminator.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct SessionsBinaryAssetType : IEquatable<SessionsBinaryAssetType>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="SessionsBinaryAssetType"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="SessionsBinaryAssetType"/>.</param>
+    [JsonConstructor]
+    public SessionsBinaryAssetType(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="SessionsBinaryAssetType"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>An image.</summary>
+    public static SessionsBinaryAssetType Image { get; } = new("image");
+
+    /// <summary>Other binary data.</summary>
+    public static SessionsBinaryAssetType Resource { get; } = new("resource");
+
+    /// <summary>Returns a value indicating whether two <see cref="SessionsBinaryAssetType"/> instances are equivalent.</summary>
+    public static bool operator ==(SessionsBinaryAssetType left, SessionsBinaryAssetType right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="SessionsBinaryAssetType"/> instances are not equivalent.</summary>
+    public static bool operator !=(SessionsBinaryAssetType left, SessionsBinaryAssetType right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SessionsBinaryAssetType other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(SessionsBinaryAssetType other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{SessionsBinaryAssetType}"/> for serializing <see cref="SessionsBinaryAssetType"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<SessionsBinaryAssetType>
+    {
+        /// <inheritdoc />
+        public override SessionsBinaryAssetType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, SessionsBinaryAssetType value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(SessionsBinaryAssetType));
         }
     }
 }
@@ -76218,6 +76687,69 @@ public readonly struct SendMessageLifetime : IEquatable<SendMessageLifetime>
 }
 
 
+/// <summary>Where a host instruction is placed relative to the conversation before its batch.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct SendMessagePosition : IEquatable<SendMessagePosition>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="SendMessagePosition"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="SendMessagePosition"/>.</param>
+    [JsonConstructor]
+    public SendMessagePosition(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="SendMessagePosition"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Before the existing conversation, after the runtime system prefix. Requires turn lifetime.</summary>
+    public static SendMessagePosition Start { get; } = new("start");
+
+    /// <summary>In the appended portion, in submitted batch order.</summary>
+    public static SendMessagePosition End { get; } = new("end");
+
+    /// <summary>Returns a value indicating whether two <see cref="SendMessagePosition"/> instances are equivalent.</summary>
+    public static bool operator ==(SendMessagePosition left, SendMessagePosition right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="SendMessagePosition"/> instances are not equivalent.</summary>
+    public static bool operator !=(SendMessagePosition left, SendMessagePosition right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SendMessagePosition other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(SendMessagePosition other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{SendMessagePosition}"/> for serializing <see cref="SendMessagePosition"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<SendMessagePosition>
+    {
+        /// <inheritdoc />
+        public override SendMessagePosition Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, SendMessagePosition value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(SendMessagePosition));
+        }
+    }
+}
+
+
 /// <summary>Model-facing role of a message in a `session.sendMessages` batch.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 [JsonConverter(typeof(Converter))]
@@ -85198,6 +85730,9 @@ public readonly struct PrAutoGoal : IEquatable<PrAutoGoal>
     /// <summary>Drive the pull request to green and merge it once all requirements pass.</summary>
     public static PrAutoGoal Merge { get; } = new("merge");
 
+    /// <summary>Watch the pull request for authoritative state changes and run a custom prompt or skill.</summary>
+    public static PrAutoGoal Changed { get; } = new("changed");
+
     /// <summary>Returns a value indicating whether two <see cref="PrAutoGoal"/> instances are equivalent.</summary>
     public static bool operator ==(PrAutoGoal left, PrAutoGoal right) => left.Equals(right);
 
@@ -88538,6 +89073,19 @@ public sealed class ServerSessionsApi
         return await CopilotClient.InvokeRpcAsync<SessionsGetMetadataResult>(_rpc, "sessions.getMetadata", [request], cancellationToken);
     }
 
+    /// <summary>Lists persisted local sessions with optional exact working-directory, repository, detached-session, and result-limit pushdown. Hydrates disk-backed session metadata lazily in newest-modified, ascending-ID order until the limit is satisfied.</summary>
+    /// <param name="limit">Maximum number of matching local sessions to return, ordered newest modified time first with ascending session ID tie-breaking.</param>
+    /// <param name="cwd">Exact working directory filter, compared after lexical path normalization (case-insensitively on Windows).</param>
+    /// <param name="repository">Repository filter (`owner/repo`), matched ASCII case-insensitively.</param>
+    /// <param name="includeDetached">Whether to include detached sessions. Defaults to `false` when omitted.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>Sessions matching the filter, ordered most-recently-modified first.</returns>
+    internal async Task<SessionList> ListLocalAsync(long? limit = null, string? cwd = null, string? repository = null, bool? includeDetached = null, CancellationToken cancellationToken = default)
+    {
+        var request = new SessionsListLocalRequest { Limit = limit, Cwd = cwd, Repository = repository, IncludeDetached = includeDetached };
+        return await CopilotClient.InvokeRpcAsync<SessionList>(_rpc, "sessions.listLocal", [request], cancellationToken);
+    }
+
     /// <summary>Lists one step of the signed-in user's Mission Control tasks, including archived tasks, as remote session metadata. Each step follows the task list's `Link: rel="next"` header (falling back to the next page number when there is none) for up to one active and one archived page, and returns a continuation for the next step. HTTP failures are reported in `failure` rather than as an RPC error so callers keep the status, payload and `retryAfterMs`.</summary>
     /// <param name="maxRecords">Most raw Mission Control records this step may accept, before deduplication or filtering. Pass the listing's remaining record budget: when a step has to drop records from a page to fit, it ends the listing and returns no continuation, because resuming would skip them.</param>
     /// <param name="continuation">Opaque continuation from the previous step's result. Omit to start a listing. Continuations are only valid in the runtime process that returned them.</param>
@@ -88564,7 +89112,7 @@ public sealed class ServerSessionsApi
         return await CopilotClient.InvokeRpcAsync<IList<SessionsClientMetadataEntry>>(_rpc, "sessions.getClientMetadata", [request], cancellationToken);
     }
 
-    /// <summary>Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.</summary>
+    /// <summary>Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private, and binaryReferences 'keep' omits them because the response's images stay referenced by the tool.execution_complete that follows it. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.</summary>
     /// <param name="sessionId">Session ID whose persisted event journal should be read.</param>
     /// <param name="cursor">Opaque, process-local, single-use cursor returned by the previous persisted-event read. Omit on the first call and issue continuations sequentially; reusing the same cursor returns an expired terminal page.</param>
     /// <param name="max">Maximum number of independently returnable events in this batch (1–1000, default 200). A recorded built-in ask_user response, its direct durable session.binary_asset children, and intervening ancestry-transparent receipts stay in one chronological reconstruction unit, so this count and the soft 1 MiB serialized event-array budget may be exceeded when that unit is the page's first item. Other pages may contain fewer events to preserve the unit or stay within the byte budget; one other oversized event is returned alone to guarantee progress.</param>
@@ -88577,6 +89125,31 @@ public sealed class ServerSessionsApi
 
         var request = new SessionsReadPersistedEventsRequest { SessionId = sessionId, Cursor = cursor, Max = max, Direction = direction };
         return await CopilotClient.InvokeRpcAsync<EventsReadResult>(_rpc, "sessions.readPersistedEvents", [request], cancellationToken);
+    }
+
+    /// <summary>Reads a page of durable events directly from a local session's persisted journal without creating, resuming, or activating the session. The first read pins the currently opened journal generation and its byte-length boundary; opaque cursor continuations remain on that generation across runtime-owned compaction, truncation, and rewrite operations, which replace the live path atomically, and events appended after the boundary are excluded. For cold hydration, await the first successful page before activation and establish lossless live-event buffering before resume; merge subsequent live events by ID, preserving persisted order and letting live payloads win. Continuations are process-local, single-use capabilities bound to the originating session and storage context and must be paged sequentially; concurrent or repeated use of the same cursor expires that duplicate read rather than reading the generation twice. A complete snapshot has cursorStatus 'ok' and hasMore false. Snapshots expire after five idle minutes, with at most eight retained per process and idle-only eviction under pressure; completion and cancelled-worker exit release their handles. No transcript copy is created, but retained handles may keep replaced files' disk blocks alive until release. A recorded built-in ask_user response, its direct durable session.binary_asset children, and any intervening ancestry-transparent receipts are returned as one chronological reconstruction unit; the children are otherwise private, and binaryReferences 'keep' omits them because the response's images stay referenced by the tool.execution_complete that follows it. When that unit is the page's first item it may exceed the requested event count or soft 1 MiB serialized event-array budget so the response is never exposed without its image records, but a later unit is deferred after the budget is exhausted. One other oversized event is returned alone to guarantee progress. Working memory also includes a record/lookahead and asset resolution; resolving the first binary reference may scan the full pinned generation to build a bounded offset index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is evicted, is cancelled before a continuation is established, or becomes unreadable after an observable unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an empty terminal page and never falls back to a different generation. A missing or initially unreadable journal is an RPC error. Persisted history excludes ephemeral events and may omit payloads that are reconstructed only for an active session; use the active session event stream for post-resume live events.</summary>
+    /// <param name="request">Pagination options for reading an inactive or active local session's persisted event journal.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>Batch of session events returned by a read, with cursor and continuation metadata.</returns>
+    public async Task<EventsReadResult> ReadPersistedEventsAsync(SessionsReadPersistedEventsRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.SessionId);
+        return await CopilotClient.InvokeRpcAsync<EventsReadResult>(_rpc, "sessions.readPersistedEvents", [request], cancellationToken);
+    }
+
+    /// <summary>Reads one binary asset that a local session's history references by assetId, such as a reference returned by session.eventLog.read or sessions.readPersistedEvents with binaryReferences 'keep', without creating, resuming, or activating the session. An active session answers from its asset registry and stored history; otherwise, or when the active session cannot answer, the runtime reads the persisted journal, including archived predecessor journals that still exist and checkpoint copies that outlived a deleted predecessor. The result omits the asset when the history holds no usable record with this id. A missing or unreadable journal is an RPC error, like sessions.readPersistedEvents. An inactive read may scan the whole persisted history. It opens the journal from the same limited pool as sessions.readPersistedEvents snapshots, but never evicts an idle snapshot to do so: when the pool is full it fails with the same capacity error, and the caller can retry after an active read finishes or an idle snapshot expires.</summary>
+    /// <param name="sessionId">Session ID whose history holds the asset.</param>
+    /// <param name="assetId">Asset id exactly as a reference returned by a history read with binaryReferences 'keep' carries it: 'sha256:' followed by 64 lowercase hexadecimal digits, prefixed by 'image-edit:' for the preview of an image attached for editing.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>The requested binary asset, when the session's history holds a usable copy of it.</returns>
+    public async Task<SessionsReadBinaryAssetResult> ReadBinaryAssetAsync(string sessionId, string assetId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(assetId);
+
+        var request = new SessionsReadBinaryAssetRequest { SessionId = sessionId, AssetId = assetId };
+        return await CopilotClient.InvokeRpcAsync<SessionsReadBinaryAssetResult>(_rpc, "sessions.readBinaryAsset", [request], cancellationToken);
     }
 
     /// <summary>Lists recent local session IDs that contain user-visible history, omitting housekeeping-only sessions.</summary>
@@ -94833,14 +95406,15 @@ public sealed class ServerCloudTasksApi
     /// <param name="authContextId">Selects which stored credential to resolve when the host holds more than one. Omit it to resolve the default for the supplied `authInfo`.</param>
     /// <param name="repositoryOwner">Account or organization owning the repository the task runs against. Supply it together with `repositoryName`.</param>
     /// <param name="repositoryName">Name of the repository the task runs against. Supply it together with `repositoryOwner`.</param>
+    /// <param name="multiplayer">Creates an organization-owned, unlisted multiplayer task when true.</param>
     /// <param name="owner">Account the task is created for when it is not tied to a repository. Supply it only when `repositoryOwner` and `repositoryName` are omitted.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>The outcome of starting a cloud task. A rejected request and a failed one are reported separately: `reason` and `message` describe a request the service declined, while `statusCode` and `errorMessage` describe the HTTP call itself and appear only when one was actually made.</returns>
-    internal async Task<CloudTasksCreateResult> CreateAsync(object? authInfo, string integrationId, string? baseUrl = null, string? authContextId = null, string? repositoryOwner = null, string? repositoryName = null, string? owner = null, CancellationToken cancellationToken = default)
+    internal async Task<CloudTasksCreateResult> CreateAsync(object? authInfo, string integrationId, string? baseUrl = null, string? authContextId = null, string? repositoryOwner = null, string? repositoryName = null, bool? multiplayer = null, string? owner = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(integrationId);
 
-        var request = new CloudTasksCreateParams { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo) ?? JsonElement.Parse("null"), IntegrationId = integrationId, BaseUrl = baseUrl, AuthContextId = authContextId, RepositoryOwner = repositoryOwner, RepositoryName = repositoryName, Owner = owner };
+        var request = new CloudTasksCreateParams { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo) ?? JsonElement.Parse("null"), IntegrationId = integrationId, BaseUrl = baseUrl, AuthContextId = authContextId, RepositoryOwner = repositoryOwner, RepositoryName = repositoryName, Multiplayer = multiplayer, Owner = owner };
         return await CopilotClient.InvokeRpcAsync<CloudTasksCreateResult>(_rpc, "cloudTasks.create", [request], cancellationToken);
     }
 
@@ -94873,14 +95447,15 @@ public sealed class ServerCloudTasksApi
     /// <param name="authContextId">Retained credential context for the account, when supplied by the host.</param>
     /// <param name="page">Positive numbered page to fetch; cannot be combined with allPages.</param>
     /// <param name="maxRecords">Maximum raw records to read before filtering and deduplication.</param>
+    /// <param name="joined">List the multiplayer tasks the user created or joined instead of the tasks they own.</param>
     /// <param name="debugGithubApiUrl">GitHub repository-enrichment endpoint override.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Remote task metadata and pagination, including structured HTTP or partial-archive failures.</returns>
-    internal async Task<CloudTasksListResult> ListAsync(object? authInfo, string integrationId, bool includeArchived, double limit, bool allPages, bool taskCatalog, double timeoutMs, string? authContextId = null, long? page = null, long? maxRecords = null, string? debugGithubApiUrl = null, CancellationToken cancellationToken = default)
+    internal async Task<CloudTasksListResult> ListAsync(object? authInfo, string integrationId, bool includeArchived, double limit, bool allPages, bool taskCatalog, double timeoutMs, string? authContextId = null, long? page = null, long? maxRecords = null, bool? joined = null, string? debugGithubApiUrl = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(integrationId);
 
-        var request = new CloudTasksListRequest { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo) ?? JsonElement.Parse("null"), IntegrationId = integrationId, IncludeArchived = includeArchived, Limit = limit, AllPages = allPages, TaskCatalog = taskCatalog, TimeoutMs = timeoutMs, AuthContextId = authContextId, Page = page, MaxRecords = maxRecords, DebugGitHubApiUrl = debugGithubApiUrl };
+        var request = new CloudTasksListRequest { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo) ?? JsonElement.Parse("null"), IntegrationId = integrationId, IncludeArchived = includeArchived, Limit = limit, AllPages = allPages, TaskCatalog = taskCatalog, TimeoutMs = timeoutMs, AuthContextId = authContextId, Page = page, MaxRecords = maxRecords, Joined = joined, DebugGitHubApiUrl = debugGithubApiUrl };
         return await CopilotClient.InvokeRpcAsync<CloudTasksListResult>(_rpc, "cloudTasks.list", [request], cancellationToken);
     }
 
@@ -94919,6 +95494,25 @@ public sealed class ServerCloudTasksApi
 
         var request = new CloudTasksGetSessionParams { AuthInfo = authInfo, IntegrationId = integrationId, SessionId = sessionId, AuthContextId = authContextId, CredentialSessionId = credentialSessionId };
         return await CopilotClient.InvokeRpcAsync<CloudTasksGetResult>(_rpc, "cloudTasks.getSession", [request], cancellationToken);
+    }
+
+    /// <summary>Checks whether a GitHub repository can host a multiplayer cloud task. The runtime resolves the repository's numeric GitHub id and asks Mission Control under the supplied credential, so no raw token crosses the SDK boundary and a repository the user cannot see is reported as `repository_required`. `baseUrl` is the host-selected Mission Control endpoint, including any configured staging override. Read `repositoryFound` first, then `ok`; a failed Mission Control request carries `statusCode` and `errorMessage`, while a successful one carries `eligible` and an optional service-provided `reason`.</summary>
+    /// <param name="authInfo">The credential the repository lookup and Mission Control request use, carried opaquely so no raw token crosses the SDK boundary.</param>
+    /// <param name="integrationId">Name of the embedding client, reported to Mission Control.</param>
+    /// <param name="repositoryOwner">GitHub repository owner.</param>
+    /// <param name="repositoryName">GitHub repository name.</param>
+    /// <param name="authContextId">Selects which stored credential to resolve when the host holds more than one.</param>
+    /// <param name="baseUrl">Optional Mission Control base URL override. When omitted, the runtime selects the credential owner's route, including any configured staging override.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.</returns>
+    internal async Task<CloudTasksGetMultiplayerEligibilityResult> GetMultiplayerEligibilityAsync(object? authInfo, string integrationId, string repositoryOwner, string repositoryName, string? authContextId = null, string? baseUrl = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(integrationId);
+        ArgumentNullException.ThrowIfNull(repositoryOwner);
+        ArgumentNullException.ThrowIfNull(repositoryName);
+
+        var request = new CloudTasksGetMultiplayerEligibilityParams { AuthInfo = CopilotClient.ToJsonElementForWire(authInfo) ?? JsonElement.Parse("null"), IntegrationId = integrationId, RepositoryOwner = repositoryOwner, RepositoryName = repositoryName, AuthContextId = authContextId, BaseUrl = baseUrl };
+        return await CopilotClient.InvokeRpcAsync<CloudTasksGetMultiplayerEligibilityResult>(_rpc, "cloudTasks.getMultiplayerEligibility", [request], cancellationToken);
     }
 
     /// <summary>Reads the logs a cloud coding-agent session produced, from Mission Control through GitHub's API gateway. Answered above any session, for the same reason as `cloudTasks.get`: the session being asked about runs remotely and has no local counterpart. Read `resolved` first. It is false when no Copilot API URL could be resolved for the credential, which is a different outcome from a request that was made and failed, and a caller that treats the two alike will report a transport error for an account that simply has no API endpoint. When `resolved` is true, `debugMessages` carries the diagnostics the fetch produced and should be logged whatever the outcome, `errorString` reports a retrieval fault, and only then do `ok` and `statusCode` describe the HTTP result.</summary>
@@ -95775,7 +96369,7 @@ public sealed class SessionRpc
     }
 
     /// <summary>Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions are stored in history unless their `lifetime` is `turn`, which limits them to the turn the batch starts. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.</summary>
-    /// <param name="messages">Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</param>
+    /// <param name="messages">Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</param>
     /// <param name="mode">How to deliver the messages. `enqueue` (default) appends to the message queue. `immediate` interjects during an in-progress turn.</param>
     /// <param name="prepend">If true, adds the messages to the front of the queue instead of the end.</param>
     /// <param name="agentMode">The UI mode the agent was in when these messages were sent. Defaults to the session's current mode.</param>
@@ -97597,6 +98191,7 @@ public sealed class McpOauthApi
     /// <param name="clientIdMetadataUrl">Client metadata document URL. Omission uses the session identity.</param>
     /// <param name="callbackSuccessMessage">Text displayed after a successful loopback callback.</param>
     /// <param name="redirectPort">Fixed callback port. A busy port fails without fallback.</param>
+    /// <param name="redirectPath">Custom callback path for the OAuth loopback redirect URI.</param>
     /// <param name="skipCachedAccessToken">Reject the cached access token but permit a refresh grant.</param>
     /// <param name="includeExistingTokenScopes">Preserve previously granted scopes during additional consent.</param>
     /// <param name="preservePendingFlowReplacementFlags">Preserve replacement policy when another pending flow owns consent.</param>
@@ -97605,13 +98200,13 @@ public sealed class McpOauthApi
     /// <param name="serverName">Configured MCP server name, shown in the account broker's sign-in window title.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Token projection for the existing host-delegated provider.</returns>
-    internal async Task<SessionMcpOauthAuthenticateResult> AuthenticateAsync(string flowId, string serverUrl, bool? sessionless = null, McpOauthFlowStore? store = null, string? sandboxProxy = null, McpOauthFlowStaticClientConfig? staticClientConfig = null, string? configuredScope = null, bool? forceReauth = null, bool? browserless = null, bool? forceDeviceCode = null, bool? skipBrowserOpen = null, long? authorizationTimeoutMs = null, long? deviceCodePollIntervalMs = null, long? deviceCodeOfferTimeoutMs = null, string? clientName = null, string? clientIdMetadataUrl = null, string? callbackSuccessMessage = null, long? redirectPort = null, bool? skipCachedAccessToken = null, bool? includeExistingTokenScopes = null, bool? preservePendingFlowReplacementFlags = null, McpOauthWWWAuthenticateParams? wwwAuthenticateParams = null, string? resourceMetadata = null, string? serverName = null, CancellationToken cancellationToken = default)
+    internal async Task<SessionMcpOauthAuthenticateResult> AuthenticateAsync(string flowId, string serverUrl, bool? sessionless = null, McpOauthFlowStore? store = null, string? sandboxProxy = null, McpOauthFlowStaticClientConfig? staticClientConfig = null, string? configuredScope = null, bool? forceReauth = null, bool? browserless = null, bool? forceDeviceCode = null, bool? skipBrowserOpen = null, long? authorizationTimeoutMs = null, long? deviceCodePollIntervalMs = null, long? deviceCodeOfferTimeoutMs = null, string? clientName = null, string? clientIdMetadataUrl = null, string? callbackSuccessMessage = null, long? redirectPort = null, string? redirectPath = null, bool? skipCachedAccessToken = null, bool? includeExistingTokenScopes = null, bool? preservePendingFlowReplacementFlags = null, McpOauthWWWAuthenticateParams? wwwAuthenticateParams = null, string? resourceMetadata = null, string? serverName = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(flowId);
         ArgumentNullException.ThrowIfNull(serverUrl);
         _session.ThrowIfDisposed();
 
-        var request = new SessionMcpOauthAuthenticateRequest { SessionId = _session.SessionId, FlowId = flowId, ServerUrl = serverUrl, Sessionless = sessionless, Store = store, SandboxProxy = sandboxProxy, StaticClientConfig = staticClientConfig, ConfiguredScope = configuredScope, ForceReauth = forceReauth, Browserless = browserless, ForceDeviceCode = forceDeviceCode, SkipBrowserOpen = skipBrowserOpen, AuthorizationTimeoutMs = authorizationTimeoutMs, DeviceCodePollIntervalMs = deviceCodePollIntervalMs, DeviceCodeOfferTimeoutMs = deviceCodeOfferTimeoutMs, ClientName = clientName, ClientIdMetadataUrl = clientIdMetadataUrl, CallbackSuccessMessage = callbackSuccessMessage, RedirectPort = redirectPort, SkipCachedAccessToken = skipCachedAccessToken, IncludeExistingTokenScopes = includeExistingTokenScopes, PreservePendingFlowReplacementFlags = preservePendingFlowReplacementFlags, WwwAuthenticateParams = wwwAuthenticateParams, ResourceMetadata = resourceMetadata, ServerName = serverName };
+        var request = new SessionMcpOauthAuthenticateRequest { SessionId = _session.SessionId, FlowId = flowId, ServerUrl = serverUrl, Sessionless = sessionless, Store = store, SandboxProxy = sandboxProxy, StaticClientConfig = staticClientConfig, ConfiguredScope = configuredScope, ForceReauth = forceReauth, Browserless = browserless, ForceDeviceCode = forceDeviceCode, SkipBrowserOpen = skipBrowserOpen, AuthorizationTimeoutMs = authorizationTimeoutMs, DeviceCodePollIntervalMs = deviceCodePollIntervalMs, DeviceCodeOfferTimeoutMs = deviceCodeOfferTimeoutMs, ClientName = clientName, ClientIdMetadataUrl = clientIdMetadataUrl, CallbackSuccessMessage = callbackSuccessMessage, RedirectPort = redirectPort, RedirectPath = redirectPath, SkipCachedAccessToken = skipCachedAccessToken, IncludeExistingTokenScopes = includeExistingTokenScopes, PreservePendingFlowReplacementFlags = preservePendingFlowReplacementFlags, WwwAuthenticateParams = wwwAuthenticateParams, ResourceMetadata = resourceMetadata, ServerName = serverName };
         return await CopilotClient.InvokeRpcAsync<SessionMcpOauthAuthenticateResult>(_session.Rpc, "session.mcp.oauth.authenticate", [request], cancellationToken);
     }
 
@@ -98058,8 +98653,20 @@ public sealed class EventLogApi
     {
         _session.ThrowIfDisposed();
 
-        var request = new EventLogReadRequest { SessionId = _session.SessionId, Cursor = cursor, View = view, Max = max, Wait = waitMs, Types = CopilotClient.ToJsonElementForWire(types), AgentScope = agentScope, AgentIds = agentIds, Direction = direction, IncludeEphemeral = includeEphemeral };
+        var request = new EventLogReadRequestWithSession { SessionId = _session.SessionId, Cursor = cursor, View = view, Max = max, Wait = waitMs, Types = CopilotClient.ToJsonElementForWire(types), AgentScope = agentScope, AgentIds = agentIds, Direction = direction, IncludeEphemeral = includeEphemeral };
         return await CopilotClient.InvokeRpcAsync<EventsReadResult>(_session.Rpc, "session.eventLog.read", [request], cancellationToken);
+    }
+
+    /// <summary>Reads a batch of session events from a cursor, optionally waiting for new events. Supports tail-first reads via `direction: backward`.</summary>
+    /// <param name="request">Cursor, batch size, and optional long-poll/filter parameters for reading session events.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>Batch of session events returned by a read, with cursor and continuation metadata.</returns>
+    public async Task<EventsReadResult> ReadWithOptionsAsync(EventLogReadRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        _session.ThrowIfDisposed();
+        var wireRequest = new EventLogReadRequestWithSession { SessionId = _session.SessionId, Cursor = request.Cursor, View = request.View, Max = request.Max, Wait = request.Wait, Types = request.Types, AgentScope = request.AgentScope, AgentIds = request.AgentIds, Direction = request.Direction, IncludeEphemeral = request.IncludeEphemeral, BinaryReferences = request.BinaryReferences };
+        return await CopilotClient.InvokeRpcAsync<EventsReadResult>(_session.Rpc, "session.eventLog.read", [wireRequest], cancellationToken);
     }
 
     /// <summary>Returns a snapshot of the current tail cursor without consuming events.</summary>
@@ -101774,6 +102381,34 @@ public sealed class UiApi
         return await CopilotClient.InvokeRpcAsync<UIElicitationResult>(_session.Rpc, "session.ui.handlePendingElicitation", [request], cancellationToken);
     }
 
+    /// <summary>Records one positive or negative rating for a live Fusion feedback request in this session. Optional nonempty written detail is accepted only with a negative rating. Unknown, invalid, cross-session, and duplicate submissions return RPC errors. Returns null on success.</summary>
+    /// <param name="requestId">Runtime-owned identity from the session's live feedback request.</param>
+    /// <param name="response">Positive or negative rating; ignoring the invitation is not a response.</param>
+    /// <param name="detail">Optional nonempty written detail, accepted only with a negative rating.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    public async Task HandlePendingFusionFeedbackAsync(string requestId, FusionFeedbackResponse response, string? detail = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requestId);
+        _session.ThrowIfDisposed();
+
+        var request = new SessionUiHandlePendingFusionFeedbackRequest { SessionId = _session.SessionId, RequestId = requestId, Response = response, Detail = detail };
+        await CopilotClient.InvokeRpcAsync(_session.Rpc, "session.ui.handlePendingFusionFeedback", [request], cancellationToken);
+    }
+
+    /// <summary>Adds nonempty written detail once to an already accepted negative Fusion rating in this session. Unknown, invalid, cross-session, premature, and duplicate submissions return RPC errors. Returns null on success.</summary>
+    /// <param name="requestId">Runtime-owned identity of the negatively rated request in this session.</param>
+    /// <param name="detail">Nonempty user-authored detail, accepted only once.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    public async Task SubmitFusionFeedbackDetailAsync(string requestId, string detail, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requestId);
+        ArgumentNullException.ThrowIfNull(detail);
+        _session.ThrowIfDisposed();
+
+        var request = new SessionUiSubmitFusionFeedbackDetailRequest { SessionId = _session.SessionId, RequestId = requestId, Detail = detail };
+        await CopilotClient.InvokeRpcAsync(_session.Rpc, "session.ui.submitFusionFeedbackDetail", [request], cancellationToken);
+    }
+
     /// <summary>Resolves a pending elicitation request after direct interaction in the trusted in-process client or authenticated owning host. Only a response to the built-in ask_user tool becomes trusted human evidence; a decline or dismissal records the person's refusal, which grants nothing.</summary>
     /// <param name="requestId">The unique request ID from the elicitation.requested event.</param>
     /// <param name="result">The elicitation response (accept with form values, decline, or cancel).</param>
@@ -103703,14 +104338,15 @@ internal sealed class PrAutoApi
     }
 
     /// <summary>Stops the session's runtime-owned pull request automation controller.</summary>
+    /// <param name="request">Stop the session's runtime-owned pull request automation controller.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Result of stopping the session's runtime-owned pull request automation controller.</returns>
-    internal async Task<PrAutoStopResult> StopAsync(CancellationToken cancellationToken = default)
+    internal async Task<PrAutoStopResult> StopAsync(PrAutoStopRequest? request = null, CancellationToken cancellationToken = default)
     {
         _session.ThrowIfDisposed();
 
-        var request = new SessionPrAutoStopRequest { SessionId = _session.SessionId };
-        return await CopilotClient.InvokeRpcAsync<PrAutoStopResult>(_session.Rpc, "session.prAuto.stop", [request], cancellationToken);
+        var rpcRequest = new PrAutoStopRequestWithSession { SessionId = _session.SessionId, ExpectedGoal = request?.ExpectedGoal };
+        return await CopilotClient.InvokeRpcAsync<PrAutoStopResult>(_session.Rpc, "session.prAuto.stop", [rpcRequest], cancellationToken);
     }
 }
 
@@ -104606,6 +105242,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(Microsoft.Copilot.FusionAttribution), TypeInfoPropertyName = "SessionEventsFusionAttribution")]
 [JsonSerializable(typeof(Microsoft.Copilot.FusionConversationScope), TypeInfoPropertyName = "SessionEventsFusionConversationScope")]
 [JsonSerializable(typeof(Microsoft.Copilot.FusionCritic), TypeInfoPropertyName = "SessionEventsFusionCritic")]
+[JsonSerializable(typeof(Microsoft.Copilot.FusionFeedbackReason), TypeInfoPropertyName = "SessionEventsFusionFeedbackReason")]
+[JsonSerializable(typeof(Microsoft.Copilot.FusionFeedbackResponse), TypeInfoPropertyName = "SessionEventsFusionFeedbackResponse")]
 [JsonSerializable(typeof(Microsoft.Copilot.FusionFollowUpAction), TypeInfoPropertyName = "SessionEventsFusionFollowUpAction")]
 [JsonSerializable(typeof(Microsoft.Copilot.FusionFollowUpRecommendation), TypeInfoPropertyName = "SessionEventsFusionFollowUpRecommendation")]
 [JsonSerializable(typeof(Microsoft.Copilot.FusionPattern), TypeInfoPropertyName = "SessionEventsFusionPattern")]
@@ -105272,6 +105910,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(CloudTasksCreateResult))]
 [JsonSerializable(typeof(CloudTasksDeleteParams))]
 [JsonSerializable(typeof(CloudTasksDeleteResult))]
+[JsonSerializable(typeof(CloudTasksGetMultiplayerEligibilityParams))]
+[JsonSerializable(typeof(CloudTasksGetMultiplayerEligibilityResult))]
 [JsonSerializable(typeof(CloudTasksGetParams))]
 [JsonSerializable(typeof(CloudTasksGetResult))]
 [JsonSerializable(typeof(CloudTasksGetSessionLogsParams))]
@@ -105425,6 +106065,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(EscalateRequest))]
 [JsonSerializable(typeof(EscalateResult))]
 [JsonSerializable(typeof(EventLogReadRequest))]
+[JsonSerializable(typeof(EventLogReadRequestWithSession))]
 [JsonSerializable(typeof(EventLogReleaseInterestResult))]
 [JsonSerializable(typeof(EventLogResolveBinaryReferencesRequest))]
 [JsonSerializable(typeof(EventLogResolveBinaryReferencesResult))]
@@ -106335,6 +106976,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(PluginsUpdateRequestWithSession))]
 [JsonSerializable(typeof(PrAutoStartRequest))]
 [JsonSerializable(typeof(PrAutoStatusResult))]
+[JsonSerializable(typeof(PrAutoStopRequest))]
+[JsonSerializable(typeof(PrAutoStopRequestWithSession))]
 [JsonSerializable(typeof(PrAutoStopResult))]
 [JsonSerializable(typeof(ProcessLoginAccount))]
 [JsonSerializable(typeof(ProcessLoginContext))]
@@ -106942,7 +107585,6 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionPluginsRetryManagedRequestWithSession))]
 [JsonSerializable(typeof(SessionPluginsRetryManagedResult))]
 [JsonSerializable(typeof(SessionPrAutoStatusRequest))]
-[JsonSerializable(typeof(SessionPrAutoStopRequest))]
 [JsonSerializable(typeof(SessionProviderGetEndpointRequest))]
 [JsonSerializable(typeof(SessionProviderGetEndpointRequestWithSession))]
 [JsonSerializable(typeof(SessionProviderGetSelectedModelUsageStatusRequest))]
@@ -107041,9 +107683,11 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionToolsGetCurrentMetadataRequest))]
 [JsonSerializable(typeof(SessionToolsGetSubagentSettingsRequest))]
 [JsonSerializable(typeof(SessionToolsInitializeAndValidateRequest))]
+[JsonSerializable(typeof(SessionUiHandlePendingFusionFeedbackRequest))]
 [JsonSerializable(typeof(SessionUiRegisterDirectAutoModeSwitchHandlerRequest))]
 [JsonSerializable(typeof(SessionUiRegisterDirectAutoModeSwitchHandlerRequestWithSession))]
 [JsonSerializable(typeof(SessionUiSnapshotRequest))]
+[JsonSerializable(typeof(SessionUiSubmitFusionFeedbackDetailRequest))]
 [JsonSerializable(typeof(SessionUpdateAgentOptions))]
 [JsonSerializable(typeof(SessionUpdateEventOptions))]
 [JsonSerializable(typeof(SessionUpdateExecutionOptions))]
@@ -107075,6 +107719,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionWorkspacesListCheckpointsRequest))]
 [JsonSerializable(typeof(SessionWorkspacesListFilesRequest))]
 [JsonSerializable(typeof(SessionWorkspacesReadAutopilotObjectiveRequest))]
+[JsonSerializable(typeof(SessionsBinaryAsset))]
 [JsonSerializable(typeof(SessionsBulkDeleteRequest))]
 [JsonSerializable(typeof(SessionsCheckInUseRequest))]
 [JsonSerializable(typeof(SessionsCheckInUseResult))]
@@ -107127,6 +107772,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionsListActiveActivity))]
 [JsonSerializable(typeof(SessionsListActiveRequest))]
 [JsonSerializable(typeof(SessionsListActiveResult))]
+[JsonSerializable(typeof(SessionsListLocalRequest))]
 [JsonSerializable(typeof(SessionsListNonEmptySessionIdsRequest))]
 [JsonSerializable(typeof(SessionsListNonEmptySessionIdsResult))]
 [JsonSerializable(typeof(SessionsListRemotePageRequest))]
@@ -107137,6 +107783,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(SessionsLoadWorkspaceResult))]
 [JsonSerializable(typeof(SessionsOpenProgress))]
 [JsonSerializable(typeof(SessionsPruneOldRequest))]
+[JsonSerializable(typeof(SessionsReadBinaryAssetRequest))]
+[JsonSerializable(typeof(SessionsReadBinaryAssetResult))]
 [JsonSerializable(typeof(SessionsReadPersistedEventsRequest))]
 [JsonSerializable(typeof(SessionsReleaseLockRequest))]
 [JsonSerializable(typeof(SessionsReleaseLockResult))]

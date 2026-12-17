@@ -240,10 +240,21 @@ export interface WorkflowAgentOptions {
      * An options object also enables the sandbox. Its `network` defaults to
      * "inherit", which preserves inherited restrictions; "none" additionally
      * denies outbound and local-network access for sandboxed tools, not
-     * runtime model requests.
+     * runtime model requests. `allowTempStorage` and `allowDevToolAccess`
+     * keep, for commands the agent runs, the temp storage and writable
+     * developer-tool caches the inherited sandbox grants as the session
+     * sandbox settings of the same names do; both default to false, and
+     * neither restores a grant the inherited sandbox withholds. Built-in
+     * file tools remain confined to the working directory.
      * @internal
      */
-    sandbox?: boolean | { network?: "inherit" | "none" };
+    sandbox?:
+        | boolean
+        | {
+              network?: "inherit" | "none";
+              allowTempStorage?: boolean;
+              allowDevToolAccess?: boolean;
+          };
     /**
      * Ordinary catalog agent name, or an opaque workflow-scoped custom-agent
      * reference from the currently executing workflow's `context.agents`.

@@ -34,6 +34,9 @@ record AhpConnectionSessionOptions(
     @JsonProperty("workingDirectory") String workingDirectory,
     /** Optional project to provision before session creation. */
     @JsonProperty("project") AhpConnectionProjectOptions project,
+    /** UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+task passes its allocated root session ID, which other participants' clients bind to. */
+    @JsonProperty("sessionId") String sessionId,
     @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> $explicitNulls
 ) {
 
@@ -65,6 +68,8 @@ record AhpConnectionSessionOptions(
         private boolean $presence3;
         private AhpConnectionProjectOptions project;
         private boolean $presence4;
+        private String sessionId;
+        private boolean $presence5;
 
         /**
          * Sets the {@code provider} property.
@@ -126,6 +131,18 @@ record AhpConnectionSessionOptions(
         }
 
         /**
+         * Sets the {@code sessionId} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder sessionId(String value) {
+            this.sessionId = value;
+            this.$presence5 = true;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -137,7 +154,8 @@ record AhpConnectionSessionOptions(
             if ($presence1 && model == null) $explicitNulls.add("model");
             if ($presence3 && workingDirectory == null) $explicitNulls.add("workingDirectory");
             if ($presence4 && project == null) $explicitNulls.add("project");
-            return new AhpConnectionSessionOptions(provider, model, config, workingDirectory, project, $explicitNulls);
+            if ($presence5 && sessionId == null) $explicitNulls.add("sessionId");
+            return new AhpConnectionSessionOptions(provider, model, config, workingDirectory, project, sessionId, $explicitNulls);
         }
     }
 
@@ -149,6 +167,7 @@ record AhpConnectionSessionOptions(
         if ($explicitNulls.contains("model") && model == null) values.put("model", null);
         if ($explicitNulls.contains("workingDirectory") && workingDirectory == null) values.put("workingDirectory", null);
         if ($explicitNulls.contains("project") && project == null) values.put("project", null);
+        if ($explicitNulls.contains("sessionId") && sessionId == null) values.put("sessionId", null);
         return values;
     }
 
@@ -163,7 +182,8 @@ record AhpConnectionSessionOptions(
             if (tree.has("model") && tree.get("model").isNull()) $explicitNulls.add("model");
             if (tree.has("workingDirectory") && tree.get("workingDirectory").isNull()) $explicitNulls.add("workingDirectory");
             if (tree.has("project") && tree.get("project").isNull()) $explicitNulls.add("project");
-            return new AhpConnectionSessionOptions(readProperty(context, tree, "provider", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "model", new com.fasterxml.jackson.core.type.TypeReference<AhpConnectionModelSelection>() {}), readProperty(context, tree, "config", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}), readProperty(context, tree, "workingDirectory", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "project", new com.fasterxml.jackson.core.type.TypeReference<AhpConnectionProjectOptions>() {}), $explicitNulls);
+            if (tree.has("sessionId") && tree.get("sessionId").isNull()) $explicitNulls.add("sessionId");
+            return new AhpConnectionSessionOptions(readProperty(context, tree, "provider", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "model", new com.fasterxml.jackson.core.type.TypeReference<AhpConnectionModelSelection>() {}), readProperty(context, tree, "config", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}), readProperty(context, tree, "workingDirectory", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "project", new com.fasterxml.jackson.core.type.TypeReference<AhpConnectionProjectOptions>() {}), readProperty(context, tree, "sessionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), $explicitNulls);
         }
 
         private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -3206,6 +3206,8 @@ pub(crate) struct McpOauthAuthenticateRequest {
     pub include_existing_token_scopes: Option<bool>,
     /// Preserve replacement policy when another pending flow owns consent.
     pub preserve_pending_flow_replacement_flags: Option<bool>,
+    /// Custom callback path for the OAuth loopback redirect URI.
+    pub redirect_path: Option<String>,
     /// Fixed callback port. A busy port fails without fallback.
     pub redirect_port: Option<i64>,
     /// Raw protected-resource metadata already fetched by the host.
@@ -3231,7 +3233,7 @@ pub(crate) struct McpOauthAuthenticateRequest {
     /// Challenge captured by the host, including an empty challenge.
     pub www_authenticate_params: Option<McpOauthWWWAuthenticateParams>,
 }
-crate::record_serde::wire_record!(McpOauthAuthenticateRequest { authorization_timeout_ms: "authorizationTimeoutMs" if is_none, browserless: "browserless" if is_none, callback_success_message: "callbackSuccessMessage" if is_none, client_id_metadata_url: "clientIdMetadataUrl" if is_none, client_name: "clientName" if is_none, configured_scope: "configuredScope" if is_none, device_code_offer_timeout_ms: "deviceCodeOfferTimeoutMs" if is_none, device_code_poll_interval_ms: "deviceCodePollIntervalMs" if is_none, flow_id: "flowId", force_device_code: "forceDeviceCode" if is_none, force_reauth: "forceReauth" if is_none, include_existing_token_scopes: "includeExistingTokenScopes" if is_none, preserve_pending_flow_replacement_flags: "preservePendingFlowReplacementFlags" if is_none, redirect_port: "redirectPort" if is_none, resource_metadata: "resourceMetadata" if is_none, sandbox_proxy: "sandboxProxy" if is_none, server_name: "serverName" if is_none, server_url: "serverUrl", sessionless: "sessionless" if is_none, skip_browser_open: "skipBrowserOpen" if is_none, skip_cached_access_token: "skipCachedAccessToken" if is_none, static_client_config: "staticClientConfig" if is_none, store: "store" if is_none, www_authenticate_params: "wwwAuthenticateParams" if is_none });
+crate::record_serde::wire_record!(McpOauthAuthenticateRequest { authorization_timeout_ms: "authorizationTimeoutMs" if is_none, browserless: "browserless" if is_none, callback_success_message: "callbackSuccessMessage" if is_none, client_id_metadata_url: "clientIdMetadataUrl" if is_none, client_name: "clientName" if is_none, configured_scope: "configuredScope" if is_none, device_code_offer_timeout_ms: "deviceCodeOfferTimeoutMs" if is_none, device_code_poll_interval_ms: "deviceCodePollIntervalMs" if is_none, flow_id: "flowId", force_device_code: "forceDeviceCode" if is_none, force_reauth: "forceReauth" if is_none, include_existing_token_scopes: "includeExistingTokenScopes" if is_none, preserve_pending_flow_replacement_flags: "preservePendingFlowReplacementFlags" if is_none, redirect_path: "redirectPath" if is_none, redirect_port: "redirectPort" if is_none, resource_metadata: "resourceMetadata" if is_none, sandbox_proxy: "sandboxProxy" if is_none, server_name: "serverName" if is_none, server_url: "serverUrl", sessionless: "sessionless" if is_none, skip_browser_open: "skipBrowserOpen" if is_none, skip_cached_access_token: "skipCachedAccessToken" if is_none, static_client_config: "staticClientConfig" if is_none, store: "store" if is_none, www_authenticate_params: "wwwAuthenticateParams" if is_none });
 
 /// Token projection for the existing host-delegated provider.
 ///
@@ -4808,7 +4810,7 @@ crate::record_serde::wire_record!(McpSecretSaveResult {
     used_keychain: "usedKeychain"
 });
 
-/// Authentication settings with optional redirect port configuration.
+/// Authentication settings with optional redirect port and path configuration.
 ///
 /// <div class="warning">
 ///

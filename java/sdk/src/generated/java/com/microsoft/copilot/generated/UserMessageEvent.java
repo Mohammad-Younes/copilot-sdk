@@ -14,7 +14,7 @@ import java.util.List;
 import javax.annotation.processing.Generated;
 
 /**
- * Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+ * Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
  * @since 1.0.0
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -34,6 +34,7 @@ public final class UserMessageEvent extends SessionEvent {
     /** Data payload for {@link UserMessageEvent}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = UserMessageEventData.$NullableDeserializer.class)
     public record UserMessageEventData(
         /** Ordered host instructions delivered immediately before this message. */
         @JsonProperty("hostInstructionsBefore") List<HostInstructionData> hostInstructionsBefore,
@@ -76,14 +77,17 @@ public final class UserMessageEvent extends SessionEvent {
         /** The agent-loop turn ID that consumed this message; absent when no agent-loop turn consumed it */
         @JsonProperty("turnId") String turnId,
         /** Parent agent task ID for background telemetry correlated to this user turn */
-        @JsonProperty("parentAgentTaskId") String parentAgentTaskId
+        @JsonProperty("parentAgentTaskId") String parentAgentTaskId,
+        /** GitHub login attributed by the host to the multiplayer participant who sent this message. Absent when the host did not provide participant attribution. */
+        @JsonProperty("actorLogin") String actorLogin,
+        @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> $explicitNulls
     ) {
 
         /**
          * Creates a record positionally.
          * Use {@link #builder()} for named construction.
          */
-        public UserMessageEventData {}
+        public UserMessageEventData { $explicitNulls = $explicitNulls == null ? java.util.Set.of() : java.util.Set.copyOf($explicitNulls); }
 
         /**
          * Returns a named builder.
@@ -119,6 +123,8 @@ public final class UserMessageEvent extends SessionEvent {
             private String interactionId;
             private String turnId;
             private String parentAgentTaskId;
+            private String actorLogin;
+            private boolean $presence21;
 
             /**
              * Sets the {@code hostInstructionsBefore} property.
@@ -352,6 +358,18 @@ public final class UserMessageEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code actorLogin} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            public Builder actorLogin(String value) {
+                this.actorLogin = value;
+                this.$presence21 = true;
+                return this;
+            }
+
+            /**
              * Builds a record after checking required property presence.
              * @return a new record
              * @throws IllegalStateException if a required property is missing
@@ -359,7 +377,36 @@ public final class UserMessageEvent extends SessionEvent {
              */
             public UserMessageEventData build() {
                 if (content == null) throw new IllegalStateException("Missing required property: content");
-                return new UserMessageEventData(hostInstructionsBefore, hostInstructionsAfter, causalDependencies, content, responsesReasoning, responsesTextFormat, messageId, clientTurnId, transformedContent, hasSubmittedTask, attachments, supportedNativeDocumentMimeTypes, nativeDocumentPathFallbackPaths, source, agentAuthored, delivery, agentMode, isAutopilotContinuation, interactionId, turnId, parentAgentTaskId);
+                java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
+                if ($presence21 && actorLogin == null) $explicitNulls.add("actorLogin");
+                return new UserMessageEventData(hostInstructionsBefore, hostInstructionsAfter, causalDependencies, content, responsesReasoning, responsesTextFormat, messageId, clientTurnId, transformedContent, hasSubmittedTask, attachments, supportedNativeDocumentMimeTypes, nativeDocumentPathFallbackPaths, source, agentAuthored, delivery, agentMode, isAutopilotContinuation, interactionId, turnId, parentAgentTaskId, actorLogin, $explicitNulls);
+            }
+        }
+
+        @com.fasterxml.jackson.annotation.JsonAnyGetter
+        @JsonInclude(value = JsonInclude.Include.ALWAYS, content = JsonInclude.Include.ALWAYS)
+        public java.util.Map<String, Object> $nullableProperties() {
+            java.util.Map<String, Object> values = new java.util.LinkedHashMap<>();
+            if ($explicitNulls.contains("actorLogin") && actorLogin == null) values.put("actorLogin", null);
+            return values;
+        }
+
+        public static final class $NullableDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<UserMessageEventData> {
+            @Override
+            public UserMessageEventData deserialize(com.fasterxml.jackson.core.JsonParser parser,
+                    com.fasterxml.jackson.databind.DeserializationContext context) throws java.io.IOException {
+                com.fasterxml.jackson.databind.JsonNode tree = context.readTree(parser);
+                if (!tree.isObject()) return context.reportInputMismatch(UserMessageEventData.class, "Expected a JSON object");
+                java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
+                if (tree.has("actorLogin") && tree.get("actorLogin").isNull()) $explicitNulls.add("actorLogin");
+                return new UserMessageEventData(readProperty(context, tree, "hostInstructionsBefore", new com.fasterxml.jackson.core.type.TypeReference<List<HostInstructionData>>() {}), readProperty(context, tree, "hostInstructionsAfter", new com.fasterxml.jackson.core.type.TypeReference<List<HostInstructionData>>() {}), readProperty(context, tree, "causalDependencies", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "content", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "responsesReasoning", new com.fasterxml.jackson.core.type.TypeReference<ResponsesReasoning>() {}), readProperty(context, tree, "responsesTextFormat", new com.fasterxml.jackson.core.type.TypeReference<ResponsesTextFormat>() {}), readProperty(context, tree, "messageId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "clientTurnId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "transformedContent", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "hasSubmittedTask", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "attachments", new com.fasterxml.jackson.core.type.TypeReference<List<Object>>() {}), readProperty(context, tree, "supportedNativeDocumentMimeTypes", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "nativeDocumentPathFallbackPaths", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "source", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "agentAuthored", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "delivery", new com.fasterxml.jackson.core.type.TypeReference<UserMessageDelivery>() {}), readProperty(context, tree, "agentMode", new com.fasterxml.jackson.core.type.TypeReference<UserMessageAgentMode>() {}), readProperty(context, tree, "isAutopilotContinuation", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "interactionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "turnId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "parentAgentTaskId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "actorLogin", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), $explicitNulls);
+            }
+
+            private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,
+                    com.fasterxml.jackson.databind.JsonNode tree, String name,
+                    com.fasterxml.jackson.core.type.TypeReference<T> type) throws java.io.IOException {
+                if (!tree.has(name)) return null;
+                return context.readTreeAsValue(tree.get(name), context.getTypeFactory().constructType(type));
             }
         }
     }

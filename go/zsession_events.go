@@ -144,6 +144,8 @@ type (
 	FusionAttribution                                              = rpc.FusionAttribution
 	FusionConversationScope                                        = rpc.FusionConversationScope
 	FusionCritic                                                   = rpc.FusionCritic
+	FusionFeedbackReason                                           = rpc.FusionFeedbackReason
+	FusionFeedbackResponse                                         = rpc.FusionFeedbackResponse
 	FusionFollowUpAction                                           = rpc.FusionFollowUpAction
 	FusionFollowUpRecommendation                                   = rpc.FusionFollowUpRecommendation
 	FusionPattern                                                  = rpc.FusionPattern
@@ -410,6 +412,9 @@ type (
 	SessionExtensionsLoadedData                                    = rpc.SessionExtensionsLoadedData
 	SessionFeedbackNudgeData                                       = rpc.SessionFeedbackNudgeData
 	SessionFusionCompletedData                                     = rpc.SessionFusionCompletedData
+	SessionFusionFeedbackCompletedData                             = rpc.SessionFusionFeedbackCompletedData
+	SessionFusionFeedbackDetailSubmittedData                       = rpc.SessionFusionFeedbackDetailSubmittedData
+	SessionFusionFeedbackRequestedData                             = rpc.SessionFusionFeedbackRequestedData
 	SessionFusionResolvedData                                      = rpc.SessionFusionResolvedData
 	SessionFusionRouteFailedData                                   = rpc.SessionFusionRouteFailedData
 	SessionFusionRouteStartedData                                  = rpc.SessionFusionRouteStartedData
@@ -727,6 +732,10 @@ const (
 	ExtensionsLoadedExtensionStatusStarting                              = rpc.ExtensionsLoadedExtensionStatusStarting
 	FusionConversationScopeReview                                        = rpc.FusionConversationScopeReview
 	FusionConversationScopeRoot                                          = rpc.FusionConversationScopeRoot
+	FusionFeedbackReasonLeftFusion                                       = rpc.FusionFeedbackReasonLeftFusion
+	FusionFeedbackReasonSwitchedTier                                     = rpc.FusionFeedbackReasonSwitchedTier
+	FusionFeedbackResponseNegative                                       = rpc.FusionFeedbackResponseNegative
+	FusionFeedbackResponsePositive                                       = rpc.FusionFeedbackResponsePositive
 	FusionFollowUpActionReroute                                          = rpc.FusionFollowUpActionReroute
 	FusionFollowUpActionReusePrimary                                     = rpc.FusionFollowUpActionReusePrimary
 	FusionPatternCascade                                                 = rpc.FusionPatternCascade
@@ -1180,6 +1189,9 @@ const (
 	SessionEventTypeSessionExtensionsLoaded                              = rpc.SessionEventTypeSessionExtensionsLoaded
 	SessionEventTypeSessionFeedbackNudge                                 = rpc.SessionEventTypeSessionFeedbackNudge
 	SessionEventTypeSessionFusionCompleted                               = rpc.SessionEventTypeSessionFusionCompleted
+	SessionEventTypeSessionFusionFeedbackCompleted                       = rpc.SessionEventTypeSessionFusionFeedbackCompleted
+	SessionEventTypeSessionFusionFeedbackDetailSubmitted                 = rpc.SessionEventTypeSessionFusionFeedbackDetailSubmitted
+	SessionEventTypeSessionFusionFeedbackRequested                       = rpc.SessionEventTypeSessionFusionFeedbackRequested
 	SessionEventTypeSessionFusionResolved                                = rpc.SessionEventTypeSessionFusionResolved
 	SessionEventTypeSessionFusionRouteFailed                             = rpc.SessionEventTypeSessionFusionRouteFailed
 	SessionEventTypeSessionFusionRouteStarted                            = rpc.SessionEventTypeSessionFusionRouteStarted

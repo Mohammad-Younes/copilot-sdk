@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -664,6 +664,18 @@ pub(crate) struct AccountLoginProcessRequestOpenBrowser {
     pub owner_id: String,
 }
 crate::record_serde::wire_record!(AccountLoginProcessRequestOpenBrowser {
+    operation: "operation",
+    owner_id: "ownerId"
+});
+
+/// Cancels the owner's active login operation or authorization flow without closing its credential owner.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct AccountLoginProcessRequestCancelFlow {
+    pub operation: AccountLoginProcessRequestCancelFlowOperation,
+    /// The opaque handle returned by open.
+    pub owner_id: String,
+}
+crate::record_serde::wire_record!(AccountLoginProcessRequestCancelFlow {
     operation: "operation",
     owner_id: "ownerId"
 });
@@ -6562,6 +6574,24 @@ impl<'de> Deserialize<'de> for AccountLoginProcessRequestOpenBrowserOperation {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) enum AccountLoginProcessRequestCancelFlowOperation {
+    #[serde(rename = "cancelFlow")]
+    #[default]
+    CancelFlow,
+}
+impl<'de> Deserialize<'de> for AccountLoginProcessRequestCancelFlowOperation {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::enum_serde::deserialize_variant(
+            deserializer,
+            "AccountLoginProcessRequestCancelFlowOperation",
+            &["cancelFlow"],
+            None,
+        )?;
+        Ok(Self::CancelFlow)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) enum AccountLoginProcessRequestContinueOperation {
     #[serde(rename = "continue")]
     #[default]
@@ -6650,6 +6680,7 @@ pub(crate) enum AccountLoginProcessRequest {
     StartWeb(AccountLoginProcessRequestStartWeb),
     Complete(AccountLoginProcessRequestComplete),
     OpenBrowser(AccountLoginProcessRequestOpenBrowser),
+    CancelFlow(AccountLoginProcessRequestCancelFlow),
     Continue(AccountLoginProcessRequestContinue),
     Policy(AccountLoginProcessRequestPolicy),
     Discard(AccountLoginProcessRequestDiscard),

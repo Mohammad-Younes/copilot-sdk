@@ -87,6 +87,8 @@ function isExcluded(relativePath: string): boolean {
         /^tree-sitter.*\.wasm$/.test(topLevel) ||
         /^voice-.*\.js$/.test(topLevel) ||
         fileName === "cli-native.node" ||
+        fileName === "copilot-node" ||
+        fileName === "copilot-node.exe" ||
         fileName === "copilot-voice" ||
         fileName.startsWith("copilot-voice.") ||
         fileName.startsWith("copilot-voice-assets.") ||

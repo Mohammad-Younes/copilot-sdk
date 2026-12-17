@@ -734,6 +734,26 @@ fn fetch_response_modes_match_request_modes_and_round_trip() {
 }
 
 #[test]
+fn mcp_results_distinguish_explicit_null_from_omitted_structured_content() {
+    use copilot_sdk::rpc::ToolResultExpanded;
+    use copilot_sdk::session_events::ToolExecutionCompleteResult;
+    use serde_json::{Value, json};
+
+    for expected in [None, Some(Value::Null)] {
+        let mut rpc = json!({"resultType": "success", "textResultForLlm": "done"});
+        let mut event = json!({"content": "done"});
+        if let Some(value) = &expected {
+            rpc["structuredContent"] = value.clone();
+            event["structuredContent"] = value.clone();
+        }
+        let rpc: ToolResultExpanded = serde_json::from_value(rpc).unwrap();
+        let event: ToolExecutionCompleteResult = serde_json::from_value(event).unwrap();
+        assert_eq!(rpc.structured_content, expected);
+        assert_eq!(event.structured_content, expected);
+    }
+}
+
+#[test]
 fn filesystem_callback_results_accept_null_success_and_errors() {
     macro_rules! assert_round_trips {
         ($($result:ty),* $(,)?) => {$(

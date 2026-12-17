@@ -2938,6 +2938,11 @@ export class CopilotClient {
                               requestAutoModeRecovery: true,
                           }
                         : {}),
+                    ...(config.interaction?.fusionFeedback
+                        ? {
+                              requestFusionFeedback: true,
+                          }
+                        : {}),
                 },
                 systemMessage: wireSystemMessage,
                 agents: {
@@ -2981,6 +2986,9 @@ export class CopilotClient {
                     request: !!config.permissions?.onRequest,
                     sandbox: config.permissions?.sandbox,
                     mode: config.permissions?.mode,
+                    ...(config.permissions?.parkOnAutopilotBlock === true
+                        ? { parkOnAutopilotBlock: true }
+                        : {}),
                 },
                 mcp: {
                     ...(config.mcp?.enableApps
@@ -3518,6 +3526,11 @@ export class CopilotClient {
                               requestAutoModeRecovery: true,
                           }
                         : {}),
+                    ...(config.interaction?.fusionFeedback
+                        ? {
+                              requestFusionFeedback: true,
+                          }
+                        : {}),
                 },
                 permissions: {
                     request:
@@ -3525,6 +3538,9 @@ export class CopilotClient {
                         config.permissions.onRequest !== defaultJoinSessionPermissionHandler,
                     sandbox: config.permissions?.sandbox,
                     mode: config.permissions?.mode,
+                    ...(config.permissions?.parkOnAutopilotBlock === true
+                        ? { parkOnAutopilotBlock: true }
+                        : {}),
                 },
                 mcp: {
                     ...(config.mcp?.enableApps

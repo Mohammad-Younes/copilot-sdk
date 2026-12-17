@@ -1957,6 +1957,7 @@ _SESSION_WIRE_GROUPS: dict[str, tuple[str, ...]] = {
     "requestExitPlanMode": ("interaction", "requestExitPlanMode"),
     "requestAutoModeSwitch": ("interaction", "requestAutoModeSwitch"),
     "requestAutoModeRecovery": ("interaction", "requestAutoModeRecovery"),
+    "requestFusionFeedback": ("interaction", "requestFusionFeedback"),
     "hasSkillProvider": ("skills", "hasProvider"),
     "hasMemoryStore": ("state", "hasMemoryStore"),
     "gitHubTokenProviderRegistrationId": ("github", "tokenProviderRegistrationId"),
@@ -2121,6 +2122,7 @@ class SessionInteractionOptions(TypedDict, total=False):
     on_exit_plan_mode_request: ExitPlanModeHandler | None
     on_auto_mode_switch_request: AutoModeSwitchHandler | None
     auto_mode_recovery: bool
+    fusion_feedback: bool
 
 
 class SessionHookOptions(TypedDict, total=False):
@@ -3843,6 +3845,11 @@ class CopilotClient:
                 ``capabilities.ui.autoModeRecovery`` acknowledgment. Unsupported enrollment
                 fails and detaches the session. Defaults to False; re-supply on resume.
                 Consent has no runtime deadline. Do not resend or rewind from the handler.
+            interaction.fusion_feedback: Opt in to Copilot Fusion feedback. The runtime
+                asks only while an opted-in client is attached, and sends
+                ``session.fusion_feedback_requested`` only to opted-in clients. Leave
+                unset if the client cannot show the question, so it does not use up the
+                shared 24-hour cooldown. Defaults to False; re-supply on resume.
             mcp.enable_apps: **Experimental.** Opt into MCP Apps (SEP-1865) UI
                 passthrough. This parameter is part of an experimental
                 wire-protocol surface and may change or be removed in a future
@@ -4046,6 +4053,7 @@ class CopilotClient:
         on_exit_plan_mode_request = (interaction or {}).get("on_exit_plan_mode_request", None)
         on_auto_mode_switch_request = (interaction or {}).get("on_auto_mode_switch_request", None)
         auto_mode_recovery = (interaction or {}).get("auto_mode_recovery", False)
+        fusion_feedback = (interaction or {}).get("fusion_feedback", False)
         create_session_fs_handler = (state or {}).get("create_session_fs_provider", None)
         github_token = (github or {}).get("token", None)
         github_token_provider = (github or {}).get("token_provider", None)
@@ -4169,6 +4177,8 @@ class CopilotClient:
         payload["requestAutoModeSwitch"] = bool(on_auto_mode_switch_request)
         if auto_mode_recovery:
             payload["requestAutoModeRecovery"] = True
+        if fusion_feedback:
+            payload["requestFusionFeedback"] = True
 
         # Serialize commands (name + description only) into payload
         if commands is not None:
@@ -5014,6 +5024,8 @@ class CopilotClient:
             interaction.auto_mode_recovery: Re-enroll in runtime-owned recovery on resume.
                 Requires ``on_auto_mode_switch_request`` and a positive runtime acknowledgment.
                 See :meth:`create_session` for consent and lifetime requirements.
+            interaction.fusion_feedback: Opt in to Copilot Fusion feedback on resume.
+                See :meth:`create_session`.
             mcp.enable_apps: **Experimental.** Opt into MCP Apps (SEP-1865) UI
                 passthrough on resume. This parameter is part of an experimental
                 wire-protocol surface and may change or be removed in a future
@@ -5227,6 +5239,7 @@ class CopilotClient:
         on_exit_plan_mode_request = (interaction or {}).get("on_exit_plan_mode_request", None)
         on_auto_mode_switch_request = (interaction or {}).get("on_auto_mode_switch_request", None)
         auto_mode_recovery = (interaction or {}).get("auto_mode_recovery", False)
+        fusion_feedback = (interaction or {}).get("fusion_feedback", False)
         create_session_fs_handler = (state or {}).get("create_session_fs_provider", None)
         github_token = (github or {}).get("token", None)
         github_token_provider = (github or {}).get("token_provider", None)
@@ -5383,6 +5396,8 @@ class CopilotClient:
         payload["requestAutoModeSwitch"] = bool(on_auto_mode_switch_request)
         if auto_mode_recovery:
             payload["requestAutoModeRecovery"] = True
+        if fusion_feedback:
+            payload["requestFusionFeedback"] = True
 
         # Serialize commands (name + description only) into payload
         if commands is not None:

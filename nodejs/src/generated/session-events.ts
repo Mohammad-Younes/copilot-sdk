@@ -35,6 +35,9 @@ export type SessionEvent =
   | ModelDeselectedEvent
   | AutoTierRecommendationEvent
   | FeedbackNudgeEvent
+  | FusionFeedbackRequestedEvent
+  | FusionFeedbackCompletedEvent
+  | FusionFeedbackDetailSubmittedEvent
   | AutoTierSwitchFailedEvent
   | ModeChangedEvent
   | ModeNoticeDeliveredEvent
@@ -530,6 +533,22 @@ export type RecommendedAutoTier =
   /** Optimize for intelligence. */
   | "intelligence"
   | (string & {});
+/**
+ * User-initiated change that prompted Fusion feedback.
+ */
+export type FusionFeedbackReason =
+  /** The user switched from Fusion to a concrete model. */
+  | "left_fusion"
+  /** The user changed Fusion tiers. */
+  | "switched_tier";
+/**
+ * User's rating of the Fusion experience.
+ */
+export type FusionFeedbackResponse =
+  /** The experience was good. */
+  | "positive"
+  /** The experience was bad. */
+  | "negative";
 /**
  * Terminal reason an Auto preference activation failed.
  */
@@ -4077,6 +4096,245 @@ export interface FeedbackNudgeData {
    * User-initiated model switches after the first frustrated message.
    */
   modelSwitchCount: number;
+}
+/**
+ * Session event "session.fusion_feedback_requested". Live-only invitation to rate Fusion, not evidence that a client displayed it.
+ */
+/** @experimental */
+export interface FusionFeedbackRequestedEvent {
+  /**
+   * Sub-agent instance identifier. Absent for events from the root/main agent and session-level events.
+   */
+  agentId?: string;
+  /**
+   * Whether this physical journal record belongs to a replay checkpoint rather than original session history.
+   */
+  checkpoint?: boolean;
+  /**
+   * Live-only invitation to rate Fusion, not evidence that a client displayed it.
+   */
+  data: FusionFeedbackRequestedData;
+  /**
+   * Always true for events that are transient and not persisted to the session event log on disk.
+   */
+  ephemeral: true;
+  /**
+   * Unique event identifier (UUID v4), generated when the event is emitted
+   */
+  id: string;
+  /**
+   * ISO 8601 time the event happened, when it was recorded elsewhere and copied into this session later, such as a sub-agent's event forwarded to its parent. The envelope `timestamp` is when this copy was recorded.
+   */
+  occurredAt?: string;
+  /**
+   * ID of the chronologically preceding event in the session, forming a linked chain. Null for the first event.
+   */
+  parentId: string | null;
+  /**
+   * ISO 8601 timestamp when the event was created
+   */
+  timestamp: string;
+  /**
+   * Type discriminator. Always "session.fusion_feedback_requested".
+   */
+  type: "session.fusion_feedback_requested";
+}
+/**
+ * Live-only invitation to rate Fusion, not evidence that a client displayed it.
+ */
+/** @experimental */
+export interface FusionFeedbackRequestedData {
+  /**
+   * Auto tier after the change, when known.
+   */
+  autoTier?: string;
+  /**
+   * Model-change event that prompted the request; absent when a tier selection prompted it
+   * before the next prompt applied that tier.
+   */
+  modelChangeEventId?: string;
+  /**
+   * Selected model after the change, when known.
+   */
+  newModel?: string;
+  /**
+   * Auto tier before the change, when known.
+   */
+  previousAutoTier?: string;
+  /**
+   * User-initiated change that prompted this request.
+   */
+  reason: FusionFeedbackReason;
+  /**
+   * Runtime-owned request identity, scoped to this session activation.
+   */
+  requestId: string;
+  /**
+   * Concrete model resolved for the change, when known.
+   */
+  resolvedModel?: string;
+}
+/**
+ * Session event "session.fusion_feedback_completed". Live-only accepted rating with the original request's authoritative context.
+ */
+/** @experimental */
+export interface FusionFeedbackCompletedEvent {
+  /**
+   * Sub-agent instance identifier. Absent for events from the root/main agent and session-level events.
+   */
+  agentId?: string;
+  /**
+   * Whether this physical journal record belongs to a replay checkpoint rather than original session history.
+   */
+  checkpoint?: boolean;
+  /**
+   * Live-only accepted rating with the original request's authoritative context.
+   */
+  data: FusionFeedbackCompletedData;
+  /**
+   * Always true for events that are transient and not persisted to the session event log on disk.
+   */
+  ephemeral: true;
+  /**
+   * Unique event identifier (UUID v4), generated when the event is emitted
+   */
+  id: string;
+  /**
+   * ISO 8601 time the event happened, when it was recorded elsewhere and copied into this session later, such as a sub-agent's event forwarded to its parent. The envelope `timestamp` is when this copy was recorded.
+   */
+  occurredAt?: string;
+  /**
+   * ID of the chronologically preceding event in the session, forming a linked chain. Null for the first event.
+   */
+  parentId: string | null;
+  /**
+   * ISO 8601 timestamp when the event was created
+   */
+  timestamp: string;
+  /**
+   * Type discriminator. Always "session.fusion_feedback_completed".
+   */
+  type: "session.fusion_feedback_completed";
+}
+/**
+ * Live-only accepted rating with the original request's authoritative context.
+ */
+/** @experimental */
+export interface FusionFeedbackCompletedData {
+  /**
+   * Auto tier after the change, when known.
+   */
+  autoTier?: string;
+  /**
+   * Model-change event that prompted the request; absent when a tier selection prompted it
+   * before the next prompt applied that tier.
+   */
+  modelChangeEventId?: string;
+  /**
+   * Selected model after the change, when known.
+   */
+  newModel?: string;
+  /**
+   * Auto tier before the change, when known.
+   */
+  previousAutoTier?: string;
+  /**
+   * User-initiated change that prompted this request.
+   */
+  reason: FusionFeedbackReason;
+  /**
+   * Runtime-owned request identity, scoped to this session activation.
+   */
+  requestId: string;
+  /**
+   * Concrete model resolved for the change, when known.
+   */
+  resolvedModel?: string;
+  /**
+   * Rating accepted exactly once for this request; written detail is a separate event.
+   */
+  response: FusionFeedbackResponse;
+}
+/**
+ * Session event "session.fusion_feedback_detail_submitted". Live-only written detail for an accepted negative rating; never persisted or replayed.
+ */
+/** @experimental */
+export interface FusionFeedbackDetailSubmittedEvent {
+  /**
+   * Sub-agent instance identifier. Absent for events from the root/main agent and session-level events.
+   */
+  agentId?: string;
+  /**
+   * Whether this physical journal record belongs to a replay checkpoint rather than original session history.
+   */
+  checkpoint?: boolean;
+  /**
+   * Live-only written detail for an accepted negative rating; never persisted or replayed.
+   */
+  data: FusionFeedbackDetailSubmittedData;
+  /**
+   * Always true for events that are transient and not persisted to the session event log on disk.
+   */
+  ephemeral: true;
+  /**
+   * Unique event identifier (UUID v4), generated when the event is emitted
+   */
+  id: string;
+  /**
+   * ISO 8601 time the event happened, when it was recorded elsewhere and copied into this session later, such as a sub-agent's event forwarded to its parent. The envelope `timestamp` is when this copy was recorded.
+   */
+  occurredAt?: string;
+  /**
+   * ID of the chronologically preceding event in the session, forming a linked chain. Null for the first event.
+   */
+  parentId: string | null;
+  /**
+   * ISO 8601 timestamp when the event was created
+   */
+  timestamp: string;
+  /**
+   * Type discriminator. Always "session.fusion_feedback_detail_submitted".
+   */
+  type: "session.fusion_feedback_detail_submitted";
+}
+/**
+ * Live-only written detail for an accepted negative rating; never persisted or replayed.
+ */
+/** @experimental */
+export interface FusionFeedbackDetailSubmittedData {
+  /**
+   * Auto tier after the change, when known.
+   */
+  autoTier?: string;
+  /**
+   * User-authored detail, permitted only in restricted telemetry properties.
+   */
+  detail: string;
+  /**
+   * Model-change event that prompted the request; absent when a tier selection prompted it
+   * before the next prompt applied that tier.
+   */
+  modelChangeEventId?: string;
+  /**
+   * Selected model after the change, when known.
+   */
+  newModel?: string;
+  /**
+   * Auto tier before the change, when known.
+   */
+  previousAutoTier?: string;
+  /**
+   * User-initiated change that prompted this request.
+   */
+  reason: FusionFeedbackReason;
+  /**
+   * Runtime-owned request identity, scoped to this session activation.
+   */
+  requestId: string;
+  /**
+   * Concrete model resolved for the change, when known.
+   */
+  resolvedModel?: string;
 }
 /**
  * Session event "session.auto_tier_switch_failed". A transient Auto preference failure emitted when the runtime cannot mint or accept a usable model and token pair. The previously effective preference remains active, so SDK clients can surface a non-blocking failure without changing their committed-tier state. This event is ephemeral and is not persisted or replayed on resume.
@@ -7777,7 +8035,7 @@ export interface PermissionRecoveryEvent {
   type: "session.permission_recovery";
 }
 /**
- * Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+ * Session event "user.message". Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
  */
 export interface UserMessageEvent {
   /**
@@ -7789,7 +8047,7 @@ export interface UserMessageEvent {
    */
   checkpoint?: boolean;
   /**
-   * Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+   * Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
    */
   data: UserMessageData;
   /**
@@ -7818,9 +8076,13 @@ export interface UserMessageEvent {
   type: "user.message";
 }
 /**
- * Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+ * Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
  */
 export interface UserMessageData {
+  /**
+   * GitHub login attributed by the host to the multiplayer participant who sent this message. Absent when the host did not provide participant attribution.
+   */
+  actorLogin?: string | null;
   /**
    * True when the host marked this message as written by an agent and delivered in the user role, such as the kickoff of a session another agent created. Only automatic permission decisions read it; absent in other messages and in older events.
    *
@@ -8345,15 +8607,15 @@ export interface AttachmentGitHubSnippet {
  */
 export interface AttachmentBlob {
   /**
-   * Internal: content-addressed id of the session.binary_asset event holding this attachment's model-facing bytes (e.g. "sha256:..."). Absent externally.
+   * Content-addressed id of the session.binary_asset record holding this attachment's model-facing bytes (e.g. "sha256:..."). Present in persisted events and in history reads with binaryReferences 'keep', which omit data; read the bytes with sessions.readBinaryAsset. Absent from other external reads, which return data instead.
    */
   assetId?: string;
   /**
-   * Internal: decoded byte length of the attachment's model-facing bytes. Absent externally.
+   * Decoded byte length of the attachment's model-facing bytes. Present alongside assetId.
    */
   byteLength?: number;
   /**
-   * Base64-encoded content. Present on input and for external consumers; replaced by an internal `assetId` reference in persisted events when interned to a content-addressed asset.
+   * Base64-encoded content. Present on input and for external consumers; replaced by an `assetId` reference in persisted events when interned to a content-addressed asset. A history read with binaryReferences 'keep' returns that reference without data.
    */
   data?: string;
   /**
@@ -10893,6 +11155,10 @@ export interface ModelCallFailureData {
    * Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
    */
   transportNetworkErrorCode?: string;
+  /**
+   * Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes.
+   */
+  transportProtocolReason?: string;
   /**
    * Recovery action taken for this failed physical WebSocket attempt, such as stale_reconnect, lost_turn_retry, http_fallback, or returned. Absent for non-WebSocket calls, HTTP fallbacks, attempts without a WebSocket attempt record, and older runtimes. New disposition labels can be added.
    */

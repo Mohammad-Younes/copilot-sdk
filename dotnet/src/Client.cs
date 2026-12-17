@@ -1390,7 +1390,8 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                     Commands = config.Interaction.Commands?.Select(c => new CommandWireDefinition(c.Name, c.Description ?? string.Empty)).ToList(),
                     RequestElicitation = config.Interaction.OnElicitationRequest != null,
                     RequestAutoModeRecovery = config.Interaction.AutoModeRecovery ? true : null,
-                    RequestShellAuthentication = config.Interaction.OnShellAuthenticationRequest != null ? true : null
+                    RequestShellAuthentication = config.Interaction.OnShellAuthenticationRequest != null ? true : null,
+                    RequestFusionFeedback = config.Interaction.FusionFeedback ? true : null
                 },
                 Agents = new SessionAgentRequest
                 {
@@ -1783,7 +1784,8 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                     Commands = config.Interaction.Commands?.Select(c => new CommandWireDefinition(c.Name, c.Description ?? string.Empty)).ToList(),
                     RequestElicitation = config.Interaction.OnElicitationRequest != null,
                     RequestAutoModeRecovery = config.Interaction.AutoModeRecovery ? true : null,
-                    RequestShellAuthentication = config.Interaction.OnShellAuthenticationRequest != null ? true : null
+                    RequestShellAuthentication = config.Interaction.OnShellAuthenticationRequest != null ? true : null,
+                    RequestFusionFeedback = config.Interaction.FusionFeedback ? true : null
                 },
                 Agents = new SessionAgentRequest
                 {
@@ -4953,6 +4955,9 @@ internal sealed class SessionInteractionRequest
 
     [JsonPropertyName("requestAutoModeRecovery")]
     public bool? RequestAutoModeRecovery { get; init; }
+
+    [JsonPropertyName("requestFusionFeedback")]
+    public bool? RequestFusionFeedback { get; init; }
 }
 internal sealed class SessionAgentRequest
 {

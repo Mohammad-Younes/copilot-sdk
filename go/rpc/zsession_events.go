@@ -210,6 +210,15 @@ const (
 	// Experimental: SessionEventTypeSessionFusionCompleted identifies an experimental event
 	// that may change or be removed.
 	SessionEventTypeSessionFusionCompleted SessionEventType = "session.fusion_completed"
+	// Experimental: SessionEventTypeSessionFusionFeedbackCompleted identifies an experimental
+	// event that may change or be removed.
+	SessionEventTypeSessionFusionFeedbackCompleted SessionEventType = "session.fusion_feedback_completed"
+	// Experimental: SessionEventTypeSessionFusionFeedbackDetailSubmitted identifies an
+	// experimental event that may change or be removed.
+	SessionEventTypeSessionFusionFeedbackDetailSubmitted SessionEventType = "session.fusion_feedback_detail_submitted"
+	// Experimental: SessionEventTypeSessionFusionFeedbackRequested identifies an experimental
+	// event that may change or be removed.
+	SessionEventTypeSessionFusionFeedbackRequested SessionEventType = "session.fusion_feedback_requested"
 	// Experimental: SessionEventTypeSessionFusionResolved identifies an experimental event that
 	// may change or be removed.
 	SessionEventTypeSessionFusionResolved SessionEventType = "session.fusion_resolved"
@@ -1880,6 +1889,8 @@ type ModelCallFailureData struct {
 	TransportFailureClass *string `json:"transportFailureClass,omitempty"`
 	// Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
 	TransportNetworkErrorCode *string `json:"transportNetworkErrorCode,omitempty"`
+	// Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes.
+	TransportProtocolReason *string `json:"transportProtocolReason,omitempty"`
 	// Recovery action taken for this failed physical WebSocket attempt, such as stale_reconnect, lost_turn_retry, http_fallback, or returned. Absent for non-WebSocket calls, HTTP fallbacks, attempts without a WebSocket attempt record, and older runtimes. New disposition labels can be added.
 	WebsocketAttemptDisposition *string `json:"websocketAttemptDisposition,omitempty"`
 	// Whether this failed physical WebSocket attempt reused an existing connection. Absent for non-WebSocket calls, HTTP fallbacks, attempts without a WebSocket attempt record, and older runtimes.
@@ -2445,6 +2456,58 @@ func (*SessionAutoTierRecommendationData) Type() SessionEventType {
 	return SessionEventTypeSessionAutoTierRecommendation
 }
 
+// Live-only accepted rating with the original request's authoritative context.
+// Experimental: SessionFusionFeedbackCompletedData is part of an experimental API and may change or be removed.
+type SessionFusionFeedbackCompletedData struct {
+	// Auto tier after the change, when known.
+	AutoTier *string `json:"autoTier,omitempty"`
+	// Model-change event that prompted the request; absent when a tier selection prompted it
+	// before the next prompt applied that tier.
+	ModelChangeEventID *string `json:"modelChangeEventId,omitempty"`
+	// Selected model after the change, when known.
+	NewModel *string `json:"newModel,omitempty"`
+	// Auto tier before the change, when known.
+	PreviousAutoTier *string `json:"previousAutoTier,omitempty"`
+	// User-initiated change that prompted this request.
+	Reason FusionFeedbackReason `json:"reason"`
+	// Runtime-owned request identity, scoped to this session activation.
+	RequestID string `json:"requestId"`
+	// Concrete model resolved for the change, when known.
+	ResolvedModel *string `json:"resolvedModel,omitempty"`
+	// Rating accepted exactly once for this request; written detail is a separate event.
+	Response FusionFeedbackResponse `json:"response"`
+}
+
+func (*SessionFusionFeedbackCompletedData) sessionEventData() {}
+func (*SessionFusionFeedbackCompletedData) Type() SessionEventType {
+	return SessionEventTypeSessionFusionFeedbackCompleted
+}
+
+// Live-only invitation to rate Fusion, not evidence that a client displayed it.
+// Experimental: SessionFusionFeedbackRequestedData is part of an experimental API and may change or be removed.
+type SessionFusionFeedbackRequestedData struct {
+	// Auto tier after the change, when known.
+	AutoTier *string `json:"autoTier,omitempty"`
+	// Model-change event that prompted the request; absent when a tier selection prompted it
+	// before the next prompt applied that tier.
+	ModelChangeEventID *string `json:"modelChangeEventId,omitempty"`
+	// Selected model after the change, when known.
+	NewModel *string `json:"newModel,omitempty"`
+	// Auto tier before the change, when known.
+	PreviousAutoTier *string `json:"previousAutoTier,omitempty"`
+	// User-initiated change that prompted this request.
+	Reason FusionFeedbackReason `json:"reason"`
+	// Runtime-owned request identity, scoped to this session activation.
+	RequestID string `json:"requestId"`
+	// Concrete model resolved for the change, when known.
+	ResolvedModel *string `json:"resolvedModel,omitempty"`
+}
+
+func (*SessionFusionFeedbackRequestedData) sessionEventData() {}
+func (*SessionFusionFeedbackRequestedData) Type() SessionEventType {
+	return SessionEventTypeSessionFusionFeedbackRequested
+}
+
 // Live-only suggestion that the host invite the user to share the session as feedback, emitted at most once per session when online-eval signals show the user is clearly frustrated. The runtime also caps it per user across sessions and hosts (once every 30 days, 7 for staff), so hosts can show it as received.
 // Experimental: SessionFeedbackNudgeData is part of an experimental API and may change or be removed.
 type SessionFeedbackNudgeData struct {
@@ -2460,6 +2523,33 @@ type SessionFeedbackNudgeData struct {
 
 func (*SessionFeedbackNudgeData) sessionEventData()      {}
 func (*SessionFeedbackNudgeData) Type() SessionEventType { return SessionEventTypeSessionFeedbackNudge }
+
+// Live-only written detail for an accepted negative rating; never persisted or replayed.
+// Experimental: SessionFusionFeedbackDetailSubmittedData is part of an experimental API and may change or be removed.
+type SessionFusionFeedbackDetailSubmittedData struct {
+	// Auto tier after the change, when known.
+	AutoTier *string `json:"autoTier,omitempty"`
+	// User-authored detail, permitted only in restricted telemetry properties.
+	Detail string `json:"detail"`
+	// Model-change event that prompted the request; absent when a tier selection prompted it
+	// before the next prompt applied that tier.
+	ModelChangeEventID *string `json:"modelChangeEventId,omitempty"`
+	// Selected model after the change, when known.
+	NewModel *string `json:"newModel,omitempty"`
+	// Auto tier before the change, when known.
+	PreviousAutoTier *string `json:"previousAutoTier,omitempty"`
+	// User-initiated change that prompted this request.
+	Reason FusionFeedbackReason `json:"reason"`
+	// Runtime-owned request identity, scoped to this session activation.
+	RequestID string `json:"requestId"`
+	// Concrete model resolved for the change, when known.
+	ResolvedModel *string `json:"resolvedModel,omitempty"`
+}
+
+func (*SessionFusionFeedbackDetailSubmittedData) sessionEventData() {}
+func (*SessionFusionFeedbackDetailSubmittedData) Type() SessionEventType {
+	return SessionEventTypeSessionFusionFeedbackDetailSubmitted
+}
 
 // MCP App view called a tool on a connected MCP server (SEP-1865)
 type MCPAppToolCallCompleteData struct {
@@ -2940,8 +3030,10 @@ type SessionToolsUpdatedData struct {
 func (*SessionToolsUpdatedData) sessionEventData()      {}
 func (*SessionToolsUpdatedData) Type() SessionEventType { return SessionEventTypeSessionToolsUpdated }
 
-// Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, mode, and telemetry IDs.
+// Payload of `user.message` with displayed and model-transformed content, attachments, source/delivery metadata, actor attribution, mode, and telemetry IDs.
 type UserMessageData struct {
+	// GitHub login attributed by the host to the multiplayer participant who sent this message. Absent when the host did not provide participant attribution.
+	ActorLogin *string `json:"actorLogin,omitempty"`
 	// The agent mode that was active when this message was sent
 	AgentMode *UserMessageAgentMode `json:"agentMode,omitempty"`
 	// Files, selections, or GitHub references attached to the message
@@ -7532,6 +7624,16 @@ const (
 	FusionConversationScopeReview FusionConversationScope = "review"
 	// Canonical root conversation history.
 	FusionConversationScopeRoot FusionConversationScope = "root"
+)
+
+// User-initiated change that prompted Fusion feedback.
+type FusionFeedbackReason string
+
+const (
+	// The user switched from Fusion to a concrete model.
+	FusionFeedbackReasonLeftFusion FusionFeedbackReason = "left_fusion"
+	// The user changed Fusion tiers.
+	FusionFeedbackReasonSwitchedTier FusionFeedbackReason = "switched_tier"
 )
 
 // Server-recommended routing behavior for a later HydraFusion turn.

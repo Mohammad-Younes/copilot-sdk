@@ -59,13 +59,31 @@ final class SessionPrAutoApi {
 
     /**
      * Stops the session's runtime-owned pull request automation controller.
+     * <p>
+     * Invokes the method with no params, applying the runtime defaults.
      *
      * @apiNote This method is experimental and may change in a future version.
      * @since 1.0.0
      */
     @CopilotExperimental
     CompletableFuture<PrAutoStopResult> stop() {
-        return caller.invoke("session.prAuto.stop", java.util.Map.of("sessionId", this.sessionId), PrAutoStopResult.class);
+        return stop(null);
+    }
+
+    /**
+     * Stops the session's runtime-owned pull request automation controller.
+     * <p>
+     * Note: the {@code sessionId} field in the params record is overridden
+     * by the session-scoped wrapper; any value provided is ignored.
+     *
+     * @apiNote This method is experimental and may change in a future version.
+     * @since 1.0.0
+     */
+    @CopilotExperimental
+    CompletableFuture<PrAutoStopResult> stop(SessionPrAutoStopParams params) {
+        com.fasterxml.jackson.databind.node.ObjectNode _p = params == null ? MAPPER.createObjectNode() : MAPPER.valueToTree(params);
+        _p.put("sessionId", this.sessionId);
+        return caller.invoke("session.prAuto.stop", _p, PrAutoStopResult.class);
     }
 
 }

@@ -544,6 +544,12 @@ type SessionInteractionOptions struct {
 	// Requires OnAutoModeSwitchRequest; re-supply on resume. The handler must
 	// not resend or rewind the request.
 	AutoModeRecovery bool
+	// FusionFeedback opts in to Copilot Fusion feedback. The runtime asks only
+	// while an opted-in client is attached, and sends
+	// session.fusion_feedback_requested only to opted-in clients. Leave false if the
+	// client cannot show the question, so it does not use up the shared 24-hour
+	// cooldown. Re-supply on resume.
+	FusionFeedback bool
 	// OnUserInputRequest handles legacy question-and-answer requests from the agent
 	// and enables the legacy ask_user tool.
 	OnUserInputRequest UserInputHandler
@@ -926,6 +932,7 @@ func (options *CreateSessionOptions) normalize() *sessionOptions {
 		OnMCPAuthWithConfiguredScope:       options.MCP.OnAuthWithConfiguredScope,
 		OnMCPAuthRuntimeRefresh:            options.MCP.OnAuthRuntimeRefresh,
 		AutoModeRecovery:                   options.Interaction.AutoModeRecovery,
+		FusionFeedback:                     options.Interaction.FusionFeedback,
 		AllowMultipleToolCalls:             options.Inference.AllowMultipleToolCalls,
 		SessionID:                          options.SessionID,
 		Name:                               options.Name,
@@ -1124,6 +1131,7 @@ func (options *ResumeSessionOptions) normalize() *resumeOptions {
 		OnMCPAuthWithConfiguredScope:       options.MCP.OnAuthWithConfiguredScope,
 		OnMCPAuthRuntimeRefresh:            options.MCP.OnAuthRuntimeRefresh,
 		AutoModeRecovery:                   options.Interaction.AutoModeRecovery,
+		FusionFeedback:                     options.Interaction.FusionFeedback,
 		AllowMultipleToolCalls:             options.Inference.AllowMultipleToolCalls,
 		ClientName:                         options.ClientName,
 		GitHubTokenProvider:                options.GitHub.TokenProvider,
@@ -1372,6 +1380,7 @@ var sessionWireGroups = map[string][]string{
 	"requestExitPlanMode":                {"interaction", "requestExitPlanMode"},
 	"requestAutoModeSwitch":              {"interaction", "requestAutoModeSwitch"},
 	"requestAutoModeRecovery":            {"interaction", "requestAutoModeRecovery"},
+	"requestFusionFeedback":              {"interaction", "requestFusionFeedback"},
 	"hasSkillProvider":                   {"skills", "hasProvider"},
 	"hasMemoryStore":                     {"state", "hasMemoryStore"},
 	"gitHubTokenProviderRegistrationId":  {"github", "tokenProviderRegistrationId"},

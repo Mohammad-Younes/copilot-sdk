@@ -584,6 +584,7 @@ async fn unwritten_deletes_release_their_callbacks_when_the_writer_fails() {
             closed.clone(),
             JsonRpcRequest::new(1, "ping", None),
             ResponseMode::Parsed(None),
+            RequestAdmission::Ordinary,
         )
         .unwrap();
         let capture = Arc::new(());
@@ -597,6 +598,7 @@ async fn unwritten_deletes_release_their_callbacks_when_the_writer_fails() {
                 let _ = &capture;
                 Ok(())
             }))),
+            RequestAdmission::Ordinary,
         )
         .unwrap();
         let delete = if abandon_wait {

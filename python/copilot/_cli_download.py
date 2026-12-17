@@ -375,6 +375,7 @@ def _hostless_runtime_path(member_name: str, runtime_platform: str) -> Path | No
         or (top_level.startswith("tree-sitter") and top_level.endswith(".wasm"))
         or (top_level.startswith("voice-") and top_level.endswith(".js"))
         or file_name == "cli-native.node"
+        or file_name in ("copilot-node", "copilot-node.exe")
         or "mediaremote-adapter" in relative
         or any(_is_cli_voice_artifact(part) for part in relative)
         or file_name.startswith("copilot-runtime-bin")

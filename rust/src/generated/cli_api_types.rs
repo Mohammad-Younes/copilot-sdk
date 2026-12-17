@@ -369,8 +369,12 @@ pub struct AhpConnectionTransportMissionControl {
     pub git_hub_account_id: Option<String>,
     /// Outgoing AHP transport discriminator.
     pub kind: AhpConnectionTransportMissionControlKind,
+    /// Mission Control reported this as a multiplayer participant lane.
+    pub multiplayer: Option<bool>,
+    /// Mission Control session a participant is joining.
+    pub session_id: Option<SessionId>,
 }
-crate::record_serde::wire_record!(AhpConnectionTransportMissionControl { base_url: "baseUrl" if is_none, environment_id: "environmentId", git_hub_account_id: "gitHubAccountId" if is_none, kind: "kind" });
+crate::record_serde::wire_record!(AhpConnectionTransportMissionControl { base_url: "baseUrl" if is_none, environment_id: "environmentId", git_hub_account_id: "gitHubAccountId" if is_none, kind: "kind", multiplayer: "multiplayer" if is_none, session_id: "sessionId" if is_none });
 
 /// Creates an inert outgoing connection under the named owned session's account, else the caller's original auth owner or server auth context.
 ///
@@ -496,10 +500,13 @@ pub struct AhpConnectionSessionOptions {
     pub project: Option<AhpConnectionProjectOptions>,
     /// Host-advertised agent provider.
     pub provider: Option<String>,
+    /// UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+    /// task passes its allocated root session ID, which other participants' clients bind to.
+    pub session_id: Option<SessionId>,
     /// Directory on the remote host. Omission uses its default.
     pub working_directory: Option<String>,
 }
-crate::record_serde::wire_record!(AhpConnectionSessionOptions { config: "config" if is_none, model: "model" if is_none, project: "project" if is_none, provider: "provider" if is_none, working_directory: "workingDirectory" if is_none });
+crate::record_serde::wire_record!(AhpConnectionSessionOptions { config: "config" if is_none, model: "model" if is_none, project: "project" if is_none, provider: "provider" if is_none, session_id: "sessionId" if is_none, working_directory: "workingDirectory" if is_none });
 
 /// Creates a session at the remote source, not a local SDK attachment.
 ///
@@ -2724,6 +2731,9 @@ pub struct SessionMcpOauthAuthenticateParams {
     /// Fixed callback port. A busy port fails without fallback.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect_port: Option<i64>,
+    /// Custom callback path for the OAuth loopback redirect URI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirect_path: Option<String>,
     /// Reject the cached access token but permit a refresh grant.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip_cached_access_token: Option<bool>,

@@ -46,6 +46,9 @@ public record SessionEventLogReadParams(
     @JsonProperty("direction") EventsReadDirection direction,
     /** When false, skip ephemeral events entirely and return only durable (persisted) events. History-backfill callers that discard ephemerals anyway should set this so the read is bounded by the durable log length instead of racing the ephemeral ring on a busy session. Defaults to true (ephemerals are interleaved with durable events in creation order). Ignored by backward reads, which always cover persisted history only. */
     @JsonProperty("includeEphemeral") Boolean includeEphemeral,
+    /** How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. */
+    @CopilotExperimental
+    @JsonProperty("binaryReferences") EventsBinaryReferences binaryReferences,
     @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> $explicitNulls
 ) {
 
@@ -81,6 +84,7 @@ public record SessionEventLogReadParams(
         private List<String> agentIds;
         private EventsReadDirection direction;
         private Boolean includeEphemeral;
+        private EventsBinaryReferences binaryReferences;
 
         /**
          * Sets the {@code sessionId} property.
@@ -204,6 +208,18 @@ public record SessionEventLogReadParams(
         }
 
         /**
+         * Sets the {@code binaryReferences} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder binaryReferences(EventsBinaryReferences value) {
+            this.binaryReferences = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -212,7 +228,7 @@ public record SessionEventLogReadParams(
         public SessionEventLogReadParams build() {
             java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
             if ($presence5 && types == null) $explicitNulls.add("types");
-            return new SessionEventLogReadParams(sessionId, cursor, view, max, waitMs, types, agentScope, agentIds, direction, includeEphemeral, $explicitNulls);
+            return new SessionEventLogReadParams(sessionId, cursor, view, max, waitMs, types, agentScope, agentIds, direction, includeEphemeral, binaryReferences, $explicitNulls);
         }
     }
 
@@ -232,7 +248,7 @@ public record SessionEventLogReadParams(
             if (!tree.isObject()) return context.reportInputMismatch(SessionEventLogReadParams.class, "Expected a JSON object");
             java.util.Set<String> $explicitNulls = new java.util.LinkedHashSet<>();
             if (tree.has("types") && tree.get("types").isNull()) $explicitNulls.add("types");
-            return new SessionEventLogReadParams(readProperty(context, tree, "sessionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "cursor", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "view", new com.fasterxml.jackson.core.type.TypeReference<EventsReadView>() {}), readProperty(context, tree, "max", new com.fasterxml.jackson.core.type.TypeReference<Long>() {}), readProperty(context, tree, "waitMs", new com.fasterxml.jackson.core.type.TypeReference<Long>() {}), readProperty(context, tree, "types", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "agentScope", new com.fasterxml.jackson.core.type.TypeReference<EventsAgentScope>() {}), readProperty(context, tree, "agentIds", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "direction", new com.fasterxml.jackson.core.type.TypeReference<EventsReadDirection>() {}), readProperty(context, tree, "includeEphemeral", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), $explicitNulls);
+            return new SessionEventLogReadParams(readProperty(context, tree, "sessionId", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "cursor", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "view", new com.fasterxml.jackson.core.type.TypeReference<EventsReadView>() {}), readProperty(context, tree, "max", new com.fasterxml.jackson.core.type.TypeReference<Long>() {}), readProperty(context, tree, "waitMs", new com.fasterxml.jackson.core.type.TypeReference<Long>() {}), readProperty(context, tree, "types", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "agentScope", new com.fasterxml.jackson.core.type.TypeReference<EventsAgentScope>() {}), readProperty(context, tree, "agentIds", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), readProperty(context, tree, "direction", new com.fasterxml.jackson.core.type.TypeReference<EventsReadDirection>() {}), readProperty(context, tree, "includeEphemeral", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "binaryReferences", new com.fasterxml.jackson.core.type.TypeReference<EventsBinaryReferences>() {}), $explicitNulls);
         }
 
         private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

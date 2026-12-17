@@ -280,6 +280,49 @@ func TestMCPStartServerAcceptsListedConfig(t *testing.T) {
 	}
 }
 
+func TestMCPConfigListUpdatePreservesAuthRedirectPath(t *testing.T) {
+	var listed MCPConfigList
+	rawList := `{"servers":{"remote":{"type":"http","url":"https://example.test/mcp","tools":["*"],"auth":{"redirectPort":3118,"redirectPath":"/callback"}}}}`
+	if err := json.Unmarshal([]byte(rawList), &listed); err != nil {
+		t.Fatalf("unmarshal listed config: %v", err)
+	}
+	httpConfig, ok := listed.Servers["remote"].(*MCPServerConfigHTTP)
+	if !ok {
+		t.Fatalf("expected *MCPServerConfigHTTP, got %T", listed.Servers["remote"])
+	}
+	authConfig, ok := httpConfig.Auth.(*MCPServerAuthConfigRedirectPort)
+	if !ok {
+		t.Fatalf("expected *MCPServerAuthConfigRedirectPort, got %T", httpConfig.Auth)
+	}
+	if authConfig.RedirectPort == nil || *authConfig.RedirectPort != 3118 {
+		t.Fatalf("redirectPort = %v, want 3118", authConfig.RedirectPort)
+	}
+	if authConfig.RedirectPath == nil || *authConfig.RedirectPath != "/callback" {
+		t.Fatalf("redirectPath = %v, want /callback", authConfig.RedirectPath)
+	}
+
+	// Saving an unrelated edit via mcp.config.update must preserve auth.redirectPath.
+	updatedDisplayName := "Updated Remote"
+	httpConfig.DisplayName = &updatedDisplayName
+	updateReq := MCPConfigUpdateRequest{Name: "remote", Config: httpConfig}
+	data, err := json.Marshal(updateReq)
+	if err != nil {
+		t.Fatalf("marshal update request: %v", err)
+	}
+	var wire map[string]any
+	if err := json.Unmarshal(data, &wire); err != nil {
+		t.Fatalf("unmarshal update request: %v", err)
+	}
+	cfg := wire["config"].(map[string]any)
+	wantAuth := map[string]any{"redirectPort": float64(3118), "redirectPath": "/callback"}
+	if !reflect.DeepEqual(cfg["auth"], wantAuth) {
+		t.Fatalf("auth = %#v, want %#v", cfg["auth"], wantAuth)
+	}
+	if cfg["displayName"] != updatedDisplayName {
+		t.Fatalf("displayName = %#v, want %q", cfg["displayName"], updatedDisplayName)
+	}
+}
+
 func TestMCPToolResultPreservesNestedNumbers(t *testing.T) {
 	var result MCPToolResult
 	if err := json.Unmarshal([]byte(`{

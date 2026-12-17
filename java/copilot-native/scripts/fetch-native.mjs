@@ -281,6 +281,8 @@ function hostlessRuntimePath(packageRelative, platform) {
     (topLevel.startsWith('tree-sitter') && topLevel.endsWith('.wasm')) ||
     (topLevel.startsWith('voice-') && topLevel.endsWith('.js')) ||
     fileName === 'cli-native.node' ||
+    fileName === 'copilot-node' ||
+    fileName === 'copilot-node.exe' ||
     parts.includes('mediaremote-adapter') ||
     parts.some(isCliVoiceArtifact) ||
     fileName.startsWith('copilot-runtime-bin')

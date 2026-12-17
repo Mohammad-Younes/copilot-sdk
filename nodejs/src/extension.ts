@@ -39,7 +39,7 @@ export type JoinSessionOptions = Omit<
     extensions?: Omit<SessionExtensionOptions, "sdkPath" | "requireRepositoryTrust">;
     skills?: Omit<SessionSkillOptions, "provider">;
     tools?: Omit<SessionToolOptions, "imageGeneration" | "programmaticToolCalling">;
-    permissions?: Omit<SessionPermissionOptions, "hostPolicyPreCheck">;
+    permissions?: Omit<SessionPermissionOptions, "hostPolicyPreCheck" | "parkOnAutopilotBlock">;
     /**
      * Names of sensitive environment variables this extension needs, such as
      * `"GITHUB_TOKEN"`.
@@ -174,8 +174,11 @@ export async function joinSession(config: JoinSessionOptions = {}): Promise<Join
         programmaticToolCalling: _strippedProgrammaticToolCalling,
         ...tools
     } = (config.tools ?? {}) as SessionToolOptions;
-    const { hostPolicyPreCheck: _strippedHostPolicyPreCheck, ...permissions } =
-        (config.permissions ?? {}) as SessionPermissionOptions;
+    const {
+        hostPolicyPreCheck: _strippedHostPolicyPreCheck,
+        parkOnAutopilotBlock: _strippedParkOnAutopilotBlock,
+        ...permissions
+    } = (config.permissions ?? {}) as SessionPermissionOptions;
     void _stripped;
     void _strippedRepositoryTrustPolicy;
     void _strippedSkillProvider;

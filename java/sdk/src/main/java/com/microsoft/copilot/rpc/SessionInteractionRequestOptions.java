@@ -32,6 +32,9 @@ public class SessionInteractionRequestOptions {
     @JsonProperty("requestAutoModeRecovery")
     private Boolean requestAutoModeRecovery;
 
+    @JsonProperty("requestFusionFeedback")
+    private Boolean requestFusionFeedback;
+
     /** Gets the ask-user variant. @return the ask-user variant */
     public AskUserVariant getAskUserVariant() {
         return askUserVariant;
@@ -122,6 +125,17 @@ public class SessionInteractionRequestOptions {
     /** Sets recovery enrollment. @param requestAutoModeRecovery the flag */
     public SessionInteractionRequestOptions setRequestAutoModeRecovery(Boolean requestAutoModeRecovery) {
         this.requestAutoModeRecovery = requestAutoModeRecovery;
+        return this;
+    }
+
+    /** Gets the Fusion feedback opt-in. @return the flag, or {@code null} */
+    public Boolean getRequestFusionFeedback() {
+        return requestFusionFeedback;
+    }
+
+    /** Sets the Fusion feedback opt-in. @param requestFusionFeedback the flag */
+    public SessionInteractionRequestOptions setRequestFusionFeedback(Boolean requestFusionFeedback) {
+        this.requestFusionFeedback = requestFusionFeedback;
         return this;
     }
 

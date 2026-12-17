@@ -1577,6 +1577,9 @@ func (c *Client) createSession(ctx context.Context, config *sessionOptions) (*Se
 	if recovery {
 		req.RequestAutoModeRecovery = Bool(true)
 	}
+	if config.FusionFeedback {
+		req.RequestFusionFeedback = Bool(true)
+	}
 	if config.EnableMCPApps {
 		req.RequestMCPApps = Bool(true)
 	}
@@ -2184,6 +2187,9 @@ func (c *Client) resumeSession(ctx context.Context, sessionID string, config *re
 	}
 	if recovery {
 		req.RequestAutoModeRecovery = Bool(true)
+	}
+	if config.FusionFeedback {
+		req.RequestFusionFeedback = Bool(true)
 	}
 	if config.EnableMCPApps {
 		req.RequestMCPApps = Bool(true)

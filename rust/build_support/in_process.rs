@@ -361,6 +361,8 @@ fn hostless_runtime_path(source: &str, platform: Platform) -> Option<PathBuf> {
         || (top_level.starts_with("tree-sitter") && top_level.ends_with(".wasm"))
         || (top_level.starts_with("voice-") && top_level.ends_with(".js"))
         || file_name == "cli-native.node"
+        || file_name == "copilot-node"
+        || file_name == "copilot-node.exe"
         || parts.contains(&"mediaremote-adapter")
         || parts.iter().any(|part| is_cli_voice_artifact(part))
         || file_name.starts_with("copilot-runtime-bin")

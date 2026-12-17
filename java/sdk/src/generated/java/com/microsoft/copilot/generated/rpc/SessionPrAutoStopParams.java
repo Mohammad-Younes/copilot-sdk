@@ -14,7 +14,7 @@ import com.microsoft.copilot.CopilotExperimental;
 import javax.annotation.processing.Generated;
 
 /**
- * Identifies the target session.
+ * Stop the session's runtime-owned pull request automation controller.
  *
  * @apiNote This method is experimental and may change in a future version.
  * @since 1.0.0
@@ -25,7 +25,9 @@ import javax.annotation.processing.Generated;
 @JsonIgnoreProperties(ignoreUnknown = true)
 record SessionPrAutoStopParams(
     /** Target session identifier */
-    @JsonProperty("sessionId") String sessionId
+    @JsonProperty("sessionId") String sessionId,
+    /** Optional target goal that must match the active controller for stop to detach it. */
+    @JsonProperty("expectedGoal") PrAutoGoal expectedGoal
 ) {
 
     /**
@@ -39,15 +41,18 @@ record SessionPrAutoStopParams(
      * @return a new builder
      * @since 2.0.0
      */
+    @com.microsoft.copilot.CopilotExperimental
     public static Builder builder() { return new Builder(); }
 
     /**
      * Named construction for this record.
      * @since 2.0.0
      */
+    @com.microsoft.copilot.CopilotExperimental
     public static final class Builder {
         private Builder() {}
         private String sessionId;
+        private PrAutoGoal expectedGoal;
 
         /**
          * Sets the {@code sessionId} property.
@@ -55,8 +60,21 @@ record SessionPrAutoStopParams(
          * @return this builder
          * @since 2.0.0
          */
+        @com.microsoft.copilot.CopilotExperimental
         public Builder sessionId(String value) {
             this.sessionId = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code expectedGoal} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder expectedGoal(PrAutoGoal value) {
+            this.expectedGoal = value;
             return this;
         }
 
@@ -67,7 +85,7 @@ record SessionPrAutoStopParams(
          * @since 2.0.0
          */
         public SessionPrAutoStopParams build() {
-            return new SessionPrAutoStopParams(sessionId);
+            return new SessionPrAutoStopParams(sessionId, expectedGoal);
         }
     }
 }

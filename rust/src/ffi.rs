@@ -159,6 +159,47 @@ unsafe impl Sync for FfiShared {}
 
 impl FfiShared {
     #[cfg(copilot_cli_host)]
+    pub(crate) fn prepare_cli_secret_filter(
+        self: &Arc<Self>,
+    ) -> Result<AcceptedCliSecretFilter, Error> {
+        let connection = self.connection_id().ok_or_else(|| {
+            Error::with_message(
+                ErrorKind::InvalidConfig,
+                "CLI notice redaction requires an active in-process connection",
+            )
+        })?;
+        let prepare = bind::<unsafe extern "C" fn(u32) -> *mut c_void>(
+            self.library,
+            b"copilot_runtime_cli_host_secret_filter_prepare\0",
+            &self.library_path,
+        )?;
+        let write = *bind::<SecretFilterWriteFn>(
+            self.library,
+            b"copilot_runtime_cli_host_secret_filter_write\0",
+            &self.library_path,
+        )?;
+        let release = *bind::<unsafe extern "C" fn(*mut c_void)>(
+            self.library,
+            b"copilot_runtime_cli_host_secret_filter_release\0",
+            &self.library_path,
+        )?;
+        // SAFETY: this connection belongs to the loaded runtime image.
+        let admission =
+            std::ptr::NonNull::new(unsafe { prepare(connection) }).ok_or_else(|| {
+                Error::with_message(
+                    ErrorKind::InvalidConfig,
+                    "The runtime did not capture CLI notice redaction state",
+                )
+            })?;
+        Ok(AcceptedCliSecretFilter {
+            host: Arc::clone(self),
+            admission: Some(admission),
+            write,
+            release,
+        })
+    }
+
+    #[cfg(copilot_cli_host)]
     pub(crate) fn admit_cli_process_log(&self, path: &Path) -> Result<(), Error> {
         let path = path.to_str().ok_or_else(|| {
             Error::with_message(
@@ -1023,6 +1064,54 @@ impl FfiShared {
                 std::io::ErrorKind::BrokenPipe,
                 "failed to write a frame to the in-process runtime connection",
             ))
+        }
+    }
+}
+
+#[cfg(copilot_cli_host)]
+type SecretFilterWriteFn = unsafe extern "C" fn(*mut c_void, *const u8, usize) -> bool;
+
+#[cfg(copilot_cli_host)]
+pub(crate) struct AcceptedCliSecretFilter {
+    host: Arc<FfiShared>,
+    admission: Option<std::ptr::NonNull<c_void>>,
+    write: SecretFilterWriteFn,
+    release: unsafe extern "C" fn(*mut c_void),
+}
+
+// SAFETY: the snapshot contains only an owned, immutable registration generation.
+// The SDK transfers it exactly once to the same runtime image.
+#[cfg(copilot_cli_host)]
+unsafe impl Send for AcceptedCliSecretFilter {}
+
+#[cfg(copilot_cli_host)]
+impl AcceptedCliSecretFilter {
+    pub(crate) fn write_frame(mut self, frame: &[u8]) -> std::io::Result<()> {
+        // The runtime serializes enqueue with close for the captured connection
+        // generation. Do not hold the SDK lock while it copies and parses the frame.
+        if self.host.connection_id().is_some() {
+            let admission = self
+                .admission
+                .take()
+                .expect("unsubmitted redaction snapshot");
+            // SAFETY: the call consumes this admission and borrows the frame only for its duration.
+            if unsafe { (self.write)(admission.as_ptr(), frame.as_ptr(), frame.len()) } {
+                return Ok(());
+            }
+        }
+        Err(std::io::Error::new(
+            std::io::ErrorKind::BrokenPipe,
+            "failed to submit CLI notice redaction to the in-process runtime",
+        ))
+    }
+}
+
+#[cfg(copilot_cli_host)]
+impl Drop for AcceptedCliSecretFilter {
+    fn drop(&mut self) {
+        if let Some(admission) = self.admission.take() {
+            // SAFETY: this snapshot was not submitted; the original image stays loaded.
+            unsafe { (self.release)(admission.as_ptr()) };
         }
     }
 }

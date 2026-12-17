@@ -31,7 +31,10 @@ public record SessionsReadPersistedEventsParams(
     /** Maximum number of independently returnable events in this batch (1–1000, default 200). A recorded built-in ask_user response, its direct durable session.binary_asset children, and intervening ancestry-transparent receipts stay in one chronological reconstruction unit, so this count and the soft 1 MiB serialized event-array budget may be exceeded when that unit is the page's first item. Other pages may contain fewer events to preserve the unit or stay within the byte budget; one other oversized event is returned alone to guarantee progress. */
     @JsonProperty("max") Long max,
     /** Direction to page through persisted history. Forward starts at the beginning; backward starts with the newest events. Events in each page remain chronological. This selects the initial read only; a continuation always uses the direction bound into its cursor. */
-    @JsonProperty("direction") EventsReadDirection direction
+    @JsonProperty("direction") EventsReadDirection direction,
+    /** How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. With 'keep', a recorded built-in ask_user response is returned without its session.binary_asset children: its images remain referenced by the tool.execution_complete that follows it. Each page applies the value passed with it, including continuations. */
+    @CopilotExperimental
+    @JsonProperty("binaryReferences") EventsBinaryReferences binaryReferences
 ) {
 
     /**
@@ -57,6 +60,7 @@ public record SessionsReadPersistedEventsParams(
         private String cursor;
         private Long max;
         private EventsReadDirection direction;
+        private EventsBinaryReferences binaryReferences;
 
         /**
          * Sets the {@code sessionId} property.
@@ -103,6 +107,18 @@ public record SessionsReadPersistedEventsParams(
         }
 
         /**
+         * Sets the {@code binaryReferences} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder binaryReferences(EventsBinaryReferences value) {
+            this.binaryReferences = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -110,7 +126,7 @@ public record SessionsReadPersistedEventsParams(
          */
         public SessionsReadPersistedEventsParams build() {
             if (sessionId == null) throw new IllegalStateException("Missing required property: sessionId");
-            return new SessionsReadPersistedEventsParams(sessionId, cursor, max, direction);
+            return new SessionsReadPersistedEventsParams(sessionId, cursor, max, direction, binaryReferences);
         }
     }
 }

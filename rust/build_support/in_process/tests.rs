@@ -90,6 +90,10 @@ fn runtime_archive_omits_cli_voice_service_and_assets() {
         files.push((format!("package/{path}"), b"voice"));
         files.push((format!("package/prebuilds/linux-x64/{path}"), b"voice"));
     }
+    let launcher_node = ["copilot-node", "copilot-node.exe"];
+    for path in launcher_node {
+        files.push((format!("package/prebuilds/linux-x64/{path}"), b"node"));
+    }
     let files: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), *b)).collect();
     let archive = build_embedded_runtime_archive(&tar_archive(&files), platform, false);
     let root = fixture_dir();
@@ -100,7 +104,7 @@ fn runtime_archive_omits_cli_voice_service_and_assets() {
         fs::read(root.path().join("runtime.node")).unwrap(),
         b"runtime"
     );
-    for path in voice {
+    for path in voice.into_iter().chain(launcher_node) {
         assert!(!root.path().join(path).exists(), "{path} was bundled");
     }
 }

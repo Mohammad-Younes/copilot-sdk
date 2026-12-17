@@ -1779,6 +1779,12 @@ When streaming is off (the default), only the final `assistant.message` and `ass
 
 **Breaking change:** `HumanResponseRecordedData` adds the experimental `predicted` (`Option<bool>`), set when Next Action Prediction answered for the user in autopilot mode. Because `HumanResponseRecordedData` is not `#[non_exhaustive]`, struct literals must add `predicted: None`, and exhaustive destructuring patterns must add `predicted` or `..`.
 
+**Breaking change:** `UserMessageData` adds `actor_login` (`Option<String>`), the GitHub login a multiplayer host attributes to the participant who sent the message. It is `None` outside multiplayer sessions. Exhaustive struct literals must add `actor_login: None` or `..Default::default()`, and exhaustive patterns must add it or `..`.
+
+**Breaking change:** `AhpConnectionTransportMissionControl` adds `multiplayer` (`Option<bool>`) and `session_id` (`Option<SessionId>`) for joining a multiplayer task as a participant. Leave both `None` for an ordinary Mission Control connection. Exhaustive struct literals must add both fields or `..Default::default()`, and exhaustive patterns must add them or `..`.
+
+**Breaking change:** `AhpConnectionSessionOptions` adds `session_id` (`Option<SessionId>`), the UUID for the created session. A multiplayer task's first session passes Mission Control's allocated root session ID, and `None` picks a fresh one. Exhaustive struct literals must add `session_id: None` or `..Default::default()`, and exhaustive patterns must add it or `..`.
+
 After session shutdown or owner connection loss, `session.subscribe()` returns an immediately closed subscription: `recv()` reports `RecvErrorKind::Closed`, and stream iteration ends. Ordinary shutdown lets existing subscriptions drain already-published events. `Client::force_stop()` instead closes live and prepared subscriptions immediately and discards unread live and resume-bootstrap events, without waiting for producer shutdown. Retaining the `Session` does not retain the event producer or prevent its event loop from terminating.
 
 When the event loop retires, it also releases registered tool-handler captures, even if the application retains the `Session`. Tool replacements reject local admission and late acknowledgments after retirement. An already-admitted tool call retains its selected handler for its existing completion or cancellation path.

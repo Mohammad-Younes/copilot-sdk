@@ -13,6 +13,37 @@ pub use crate::generated::api_types::*;
 pub use crate::generated::rpc::*;
 pub use crate::types::{AutopilotObjectiveGetStateDetails, ExtensionListDetails};
 
+mod compat {
+    #![allow(deprecated)]
+
+    /// Identifies the target session when calling `session.prAuto.stop` directly.
+    ///
+    /// Retained for source compatibility with callers using [`crate::Client::call`]
+    /// with `"session.prAuto.stop"`. To pass an optional `expectedGoal`, send a raw
+    /// JSON object through [`crate::Client::call`], for example
+    /// `client.call("session.prAuto.stop", Some(serde_json::json!({ "sessionId": session_id, "expectedGoal": "changed" }))).await`.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[deprecated(
+        note = "use `client.call(\"session.prAuto.stop\", Some(serde_json::json!({ \"sessionId\": ..., \"expectedGoal\": ... }))).await` for raw JSON-RPC calls"
+    )]
+    #[derive(Debug, Clone, Default)]
+    pub struct SessionPrAutoStopParams {
+        /// Target session identifier
+        pub session_id: crate::types::SessionId,
+    }
+    crate::record_serde::wire_record!(SessionPrAutoStopParams {
+        session_id: "sessionId"
+    });
+}
+#[allow(deprecated)]
+pub use compat::SessionPrAutoStopParams;
+
 impl From<Model> for AgentMetadataModel {
     /// Converts a catalog model returned by [`crate::Client::list_models`] for
     /// metadata generation.

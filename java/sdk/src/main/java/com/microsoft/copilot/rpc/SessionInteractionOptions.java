@@ -17,6 +17,7 @@ public class SessionInteractionOptions {
     private ExitPlanModeHandler onExitPlanModeRequest;
     private AutoModeSwitchHandler onAutoModeSwitchRequest;
     private boolean autoModeRecovery;
+    private boolean fusionFeedback;
 
     /**
      * Gets the experience used by the built-in {@code ask_user} tool.
@@ -228,6 +229,30 @@ public class SessionInteractionOptions {
         this.autoModeRecovery = autoModeRecovery;
         return this;
     }
+
+    /**
+     * Returns whether this client opted in to Copilot Fusion feedback.
+     *
+     * @return {@code false} by default
+     */
+    public boolean isFusionFeedback() {
+        return fusionFeedback;
+    }
+
+    /**
+     * Opts in to Copilot Fusion feedback. The runtime asks only while an opted-in
+     * client is attached, and sends {@code session.fusion_feedback_requested} only
+     * to opted-in clients. Leave unset if the client cannot show the question, so
+     * it does not use up the shared 24-hour cooldown. Re-supply when resuming.
+     *
+     * @param fusionFeedback
+     *            whether to opt in
+     * @return this instance for method chaining
+     */
+    public SessionInteractionOptions setFusionFeedback(boolean fusionFeedback) {
+        this.fusionFeedback = fusionFeedback;
+        return this;
+    }
     /**
      * Copies the group, retaining callback identity and copying mutable
      * collections.
@@ -245,6 +270,7 @@ public class SessionInteractionOptions {
         copy.onExitPlanModeRequest = this.onExitPlanModeRequest;
         copy.onAutoModeSwitchRequest = this.onAutoModeSwitchRequest;
         copy.autoModeRecovery = this.autoModeRecovery;
+        copy.fusionFeedback = this.fusionFeedback;
         return copy;
     }
 

@@ -63,6 +63,8 @@ record SessionMcpOauthAuthenticateParams(
     @JsonProperty("callbackSuccessMessage") String callbackSuccessMessage,
     /** Fixed callback port. A busy port fails without fallback. */
     @JsonProperty("redirectPort") Long redirectPort,
+    /** Custom callback path for the OAuth loopback redirect URI. */
+    @JsonProperty("redirectPath") String redirectPath,
     /** Reject the cached access token but permit a refresh grant. */
     @JsonProperty("skipCachedAccessToken") Boolean skipCachedAccessToken,
     /** Preserve previously granted scopes during additional consent. */
@@ -117,6 +119,7 @@ record SessionMcpOauthAuthenticateParams(
         private String clientIdMetadataUrl;
         private String callbackSuccessMessage;
         private Long redirectPort;
+        private String redirectPath;
         private Boolean skipCachedAccessToken;
         private Boolean includeExistingTokenScopes;
         private Boolean preservePendingFlowReplacementFlags;
@@ -353,6 +356,18 @@ record SessionMcpOauthAuthenticateParams(
         }
 
         /**
+         * Sets the {@code redirectPath} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder redirectPath(String value) {
+            this.redirectPath = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code skipCachedAccessToken} property.
          * @param value the property value
          * @return this builder
@@ -433,7 +448,7 @@ record SessionMcpOauthAuthenticateParams(
         public SessionMcpOauthAuthenticateParams build() {
             if (flowId == null) throw new IllegalStateException("Missing required property: flowId");
             if (serverUrl == null) throw new IllegalStateException("Missing required property: serverUrl");
-            return new SessionMcpOauthAuthenticateParams(sessionId, flowId, serverUrl, sessionless, store, sandboxProxy, staticClientConfig, configuredScope, forceReauth, browserless, forceDeviceCode, skipBrowserOpen, authorizationTimeoutMs, deviceCodePollIntervalMs, deviceCodeOfferTimeoutMs, clientName, clientIdMetadataUrl, callbackSuccessMessage, redirectPort, skipCachedAccessToken, includeExistingTokenScopes, preservePendingFlowReplacementFlags, wwwAuthenticateParams, resourceMetadata, serverName);
+            return new SessionMcpOauthAuthenticateParams(sessionId, flowId, serverUrl, sessionless, store, sandboxProxy, staticClientConfig, configuredScope, forceReauth, browserless, forceDeviceCode, skipBrowserOpen, authorizationTimeoutMs, deviceCodePollIntervalMs, deviceCodeOfferTimeoutMs, clientName, clientIdMetadataUrl, callbackSuccessMessage, redirectPort, redirectPath, skipCachedAccessToken, includeExistingTokenScopes, preservePendingFlowReplacementFlags, wwwAuthenticateParams, resourceMetadata, serverName);
         }
     }
 }

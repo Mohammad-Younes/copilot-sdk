@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -6153,10 +6153,12 @@ crate::record_serde::wire_record!(SessionOpenInstructionOptions { directories: "
 pub struct SessionOpenInteractionOptions {
     /// Whether ask_user is explicitly disabled.
     pub ask_user_disabled: Option<bool>,
+    /// Whether this connection shows Copilot Fusion feedback requests. The opt-in takes effect when the connection creates or resumes the session through the SDK client; a raw `sessions.open` does not subscribe the connection to session events. The runtime asks only while an opted-in connection is attached.
+    pub request_fusion_feedback: Option<bool>,
     /// Whether the host is an interactive UI.
     pub running_in_interactive_mode: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionOpenInteractionOptions { ask_user_disabled: "askUserDisabled" if is_none, running_in_interactive_mode: "runningInInteractiveMode" if is_none });
+crate::record_serde::wire_record!(SessionOpenInteractionOptions { ask_user_disabled: "askUserDisabled" if is_none, request_fusion_feedback: "requestFusionFeedback" if is_none, running_in_interactive_mode: "runningInInteractiveMode" if is_none });
 
 /// MCP servers, OAuth, and renderer capability.
 ///
@@ -7150,6 +7152,33 @@ crate::record_serde::wire_record!(SessionRepositoryDisabledNamesRequest {
     key: "key",
     working_directory: "workingDirectory"
 });
+
+/// A content-addressed binary asset with its bytes.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionsBinaryAsset {
+    /// Content-addressed id of the asset (e.g. "sha256:...").
+    pub asset_id: String,
+    /// Decoded byte length of the asset.
+    pub byte_length: i64,
+    /// Base64-encoded asset bytes.
+    pub data: String,
+    /// Human-readable description recorded with the asset.
+    pub description: Option<String>,
+    /// Metadata recorded with the asset by its producing tool.
+    pub metadata: Option<HashMap<String, serde_json::Value>>,
+    /// MIME type of the asset.
+    pub mime_type: String,
+    /// Binary asset type discriminator: "image" for images and "resource" otherwise.
+    pub r#type: SessionsBinaryAssetType,
+}
+crate::record_serde::wire_record!(SessionsBinaryAsset { asset_id: "assetId", byte_length: "byteLength", data: "data", description: "description" if is_none, metadata: "metadata" if is_none, mime_type: "mimeType", r#type: "type" });
 
 /// Session IDs to close, deactivate, and delete from disk.
 ///
@@ -8322,6 +8351,27 @@ pub struct SessionsListActiveResult {
 }
 crate::record_serde::wire_record!(SessionsListActiveResult { activity: "activity" if is_none, session_ids: "sessionIds" });
 
+/// Lists persisted local sessions with optional filter and result limit pushdown.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SessionsListLocalRequest {
+    /// Exact working directory filter, compared after lexical path normalization (case-insensitively on Windows).
+    pub cwd: Option<String>,
+    /// Whether to include detached sessions. Defaults to `false` when omitted.
+    pub include_detached: Option<bool>,
+    /// Maximum number of matching local sessions to return, ordered newest modified time first with ascending session ID tie-breaking.
+    pub limit: Option<i64>,
+    /// Repository filter (`owner/repo`), matched ASCII case-insensitively.
+    pub repository: Option<String>,
+}
+crate::record_serde::wire_record!(SessionsListLocalRequest { cwd: "cwd" if is_none, include_detached: "includeDetached" if is_none, limit: "limit" if is_none, repository: "repository" if is_none });
+
 /// Limit for non-empty local session IDs.
 ///
 /// <div class="warning">
@@ -8496,6 +8546,41 @@ pub struct SessionsPruneOldRequest {
 }
 crate::record_serde::wire_record!(SessionsPruneOldRequest { dry_run: "dryRun" if is_none, exclude_session_ids: "excludeSessionIds" if is_none, include_named: "includeNamed" if is_none, older_than_days: "olderThanDays" });
 
+/// Session and content-addressed id of a binary asset to read from its persisted history.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionsReadBinaryAssetRequest {
+    /// Asset id exactly as a reference returned by a history read with binaryReferences 'keep' carries it: 'sha256:' followed by 64 lowercase hexadecimal digits, prefixed by 'image-edit:' for the preview of an image attached for editing.
+    pub asset_id: String,
+    /// Session ID whose history holds the asset.
+    pub session_id: SessionId,
+}
+crate::record_serde::wire_record!(SessionsReadBinaryAssetRequest {
+    asset_id: "assetId",
+    session_id: "sessionId"
+});
+
+/// The requested binary asset, when the session's history holds a usable copy of it.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionsReadBinaryAssetResult {
+    /// The asset, omitted when the session's history, including archived predecessor journals that still exist, holds no usable record with this id.
+    pub asset: Option<SessionsBinaryAsset>,
+}
+crate::record_serde::wire_record!(SessionsReadBinaryAssetResult { asset: "asset" if is_none });
+
 /// Pagination options for reading an inactive or active local session's persisted event journal.
 ///
 /// <div class="warning">
@@ -8516,6 +8601,64 @@ pub struct SessionsReadPersistedEventsRequest {
     pub session_id: SessionId,
 }
 crate::record_serde::wire_record!(SessionsReadPersistedEventsRequest { cursor: "cursor" if is_none, direction: "direction" if is_none, max: "max" if is_none, session_id: "sessionId" });
+
+/// Extensible [`SessionsReadPersistedEventsRequest`], including inputs added after it was published.
+///
+/// Required inputs are [`SessionsReadPersistedEventsOptions::new`] arguments; optional inputs have fluent setters.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionsReadPersistedEventsOptions {
+    #[serde(flatten)]
+    legacy: SessionsReadPersistedEventsRequest,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    binary_references: Option<EventsBinaryReferences>,
+}
+
+impl SessionsReadPersistedEventsOptions {
+    /// Creates options with the required inputs.
+    pub fn new(session_id: SessionId) -> Self {
+        Self {
+            legacy: SessionsReadPersistedEventsRequest {
+                session_id,
+                cursor: None,
+                max: None,
+                direction: None,
+            },
+            binary_references: None,
+        }
+    }
+
+    /// Opaque, process-local, single-use cursor returned by the previous persisted-event read. Omit on the first call and issue continuations sequentially; reusing the same cursor returns an expired terminal page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.legacy.cursor = Some(value.into());
+        self
+    }
+
+    /// Maximum number of independently returnable events in this batch (1–1000, default 200). A recorded built-in ask_user response, its direct durable session.binary_asset children, and intervening ancestry-transparent receipts stay in one chronological reconstruction unit, so this count and the soft 1 MiB serialized event-array budget may be exceeded when that unit is the page's first item. Other pages may contain fewer events to preserve the unit or stay within the byte budget; one other oversized event is returned alone to guarantee progress.
+    pub fn max(mut self, value: i64) -> Self {
+        self.legacy.max = Some(value);
+        self
+    }
+
+    /// Direction to page through persisted history. Forward starts at the beginning; backward starts with the newest events. Events in each page remain chronological. This selects the initial read only; a continuation always uses the direction bound into its cursor.
+    pub fn direction(mut self, value: EventsReadDirection) -> Self {
+        self.legacy.direction = Some(value);
+        self
+    }
+
+    /// How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. With 'keep', a recorded built-in ask_user response is returned without its session.binary_asset children: its images remain referenced by the tool.execution_complete that follows it. Each page applies the value passed with it, including continuations.
+    pub fn binary_references(mut self, value: EventsBinaryReferences) -> Self {
+        self.binary_references = Some(value);
+        self
+    }
+}
 
 /// Session ID whose in-use lock should be released.
 ///
@@ -10540,21 +10683,29 @@ crate::record_serde::wire_record!(ToolResultNewMessage {
 /// and may change or be removed in future SDK or CLI releases.
 ///
 /// </div>
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ToolResultExpanded {
     /// Base64-encoded binary results returned to the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub binary_results_for_llm: Option<Vec<ExternalToolTextResultForLlmBinaryResultsForLlm>>,
     /// Sources returned by the tool that the model may cite.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub citable_sources: Option<Vec<serde_json::Value>>,
     /// Structured content blocks returned to the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub contents: Option<Vec<serde_json::Value>>,
     /// Error message for an unsuccessful execution.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Metadata propagated with the tool result, including information-flow labels.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mcp_meta: Option<HashMap<String, serde_json::Value>>,
     /// Messages to inject after the tool result.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub new_messages: Option<Vec<ToolResultNewMessage>>,
     /// Whether post-tool-use failure hooks have already processed this result.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub post_tool_use_failure_hooks_processed: Option<bool>,
     /// Execution outcome classification.
     pub result_type: ToolResultType,
@@ -10566,27 +10717,36 @@ pub struct ToolResultExpanded {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sensitivity_label: Option<SensitivityLabel>,
     /// Detailed log content available for session display.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub session_log: Option<String>,
     /// Skill invocation metadata produced by the tool.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub skill_invocation: Option<serde_json::Value>,
     /// Whether large-output post-processing should be skipped.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub skip_large_output_processing: Option<bool>,
     /// Structured result content in addition to the model-facing text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "crate::jsonrpc::present_json_field")]
     pub structured_content: Option<serde_json::Value>,
     /// Completion-review decision produced by the task-completion tool.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub task_completion_decision: Option<TaskCompletionDecision>,
     /// Text result returned to the model.
     pub text_result_for_llm: String,
     /// Deferred tool names made available by this result.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_references: Option<Vec<String>>,
     /// Tool-specific telemetry payload.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_telemetry: Option<serde_json::Value>,
     /// Optional UI resource produced by the tool.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ui_resource: Option<serde_json::Value>,
 }
-crate::record_serde::wire_record!(ToolResultExpanded { binary_results_for_llm: "binaryResultsForLlm" if is_none, citable_sources: "citableSources" if is_none, contents: "contents" if is_none, error: "error" if is_none, mcp_meta: "mcpMeta" if is_none, new_messages: "newMessages" if is_none, post_tool_use_failure_hooks_processed: "postToolUseFailureHooksProcessed" if is_none, result_type: "resultType", sensitivity_label: "sensitivityLabel" if is_none, session_log: "sessionLog" if is_none, skill_invocation: "skillInvocation" if is_none, skip_large_output_processing: "skipLargeOutputProcessing" if is_none, structured_content: "structuredContent" if is_none, task_completion_decision: "taskCompletionDecision" if is_none, text_result_for_llm: "textResultForLlm", tool_references: "toolReferences" if is_none, tool_telemetry: "toolTelemetry" if is_none, ui_resource: "uiResource" if is_none });
 
 /// A tool name and arguments to execute through the session's native invocation pipeline.
 ///
@@ -10928,6 +11088,23 @@ pub struct SessionsListResult {
     pub sessions: Vec<serde_json::Value>,
 }
 crate::record_serde::wire_record!(SessionsListResult {
+    sessions: "sessions"
+});
+
+/// Sessions matching the filter, ordered most-recently-modified first.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionsListLocalResult {
+    /// Sessions ordered most-recently-modified first. Discriminated by `isRemote`.
+    pub sessions: Vec<serde_json::Value>,
+}
+crate::record_serde::wire_record!(SessionsListLocalResult {
     sessions: "sessions"
 });
 
@@ -13774,6 +13951,9 @@ pub(crate) struct SessionMcpOauthAuthenticateParams {
     /// Fixed callback port. A busy port fails without fallback.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect_port: Option<i64>,
+    /// Custom callback path for the OAuth loopback redirect URI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirect_path: Option<String>,
     /// Reject the cached access token but permit a refresh grant.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip_cached_access_token: Option<bool>,
@@ -19984,6 +20164,45 @@ pub struct SessionUiHandlePendingElicitationResult {
 }
 crate::record_serde::wire_record!(SessionUiHandlePendingElicitationResult { success: "success" });
 
+/// Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionUiHandlePendingFusionFeedbackParams {
+    /// Runtime-owned identity from the session's live feedback request.
+    pub request_id: RequestId,
+    /// Positive or negative rating; ignoring the invitation is not a response.
+    pub response: FusionFeedbackResponse,
+    /// Optional nonempty written detail, accepted only with a negative rating.
+    pub detail: Option<String>,
+}
+crate::record_serde::wire_record!(SessionUiHandlePendingFusionFeedbackParams { request_id: "requestId", response: "response", detail: "detail" if is_none });
+
+/// Add written detail once to an already accepted negative Fusion rating.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionUiSubmitFusionFeedbackDetailParams {
+    /// Runtime-owned identity of the negatively rated request in this session.
+    pub request_id: RequestId,
+    /// Nonempty user-authored detail, accepted only once.
+    pub detail: String,
+}
+crate::record_serde::wire_record!(SessionUiSubmitFusionFeedbackDetailParams {
+    request_id: "requestId",
+    detail: "detail"
+});
+
 /// Indicates whether the elicitation response was accepted; false if it was already resolved by another client.
 ///
 /// <div class="warning">
@@ -22838,6 +23057,8 @@ pub struct SessionPrAutoStartResult {
     pub goal: Option<PrAutoGoal>,
     /// Most recently observed pull request head commit SHA.
     pub head_sha: Option<String>,
+    /// Configured user prompt or extra instructions for the active controller, when provided.
+    pub instructions: Option<String>,
     /// Pull request number, when configured.
     pub number: Option<i64>,
     /// Repository owner for the watched pull request, when configured.
@@ -22851,7 +23072,7 @@ pub struct SessionPrAutoStartResult {
     /// Current wake transport mode.
     pub transport_mode: Option<PrAutoTransportMode>,
 }
-crate::record_serde::wire_record!(SessionPrAutoStartResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
+crate::record_serde::wire_record!(SessionPrAutoStartResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, instructions: "instructions" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
 
 /// Identifies the target session.
 ///
@@ -22888,6 +23109,8 @@ pub struct SessionPrAutoStatusResult {
     pub goal: Option<PrAutoGoal>,
     /// Most recently observed pull request head commit SHA.
     pub head_sha: Option<String>,
+    /// Configured user prompt or extra instructions for the active controller, when provided.
+    pub instructions: Option<String>,
     /// Pull request number, when configured.
     pub number: Option<i64>,
     /// Repository owner for the watched pull request, when configured.
@@ -22901,24 +23124,7 @@ pub struct SessionPrAutoStatusResult {
     /// Current wake transport mode.
     pub transport_mode: Option<PrAutoTransportMode>,
 }
-crate::record_serde::wire_record!(SessionPrAutoStatusResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
-
-/// Identifies the target session.
-///
-/// <div class="warning">
-///
-/// **Experimental.** This type is part of an experimental wire-protocol surface
-/// and may change or be removed in future SDK or CLI releases.
-///
-/// </div>
-#[derive(Debug, Clone, Default)]
-pub struct SessionPrAutoStopParams {
-    /// Target session identifier
-    pub session_id: SessionId,
-}
-crate::record_serde::wire_record!(SessionPrAutoStopParams {
-    session_id: "sessionId"
-});
+crate::record_serde::wire_record!(SessionPrAutoStatusResult { active: "active", blocked_reason: "blockedReason" if is_none, goal: "goal" if is_none, head_sha: "headSha" if is_none, instructions: "instructions" if is_none, number: "number" if is_none, owner: "owner" if is_none, repo: "repo" if is_none, state: "state", summary: "summary" if is_none, transport_mode: "transportMode" if is_none });
 
 /// Result of stopping the session's runtime-owned pull request automation controller.
 ///
@@ -27017,6 +27223,43 @@ impl<'de> Deserialize<'de> for SessionQuotaPlanTier {
             6 => Self::Access,
             7 => Self::Max,
             8 => Self::UnknownValue,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Binary asset type discriminator.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum SessionsBinaryAssetType {
+    /// An image.
+    #[serde(rename = "image")]
+    Image,
+    /// Other binary data.
+    #[serde(rename = "resource")]
+    Resource,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for SessionsBinaryAssetType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "SessionsBinaryAssetType",
+            &["image", "resource", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Image,
+            1 => Self::Resource,
             _ => Self::Unknown,
         })
     }

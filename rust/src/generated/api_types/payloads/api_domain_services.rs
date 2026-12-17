@@ -12,10 +12,10 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
-    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
-    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
-    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    ContextTier, EscalationTarget, FusionFeedbackResponse, IdeConnectedInfo, IdeSelection,
+    IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedSource,
+    McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource,
+    McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
     OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
     PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
     PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
@@ -1503,8 +1503,12 @@ pub struct AhpConnectionTransportMissionControl {
     pub git_hub_account_id: Option<String>,
     /// Outgoing AHP transport discriminator.
     pub kind: AhpConnectionTransportMissionControlKind,
+    /// Mission Control reported this as a multiplayer participant lane.
+    pub multiplayer: Option<bool>,
+    /// Mission Control session a participant is joining.
+    pub session_id: Option<SessionId>,
 }
-crate::record_serde::wire_record!(AhpConnectionTransportMissionControl { base_url: "baseUrl" if is_none, environment_id: "environmentId", git_hub_account_id: "gitHubAccountId" if is_none, kind: "kind" });
+crate::record_serde::wire_record!(AhpConnectionTransportMissionControl { base_url: "baseUrl" if is_none, environment_id: "environmentId", git_hub_account_id: "gitHubAccountId" if is_none, kind: "kind", multiplayer: "multiplayer" if is_none, session_id: "sessionId" if is_none });
 
 /// Creates an inert outgoing connection under the named owned session's account, else the caller's original auth owner or server auth context.
 ///
@@ -1630,10 +1634,13 @@ pub struct AhpConnectionSessionOptions {
     pub project: Option<AhpConnectionProjectOptions>,
     /// Host-advertised agent provider.
     pub provider: Option<String>,
+    /// UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+    /// task passes its allocated root session ID, which other participants' clients bind to.
+    pub session_id: Option<SessionId>,
     /// Directory on the remote host. Omission uses its default.
     pub working_directory: Option<String>,
 }
-crate::record_serde::wire_record!(AhpConnectionSessionOptions { config: "config" if is_none, model: "model" if is_none, project: "project" if is_none, provider: "provider" if is_none, working_directory: "workingDirectory" if is_none });
+crate::record_serde::wire_record!(AhpConnectionSessionOptions { config: "config" if is_none, model: "model" if is_none, project: "project" if is_none, provider: "provider" if is_none, session_id: "sessionId" if is_none, working_directory: "workingDirectory" if is_none });
 
 /// Creates a session at the remote source, not a local SDK attachment.
 ///
@@ -2181,11 +2188,11 @@ crate::record_serde::wire_record!(AttachedProviderConfigurationAddModelRequest {
 /// </div>
 #[derive(Debug, Clone, Default)]
 pub struct AttachmentBlob {
-    /// Internal: content-addressed id of the session.binary_asset event holding this attachment's model-facing bytes (e.g. "sha256:..."). Absent externally.
+    /// Content-addressed id of the session.binary_asset record holding this attachment's model-facing bytes (e.g. "sha256:..."). Present in persisted events and in history reads with binaryReferences 'keep', which omit data; read the bytes with sessions.readBinaryAsset. Absent from other external reads, which return data instead.
     pub asset_id: Option<String>,
-    /// Internal: decoded byte length of the attachment's model-facing bytes. Absent externally.
+    /// Decoded byte length of the attachment's model-facing bytes. Present alongside assetId.
     pub byte_length: Option<i64>,
-    /// Base64-encoded content. Present on input and for external consumers; replaced by an internal `assetId` reference in persisted events when interned to a content-addressed asset.
+    /// Base64-encoded content. Present on input and for external consumers; replaced by an `assetId` reference in persisted events when interned to a content-addressed asset. A history read with binaryReferences 'keep' returns that reference without data.
     pub data: Option<String>,
     /// User-facing display name for the attachment
     pub display_name: Option<String>,
@@ -5144,6 +5151,8 @@ pub(crate) struct CloudTasksCreateParams {
     pub base_url: Option<String>,
     /// Name of the embedding client, reported to the service so it can attribute the request.
     pub integration_id: String,
+    /// Creates an organization-owned, unlisted multiplayer task when true.
+    pub multiplayer: Option<bool>,
     /// Account the task is created for when it is not tied to a repository. Supply it only when `repositoryOwner` and `repositoryName` are omitted.
     pub owner: Option<String>,
     /// Name of the repository the task runs against. Supply it together with `repositoryOwner`.
@@ -5151,7 +5160,7 @@ pub(crate) struct CloudTasksCreateParams {
     /// Account or organization owning the repository the task runs against. Supply it together with `repositoryName`.
     pub repository_owner: Option<String>,
 }
-crate::record_serde::wire_record!(CloudTasksCreateParams { auth_context_id: "authContextId" if is_none, auth_info: "authInfo", base_url: "baseUrl" if is_none, integration_id: "integrationId", owner: "owner" if is_none, repository_name: "repositoryName" if is_none, repository_owner: "repositoryOwner" if is_none });
+crate::record_serde::wire_record!(CloudTasksCreateParams { auth_context_id: "authContextId" if is_none, auth_info: "authInfo", base_url: "baseUrl" if is_none, integration_id: "integrationId", multiplayer: "multiplayer" if is_none, owner: "owner" if is_none, repository_name: "repositoryName" if is_none, repository_owner: "repositoryOwner" if is_none });
 
 /// The outcome of starting a cloud task. A rejected request and a failed one are reported separately: `reason` and `message` describe a request the service declined, while `statusCode` and `errorMessage` describe the HTTP call itself and appear only when one was actually made.
 ///
@@ -5227,6 +5236,56 @@ pub(crate) struct CloudTasksDeleteResult {
     pub status_code: Option<i32>,
 }
 crate::record_serde::wire_record!(CloudTasksDeleteResult { credential_resolved: "credentialResolved" if is_none, error_message: "errorMessage" if is_none, error_payload_json: "errorPayloadJson" if is_none, ok: "ok", status_code: "statusCode" if is_none });
+
+/// Checks whether the supplied GitHub repository can host a multiplayer cloud task.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CloudTasksGetMultiplayerEligibilityParams {
+    /// Selects which stored credential to resolve when the host holds more than one.
+    pub auth_context_id: Option<String>,
+    /// The credential the repository lookup and Mission Control request use, carried opaquely so no raw token crosses the SDK boundary.
+    pub auth_info: serde_json::Value,
+    /// Optional Mission Control base URL override. When omitted, the runtime selects the credential owner's route, including any configured staging override.
+    pub base_url: Option<String>,
+    /// Name of the embedding client, reported to Mission Control.
+    pub integration_id: String,
+    /// GitHub repository name.
+    pub repository_name: String,
+    /// GitHub repository owner.
+    pub repository_owner: String,
+}
+crate::record_serde::wire_record!(CloudTasksGetMultiplayerEligibilityParams { auth_context_id: "authContextId" if is_none, auth_info: "authInfo", base_url: "baseUrl" if is_none, integration_id: "integrationId", repository_name: "repositoryName", repository_owner: "repositoryOwner" });
+
+/// The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false when the supplied credential cannot see that repository; `ok` describes the Mission Control request and is meaningful only when the repository was found.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub(crate) struct CloudTasksGetMultiplayerEligibilityResult {
+    /// Whether Mission Control allows multiplayer for the repository. Absent when the request failed.
+    pub eligible: Option<bool>,
+    /// Human-readable explanation when the Mission Control request failed.
+    pub error_message: Option<String>,
+    /// Whether the Mission Control request succeeded. Meaningful only when `repositoryFound` is true.
+    pub ok: bool,
+    /// The service-provided eligibility reason, or `repository_required` when the repository is unavailable to this credential.
+    pub reason: Option<String>,
+    /// Whether the supplied GitHub credential can resolve the repository.
+    pub repository_found: bool,
+    /// HTTP status code when the Mission Control request failed.
+    pub status_code: Option<i32>,
+}
+crate::record_serde::wire_record!(CloudTasksGetMultiplayerEligibilityResult { eligible: "eligible" if is_none, error_message: "errorMessage" if is_none, ok: "ok", reason: "reason" if is_none, repository_found: "repositoryFound", status_code: "statusCode" if is_none });
 
 /// Identifies one cloud coding-agent task and the credential to read it under.
 ///
@@ -5439,6 +5498,8 @@ pub(crate) struct CloudTasksListParams {
     pub include_archived: bool,
     /// Embedding client attribution sent to Mission Control.
     pub integration_id: String,
+    /// List the multiplayer tasks the user created or joined instead of the tasks they own.
+    pub joined: Option<bool>,
     /// Maximum tasks requested per service page.
     pub limit: f64,
     /// Maximum raw records to read before filtering and deduplication.
@@ -5450,7 +5511,7 @@ pub(crate) struct CloudTasksListParams {
     /// Overall listing deadline in milliseconds.
     pub timeout_ms: f64,
 }
-crate::record_serde::wire_record!(CloudTasksListParams { all_pages: "allPages", auth_context_id: "authContextId" if is_none, auth_info: "authInfo", debug_github_api_url: "debugGithubApiUrl" if is_none, include_archived: "includeArchived", integration_id: "integrationId", limit: "limit", max_records: "maxRecords" if is_none, page: "page" if is_none, task_catalog: "taskCatalog", timeout_ms: "timeoutMs" });
+crate::record_serde::wire_record!(CloudTasksListParams { all_pages: "allPages", auth_context_id: "authContextId" if is_none, auth_info: "authInfo", debug_github_api_url: "debugGithubApiUrl" if is_none, include_archived: "includeArchived", integration_id: "integrationId", joined: "joined" if is_none, limit: "limit", max_records: "maxRecords" if is_none, page: "page" if is_none, task_catalog: "taskCatalog", timeout_ms: "timeoutMs" });
 
 /// Remote task metadata and pagination, including structured HTTP or partial-archive failures.
 ///
@@ -8037,6 +8098,111 @@ pub struct EventLogReadRequest {
     pub wait_ms: Option<i32>,
 }
 crate::record_serde::wire_record!(EventLogReadRequest { agent_ids: "agentIds" if is_none, agent_scope: "agentScope" if is_none, cursor: "cursor" if is_none, direction: "direction" if is_none, include_ephemeral: "includeEphemeral" if is_none, max: "max" if is_none, types: "types" if is_none, view: "view" if is_none, wait_ms: "waitMs" if is_none });
+
+/// Extensible [`EventLogReadRequest`], including inputs added after it was published.
+///
+/// Required inputs are [`EventLogReadOptions::new`] arguments; optional inputs have fluent setters.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventLogReadOptions {
+    #[serde(flatten)]
+    legacy: EventLogReadRequest,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    binary_references: Option<EventsBinaryReferences>,
+}
+
+impl EventLogReadOptions {
+    /// Creates options with the required inputs.
+    pub fn new() -> Self {
+        Self {
+            legacy: EventLogReadRequest {
+                cursor: None,
+                view: None,
+                max: None,
+                wait_ms: None,
+                types: None,
+                agent_scope: None,
+                agent_ids: None,
+                direction: None,
+                include_ephemeral: None,
+            },
+            binary_references: None,
+        }
+    }
+
+    /// Opaque cursor returned by a previous read in the same view. Omit on the first call to start from the beginning of the selected view.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.legacy.cursor = Some(value.into());
+        self
+    }
+
+    /// Event stream to read. 'history' (default) returns original events and lazily follows predecessor journals, excluding checkpoint copies. 'replay' reads only the active replay head, including checkpoint state, without opening predecessor journals. Use replay for current state and fast transcript previews; use history to reconstruct the original visible transcript. Cursors must remain within the view that produced them.
+    pub fn view(mut self, value: EventsReadView) -> Self {
+        self.legacy.view = Some(value);
+        self
+    }
+
+    /// Maximum number of events to return in this batch (1–1000, default 200).
+    pub fn max(mut self, value: i64) -> Self {
+        self.legacy.max = Some(value);
+        self
+    }
+
+    /// Milliseconds to wait for new events when the cursor is at the tail of history. 0 (default) returns immediately even if no events are available. Capped at 30000ms. Ephemeral events that arrive during the wait are delivered in this batch but are NOT replayable on a subsequent read (use a non-zero waitMs in your next call to capture future ephemerals as they happen). This applies to forward reads only: a backward read always returns immediately and ignores `waitMs`, because backward paging covers persisted history only while new events append at the tail (the opposite end from a backward page), so no blocking or ephemeral delivery can occur.
+    pub fn wait_ms(mut self, value: i32) -> Self {
+        self.legacy.wait_ms = Some(value);
+        self
+    }
+
+    /// Either '*' to receive all event types, or a non-empty list of event types to receive
+    pub fn types(mut self, value: serde_json::Value) -> Self {
+        self.legacy.types = Some(value);
+        self
+    }
+
+    /// Agent-scope filter: 'primary' returns only main-agent events plus events whose type starts with 'subagent.' (matching the typed-subscription default behavior); 'all' returns events from all agents (matching wildcard-subscription behavior). Default is 'all' to preserve wildcard semantics for catch-up callers.
+    pub fn agent_scope(mut self, value: EventsAgentScope) -> Self {
+        self.legacy.agent_scope = Some(value);
+        self
+    }
+
+    /// Optional non-empty list of subagent identifiers. When provided, only events owned by one of these agents are returned; ownership recognizes the event envelope's agentId plus legacy data.agentId and data.parentToolCallId markers. This filter takes precedence over agentScope.
+    pub fn agent_ids(mut self, value: Vec<String>) -> Self {
+        self.legacy.agent_ids = Some(value);
+        self
+    }
+
+    /// Direction to page through the session's persisted event history. 'forward' (default) pages from the cursor toward newer events (or from the start of history when no cursor is given). 'backward' enables tail-first reads: with no cursor it returns the NEWEST `max` events, and the returned cursor pages toward OLDER events on subsequent backward reads. Events within a returned batch are always in chronological (oldest-to-newest) order, even for a backward read. Backward reads cover PERSISTED history only; ephemeral events are never returned by a backward read. `direction` selects the INITIAL read only: the returned cursor is self-describing, so a continuation read pages in the cursor's own direction regardless of the `direction` passed alongside it — a forward cursor always pages forward and a backward cursor always pages backward. Pass the direction that matches the cursor to avoid confusion.
+    pub fn direction(mut self, value: EventsReadDirection) -> Self {
+        self.legacy.direction = Some(value);
+        self
+    }
+
+    /// When false, skip ephemeral events entirely and return only durable (persisted) events. History-backfill callers that discard ephemerals anyway should set this so the read is bounded by the durable log length instead of racing the ephemeral ring on a busy session. Defaults to true (ephemerals are interleaved with durable events in creation order). Ignored by backward reads, which always cover persisted history only.
+    pub fn include_ephemeral(mut self, value: bool) -> Self {
+        self.legacy.include_ephemeral = Some(value);
+        self
+    }
+
+    /// How to present binary data that events reference by assetId. 'resolve' (default) inlines each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message blob attachments as references with assetId, mimeType and byteLength but no data, without loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset.
+    pub fn binary_references(mut self, value: EventsBinaryReferences) -> Self {
+        self.binary_references = Some(value);
+        self
+    }
+}
+
+impl Default for EventLogReadOptions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// Indicates whether the operation succeeded.
 ///
@@ -14608,6 +14774,21 @@ pub struct PrAutoStartRequest {
 }
 crate::record_serde::wire_record!(PrAutoStartRequest { goal: "goal", host: "host" if is_none, instructions: "instructions" if is_none, number: "number", owner: "owner", repo: "repo" });
 
+/// Stop the session's runtime-owned pull request automation controller.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct PrAutoStopRequest {
+    /// Optional target goal that must match the active controller for stop to detach it.
+    pub expected_goal: Option<PrAutoGoal>,
+}
+crate::record_serde::wire_record!(PrAutoStopRequest { expected_goal: "expectedGoal" if is_none });
+
 /// Result of stopping the session's runtime-owned pull request automation controller.
 ///
 /// <div class="warning">
@@ -16614,7 +16795,7 @@ pub struct SendAttachmentsToMessageParams {
 }
 crate::record_serde::wire_record!(SendAttachmentsToMessageParams { attachments: "attachments", instance_id: "instanceId" if is_none });
 
-/// A message to append to the session as part of a `session.sendMessages` turn.
+/// A message to apply to the session as part of a `session.sendMessages` turn.
 ///
 /// <div class="warning">
 ///
@@ -16634,20 +16815,28 @@ pub struct SendMessageItem {
     /// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
     /// A `turn` instruction stays in every model request of the agent
     /// turn this batch starts, including tool-call iterations and steering that turn
-    /// consumes, at its position among the messages it was sent with; a compaction
-    /// within the turn places it after the summary and retained messages. It is
+    /// consumes. Compaction keeps `start` instructions before the summary and
+    /// keeps other active turn instructions after the summary. It is
     /// removed when that turn ends. It is not recorded in session
     /// events, history, or resumed sessions, and later turns and subagents never see
     /// it. Removing it changes the conversation prefix, so the next turn's prompt
     /// cache diverges where it was.
     pub lifetime: Option<SendMessageLifetime>,
+    /// Only `system` and `developer` messages accept this option. Omitted or `end`
+    /// preserves ordered-batch append behavior. `start` requires `lifetime: "turn"`
+    /// and places the instruction after the runtime system prefix, before existing
+    /// conversation history. Positions use the same pre-batch boundaries and keep
+    /// submitted order on each side, including user messages in the appended portion.
+    /// Placement happens once before the agent loop, not on each model request.
+    /// Provider-format adaptation described by `role` still applies.
+    pub position: Option<SendMessagePosition>,
     /// User prompt or, for `system` and `developer`, literal nonblank instruction text.
     pub prompt: String,
     /// If set, the request will fail if the named tool is not available when this message is among the user messages at the start of the current exchange
     pub required_tool: Option<String>,
     /// Defaults to `user`. Only the owning in-process SDK host can send `system` or
-    /// `developer` on supported BYOK routes. These roles use only `prompt`, bypass
-    /// user prompt hooks, and ignore all other message options. History preserves
+    /// `developer` on supported BYOK routes. These roles use literal `prompt` text,
+    /// bypass user prompt hooks, and ignore options other than `lifetime` and `position`. History preserves
     /// their role and position; they are not user inputs or fixed session policy.
     /// OpenAI Responses and Chat Completions routes with inline support send them
     /// in place. Other Chat Completions routes send them as leading system instructions.
@@ -16659,7 +16848,7 @@ pub struct SendMessageItem {
     #[doc(hidden)]
     pub(crate) source: Option<String>,
 }
-crate::record_serde::wire_record!(SendMessageItem { attachments: "attachments" if is_none, billable: "billable" if is_none, display_prompt: "displayPrompt" if is_none, lifetime: "lifetime" if is_none, prompt: "prompt", required_tool: "requiredTool" if is_none, role: "role" if is_none, source: "source" if is_none });
+crate::record_serde::wire_record!(SendMessageItem { attachments: "attachments" if is_none, billable: "billable" if is_none, display_prompt: "displayPrompt" if is_none, lifetime: "lifetime" if is_none, position: "position" if is_none, prompt: "prompt", required_tool: "requiredTool" if is_none, role: "role" if is_none, source: "source" if is_none });
 
 #[derive(Debug, Clone, Default)]
 pub struct SendMessagesRequestResponseFormat {
@@ -16687,7 +16876,7 @@ pub struct SendMessagesRequest {
     pub agent_mode: Option<SendAgentMode>,
     /// Opaque caller-chosen ID for the turn this batch starts. The runtime copies it unchanged into `params._meta["com.github.copilot/turnId"]` on every MCP `tools/call` the agent makes while serving that turn, including calls from sub-agents it spawns and from Autopilot continuations of it. Steering (`mode: "immediate"`) that a running turn consumes hands its value, whatever the steering's source, to a successor turn: the value replaces the running turn's from the next model call onward. Visible user steering without one clears it; other steering without one leaves it unchanged. A turn started without one, including one the runtime starts itself, carries no turn ID. The `user.message` event for each message the send delivers echoes it as `clientTurnId` when the message is consumed, and is persisted like other events; the value stamped on MCP calls is held in memory only and is not restored on resume.
     pub client_turn_id: Option<String>,
-    /// Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.
+    /// Messages to apply before running one agent loop. Messages append in order unless a host instruction uses position `start`. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.
     pub messages: Vec<SendMessageItem>,
     /// How to deliver the messages. `enqueue` (default) appends to the message queue. `immediate` interjects during an in-progress turn.
     pub mode: Option<SendMode>,
@@ -17988,6 +18177,25 @@ pub struct UIExitPlanModeResponse {
 }
 crate::record_serde::wire_record!(UIExitPlanModeResponse { approved: "approved", auto_approve_edits: "autoApproveEdits" if is_none, defer_implementation: "deferImplementation" if is_none, feedback: "feedback" if is_none, selected_action: "selectedAction" if is_none });
 
+/// Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return RPC errors.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct UIFusionFeedbackRequest {
+    /// Optional nonempty written detail, accepted only with a negative rating.
+    pub detail: Option<String>,
+    /// Runtime-owned identity from the session's live feedback request.
+    pub request_id: RequestId,
+    /// Positive or negative rating; ignoring the invitation is not a response.
+    pub response: FusionFeedbackResponse,
+}
+crate::record_serde::wire_record!(UIFusionFeedbackRequest { detail: "detail" if is_none, request_id: "requestId", response: "response" });
+
 /// Request ID of a pending `auto_mode_switch.requested` event and the user's response.
 ///
 /// <div class="warning">
@@ -18250,6 +18458,26 @@ pub struct UISnapshot {
     pub working_directory_revision: Option<i64>,
 }
 crate::record_serde::wire_record!(UISnapshot { agent_turn_active: "agentTurnActive", has_active_resume_work: "hasActiveResumeWork" if is_none, has_pending_repo_hooks: "hasPendingRepoHooks" if is_none, initializing_service_count: "initializingServiceCount", is_experimental_mode: "isExperimentalMode" if is_none, is_session_telemetry_enabled: "isSessionTelemetryEnabled" if is_none, metadata: "metadata" if is_none, pending_elicitation_requests: "pendingElicitationRequests", pending_exit_plan_mode_requests: "pendingExitPlanModeRequests", pending_user_input_requests: "pendingUserInputRequests", plugin_activation_policy: "pluginActivationPolicy" if is_none, plugin_activation_snapshot: "pluginActivationSnapshot" if is_none, primary_event_counts: "primaryEventCounts" if is_none, processing: "processing", service_tasks: "serviceTasks", sidekick_background_tasks: "sidekickBackgroundTasks", startup_prompts: "startupPrompts", supports_mcp_apps: "supportsMcpApps", working_directory_revision: "workingDirectoryRevision" if is_none });
+
+/// Add written detail once to an already accepted negative Fusion rating.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct UISubmitFusionFeedbackDetailRequest {
+    /// Nonempty user-authored detail, accepted only once.
+    pub detail: String,
+    /// Runtime-owned identity of the negatively rated request in this session.
+    pub request_id: RequestId,
+}
+crate::record_serde::wire_record!(UISubmitFusionFeedbackDetailRequest {
+    detail: "detail",
+    request_id: "requestId"
+});
 
 /// Identifies one runtime-owned native action for an in-process SDK UI dispatcher.
 ///
@@ -27551,6 +27779,43 @@ impl<'de> Deserialize<'de> for SendMessageLifetime {
         Ok(match index {
             0 => Self::Session,
             1 => Self::Turn,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// Where a host instruction is placed relative to the conversation before its batch.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum SendMessagePosition {
+    /// Before the existing conversation, after the runtime system prefix. Requires turn lifetime.
+    #[serde(rename = "start")]
+    Start,
+    /// In the appended portion, in submitted batch order.
+    #[serde(rename = "end")]
+    End,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for SendMessagePosition {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "SendMessagePosition",
+            &["start", "end", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Start,
+            1 => Self::End,
             _ => Self::Unknown,
         })
     }

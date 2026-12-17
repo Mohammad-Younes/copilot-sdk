@@ -18,6 +18,7 @@ from copilot._generated import rpc as generated_rpc
 from copilot._generated import session_events as generated_events
 from copilot._generated.rpc import (
     RPC,
+    AhpConnectionSessionOptions,
     CustomizationReloadOutcome,
     CustomizationReloadStatus,
     CustomizationReloadSubsystem,
@@ -236,6 +237,16 @@ def test_workflow_agent_options_preserve_existing_positional_arguments():
     }
 
 
+def test_ahp_connection_session_options_keep_working_directory_positional():
+    assert AhpConnectionSessionOptions(None, None, None, None, "/repo").to_dict() == {
+        "workingDirectory": "/repo"
+    }
+
+    options = AhpConnectionSessionOptions(working_directory="/repo", session_id="root-session")
+    assert options.to_dict() == {"sessionId": "root-session", "workingDirectory": "/repo"}
+    assert AhpConnectionSessionOptions.from_dict(options.to_dict()) == options
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -437,6 +448,41 @@ def test_skill_discovery_paths_new_fields_are_keyword_only():
     }
     with pytest.raises(TypeError):
         SkillsGetDiscoveryPathsRequest(True, ["/ignored"], ["/project"], ["/custom"], "/config")
+
+
+def test_session_open_interaction_preserves_positional_arguments():
+    options = generated_rpc.SessionOpenInteractionOptions(False, True)
+    assert options.to_dict() == {
+        "askUserDisabled": False,
+        "runningInInteractiveMode": True,
+    }
+
+    opted_in = generated_rpc.SessionOpenInteractionOptions(
+        False, True, request_fusion_feedback=True
+    )
+    assert opted_in.to_dict() == {
+        "askUserDisabled": False,
+        "runningInInteractiveMode": True,
+        "requestFusionFeedback": True,
+    }
+
+
+def test_event_log_reads_keep_positional_cursors_with_binary_references():
+    from copilot._generated.rpc import (
+        EventLogReadRequest,
+        EventsBinaryReferences,
+        SessionsReadPersistedEventsRequest,
+    )
+
+    persisted = SessionsReadPersistedEventsRequest(
+        "session", "cursor", binary_references=EventsBinaryReferences.KEEP
+    )
+    assert persisted.to_dict() == {
+        "sessionId": "session",
+        "cursor": "cursor",
+        "binaryReferences": "keep",
+    }
+    assert EventLogReadRequest(None, None, "cursor").to_dict() == {"cursor": "cursor"}
 
 
 def test_existing_requests_keep_every_positional_field_despite_legacy_metadata():
@@ -960,6 +1006,43 @@ def test_http_oauth_grant_uses_the_published_shared_enum():
         url=payload["url"], oauth_grant_type=MCPGrantType.CLIENT_CREDENTIALS
     )
     assert configured.to_dict() == payload
+
+
+def test_mcp_config_list_update_round_trip_preserves_auth_redirect_path():
+    from copilot.rpc import MCPConfigList, MCPConfigUpdateRequest, MCPServerAuthConfigRedirectPort
+
+    # Positional construction keeps redirect_port first for backwards compatibility.
+    port_only = MCPServerAuthConfigRedirectPort(8080)
+    assert port_only.redirect_port == 8080
+    assert port_only.redirect_path is None
+    assert port_only.to_dict() == {"redirectPort": 8080}
+
+    listed = MCPConfigList.from_dict(
+        {
+            "servers": {
+                "remote": {
+                    "type": "http",
+                    "url": "https://example.test/mcp",
+                    "tools": ["*"],
+                    "auth": {"redirectPort": 3118, "redirectPath": "/callback"},
+                }
+            }
+        }
+    )
+    server = listed.servers["remote"]
+    assert isinstance(server, MCPSerializableServerConfig)
+    assert isinstance(server.auth, MCPServerAuthConfigRedirectPort)
+    assert server.auth.redirect_port == 3118
+    assert server.auth.redirect_path == "/callback"
+
+    # Saving an unrelated edit via mcp.config.update must preserve auth.redirectPath.
+    server.display_name = "Updated Remote"
+    update = MCPConfigUpdateRequest(config=server, name="remote")
+    assert update.to_dict()["config"]["auth"] == {
+        "redirectPort": 3118,
+        "redirectPath": "/callback",
+    }
+    assert update.to_dict()["config"]["displayName"] == "Updated Remote"
 
 
 def test_shared_permission_union_rejects_an_unrelated_dataclass():

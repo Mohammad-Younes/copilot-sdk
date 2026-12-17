@@ -469,6 +469,20 @@ func (r RawAccountLoginProcessRequestData) Operation() AccountLoginProcessReques
 	return r.Discriminator
 }
 
+// Cancels the owner's active login operation or authorization flow without closing its
+// credential owner.
+// Internal: AccountLoginProcessRequestCancelFlow is an internal SDK API and is not part of
+// the public surface.
+type AccountLoginProcessRequestCancelFlow struct {
+	// The opaque handle returned by open.
+	OwnerID string `json:"ownerId"`
+}
+
+func (AccountLoginProcessRequestCancelFlow) accountLoginProcessRequest() {}
+func (AccountLoginProcessRequestCancelFlow) Operation() AccountLoginProcessRequestOperation {
+	return AccountLoginProcessRequestOperationCancelFlow
+}
+
 // Cancels pending authorization and releases this owner.
 // Internal: AccountLoginProcessRequestClose is an internal SDK API and is not part of the
 // public surface.
@@ -2279,6 +2293,9 @@ type AhpConnectionSessionOptions struct {
 	Project *AhpConnectionProjectOptions `json:"project,omitempty"`
 	// Host-advertised agent provider.
 	Provider *string `json:"provider,omitempty"`
+	// UUID for the created session. Omission picks a fresh one. A Mission Control multiplayer
+	// task passes its allocated root session ID, which other participants' clients bind to.
+	SessionID *string `json:"sessionId,omitempty"`
 	// Directory on the remote host. Omission uses its default.
 	WorkingDirectory *string `json:"workingDirectory,omitempty"`
 }
@@ -2375,6 +2392,10 @@ type AhpConnectionTransportMissionControl struct {
 	EnvironmentID string `json:"environmentId"`
 	// Saved GitHub.com account to use for this connection's reauthorization retry.
 	GitHubAccountID *string `json:"gitHubAccountId,omitempty"`
+	// Mission Control reported this as a multiplayer participant lane.
+	Multiplayer *bool `json:"multiplayer,omitempty"`
+	// Mission Control session a participant is joining.
+	SessionID *string `json:"sessionId,omitempty"`
 }
 
 func (AhpConnectionTransportMissionControl) ahpConnectionTransport() {}
@@ -2595,14 +2616,16 @@ func (r RawAttachmentData) Type() AttachmentType {
 // Blob attachment with inline base64-encoded data
 // Experimental: AttachmentBlob is part of an experimental API and may change or be removed.
 type AttachmentBlob struct {
-	// Internal: content-addressed id of the session.binary_asset event holding this
-	// attachment's model-facing bytes (e.g. "sha256:..."). Absent externally.
+	// Content-addressed id of the session.binary_asset record holding this attachment's
+	// model-facing bytes (e.g. "sha256:..."). Present in persisted events and in history reads
+	// with binaryReferences 'keep', which omit data; read the bytes with
+	// sessions.readBinaryAsset. Absent from other external reads, which return data instead.
 	AssetID *string `json:"assetId,omitempty"`
-	// Internal: decoded byte length of the attachment's model-facing bytes. Absent externally.
+	// Decoded byte length of the attachment's model-facing bytes. Present alongside assetId.
 	ByteLength *int64 `json:"byteLength,omitempty"`
 	// Base64-encoded content. Present on input and for external consumers; replaced by an
-	// internal `assetId` reference in persisted events when interned to a content-addressed
-	// asset.
+	// `assetId` reference in persisted events when interned to a content-addressed asset. A
+	// history read with binaryReferences 'keep' returns that reference without data.
 	Data *string `json:"data,omitempty"`
 	// User-facing display name for the attachment
 	DisplayName *string `json:"displayName,omitempty"`
@@ -6285,6 +6308,8 @@ type CloudTasksCreateParams struct {
 	BaseURL *string `json:"baseUrl,omitempty"`
 	// Name of the embedding client, reported to the service so it can attribute the request.
 	IntegrationID string `json:"integrationId"`
+	// Creates an organization-owned, unlisted multiplayer task when true.
+	Multiplayer *bool `json:"multiplayer,omitempty"`
 	// Account the task is created for when it is not tied to a repository. Supply it only when
 	// `repositoryOwner` and `repositoryName` are omitted.
 	Owner *string `json:"owner,omitempty"`
@@ -6372,6 +6397,53 @@ type CloudTasksDeleteResult struct {
 	// Whether the service accepted the deletion.
 	Ok bool `json:"ok"`
 	// HTTP status code of the response, when one was received.
+	StatusCode *int32 `json:"statusCode,omitempty"`
+}
+
+// Checks whether the supplied GitHub repository can host a multiplayer cloud task.
+// Experimental: CloudTasksGetMultiplayerEligibilityParams is part of an experimental API
+// and may change or be removed.
+// Internal: CloudTasksGetMultiplayerEligibilityParams is an internal SDK API and is not
+// part of the public surface.
+type CloudTasksGetMultiplayerEligibilityParams struct {
+	// Selects which stored credential to resolve when the host holds more than one.
+	AuthContextID *string `json:"authContextId,omitempty"`
+	// The credential the repository lookup and Mission Control request use, carried opaquely so
+	// no raw token crosses the SDK boundary.
+	AuthInfo any `json:"authInfo"`
+	// Optional Mission Control base URL override. When omitted, the runtime selects the
+	// credential owner's route, including any configured staging override.
+	BaseURL *string `json:"baseUrl,omitempty"`
+	// Name of the embedding client, reported to Mission Control.
+	IntegrationID string `json:"integrationId"`
+	// GitHub repository name.
+	RepositoryName string `json:"repositoryName"`
+	// GitHub repository owner.
+	RepositoryOwner string `json:"repositoryOwner"`
+}
+
+// The repository lookup and Mission Control eligibility outcome. `repositoryFound` is false
+// when the supplied credential cannot see that repository; `ok` describes the Mission
+// Control request and is meaningful only when the repository was found.
+// Experimental: CloudTasksGetMultiplayerEligibilityResult is part of an experimental API
+// and may change or be removed.
+// Internal: CloudTasksGetMultiplayerEligibilityResult is an internal SDK API and is not
+// part of the public surface.
+type CloudTasksGetMultiplayerEligibilityResult struct {
+	// Whether Mission Control allows multiplayer for the repository. Absent when the request
+	// failed.
+	Eligible *bool `json:"eligible,omitempty"`
+	// Human-readable explanation when the Mission Control request failed.
+	ErrorMessage *string `json:"errorMessage,omitempty"`
+	// Whether the Mission Control request succeeded. Meaningful only when `repositoryFound` is
+	// true.
+	Ok bool `json:"ok"`
+	// The service-provided eligibility reason, or `repository_required` when the repository is
+	// unavailable to this credential.
+	Reason *string `json:"reason,omitempty"`
+	// Whether the supplied GitHub credential can resolve the repository.
+	RepositoryFound bool `json:"repositoryFound"`
+	// HTTP status code when the Mission Control request failed.
 	StatusCode *int32 `json:"statusCode,omitempty"`
 }
 
@@ -6573,6 +6645,8 @@ type CloudTasksListParams struct {
 	IncludeArchived bool `json:"includeArchived"`
 	// Embedding client attribution sent to Mission Control.
 	IntegrationID string `json:"integrationId"`
+	// List the multiplayer tasks the user created or joined instead of the tasks they own.
+	Joined *bool `json:"joined,omitempty"`
 	// Maximum tasks requested per service page.
 	Limit float64 `json:"limit"`
 	// Maximum raw records to read before filtering and deduplication.
@@ -9467,6 +9541,13 @@ type EventLogReadRequest struct {
 	// events from all agents (matching wildcard-subscription behavior). Default is 'all' to
 	// preserve wildcard semantics for catch-up callers.
 	AgentScope *EventsAgentScope `json:"agentScope,omitempty"`
+	// How to present binary data that events reference by assetId. 'resolve' (default) inlines
+	// each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message
+	// blob attachments as references with assetId, mimeType and byteLength but no data, without
+	// loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset.
+	// Experimental: BinaryReferences is part of an experimental API and may change or be
+	// removed.
+	BinaryReferences *EventsBinaryReferences `json:"binaryReferences,omitempty"`
 	// Opaque cursor returned by a previous read in the same view. Omit on the first call to
 	// start from the beginning of the selected view.
 	Cursor *string `json:"cursor,omitempty"`
@@ -20548,6 +20629,8 @@ type MCPOauthAuthenticateRequest struct {
 	IncludeExistingTokenScopes *bool `json:"includeExistingTokenScopes,omitempty"`
 	// Preserve replacement policy when another pending flow owns consent.
 	PreservePendingFlowReplacementFlags *bool `json:"preservePendingFlowReplacementFlags,omitempty"`
+	// Custom callback path for the OAuth loopback redirect URI.
+	RedirectPath *string `json:"redirectPath,omitempty"`
 	// Fixed callback port. A busy port fails without fallback.
 	RedirectPort *int64 `json:"redirectPort,omitempty"`
 	// Raw protected-resource metadata already fetched by the host.
@@ -22569,10 +22652,12 @@ func (MCPServerAuthConfigBoolean) mcpServerAuthConfig() {}
 
 func (MCPServerAuthConfigRedirectPort) mcpServerAuthConfig() {}
 
-// Authentication settings with optional redirect port configuration.
+// Authentication settings with optional redirect port and path configuration.
 // Experimental: MCPServerAuthConfigRedirectPort is part of an experimental API and may
 // change or be removed.
 type MCPServerAuthConfigRedirectPort struct {
+	// Custom callback path for the OAuth loopback redirect URI (for example "/callback").
+	RedirectPath *string `json:"redirectPath,omitempty"`
 	// Fixed port for the OAuth redirect callback server.
 	RedirectPort *int32 `json:"redirectPort,omitempty"`
 }
@@ -29453,6 +29538,8 @@ type PrAutoStatusResult struct {
 	Goal *PrAutoGoal `json:"goal,omitempty"`
 	// Most recently observed pull request head commit SHA.
 	HeadSha *string `json:"headSha,omitempty"`
+	// Configured user prompt or extra instructions for the active controller, when provided.
+	Instructions *string `json:"instructions,omitempty"`
 	// Pull request number, when configured.
 	Number *int64 `json:"number,omitempty"`
 	// Repository owner for the watched pull request, when configured.
@@ -29465,6 +29552,14 @@ type PrAutoStatusResult struct {
 	Summary *string `json:"summary,omitempty"`
 	// Current wake transport mode.
 	TransportMode *PrAutoTransportMode `json:"transportMode,omitempty"`
+}
+
+// Stop the session's runtime-owned pull request automation controller.
+// Experimental: PrAutoStopRequest is part of an experimental API and may change or be
+// removed.
+type PrAutoStopRequest struct {
+	// Optional target goal that must match the active controller for stop to detach it.
+	ExpectedGoal *PrAutoGoal `json:"expectedGoal,omitempty"`
 }
 
 // Result of stopping the session's runtime-owned pull request automation controller.
@@ -34418,7 +34513,7 @@ type SendAttachmentsToMessageParams struct {
 	InstanceID *string `json:"instanceId,omitempty"`
 }
 
-// A message to append to the session as part of a `session.sendMessages` turn.
+// A message to apply to the session as part of a `session.sendMessages` turn.
 // Experimental: SendMessageItem is part of an experimental API and may change or be removed.
 type SendMessageItem struct {
 	// Optional attachments (files, directories, selections, blobs, GitHub references) to
@@ -34434,21 +34529,30 @@ type SendMessageItem struct {
 	// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
 	// A `turn` instruction stays in every model request of the agent
 	// turn this batch starts, including tool-call iterations and steering that turn
-	// consumes, at its position among the messages it was sent with; a compaction
-	// within the turn places it after the summary and retained messages. It is
+	// consumes. Compaction keeps `start` instructions before the summary and
+	// keeps other active turn instructions after the summary. It is
 	// removed when that turn ends. It is not recorded in session
 	// events, history, or resumed sessions, and later turns and subagents never see
 	// it. Removing it changes the conversation prefix, so the next turn's prompt
 	// cache diverges where it was.
 	Lifetime *SendMessageLifetime `json:"lifetime,omitempty"`
+	// Only `system` and `developer` messages accept this option. Omitted or `end`
+	// preserves ordered-batch append behavior. `start` requires `lifetime: "turn"`
+	// and places the instruction after the runtime system prefix, before existing
+	// conversation history. Positions use the same pre-batch boundaries and keep
+	// submitted order on each side, including user messages in the appended portion.
+	// Placement happens once before the agent loop, not on each model request.
+	// Provider-format adaptation described by `role` still applies.
+	Position *SendMessagePosition `json:"position,omitempty"`
 	// User prompt or, for `system` and `developer`, literal nonblank instruction text.
 	Prompt string `json:"prompt"`
 	// If set, the request will fail if the named tool is not available when this message is
 	// among the user messages at the start of the current exchange
 	RequiredTool *string `json:"requiredTool,omitempty"`
 	// Defaults to `user`. Only the owning in-process SDK host can send `system` or
-	// `developer` on supported BYOK routes. These roles use only `prompt`, bypass
-	// user prompt hooks, and ignore all other message options. History preserves
+	// `developer` on supported BYOK routes. These roles use literal `prompt` text,
+	// bypass user prompt hooks, and ignore options other than `lifetime` and `position`.
+	// History preserves
 	// their role and position; they are not user inputs or fixed session policy.
 	// OpenAI Responses and Chat Completions routes with inline support send them
 	// in place. Other Chat Completions routes send them as leading system instructions.
@@ -34490,9 +34594,10 @@ type SendMessagesRequest struct {
 	// Overrides the maximum logical model turns for the entire batch, including an empty batch.
 	// Zero permits no model turns. Not supported for immediate steering.
 	MaxToolTurns *int64 `json:"maxToolTurns,omitempty"`
-	// Messages to append in order before running one agent loop. The last user message
-	// initiates the turn. An empty array runs over existing history. Batches with host
-	// instructions require a user message and do not support immediate delivery.
+	// Messages to apply before running one agent loop. Messages append in order unless a host
+	// instruction uses position `start`. The last user message initiates the turn. An empty
+	// array runs over existing history. Batches with host instructions require a user message
+	// and do not support immediate delivery.
 	Messages []SendMessageItem `json:"messages"`
 	// How to deliver the messages. `enqueue` (default) appends to the message queue.
 	// `immediate` interjects during an in-progress turn.
@@ -37160,6 +37265,8 @@ type SessionMCPOauthAuthenticateRequest struct {
 	IncludeExistingTokenScopes *bool `json:"includeExistingTokenScopes,omitempty"`
 	// Preserve replacement policy when another pending flow owns consent.
 	PreservePendingFlowReplacementFlags *bool `json:"preservePendingFlowReplacementFlags,omitempty"`
+	// Custom callback path for the OAuth loopback redirect URI.
+	RedirectPath *string `json:"redirectPath,omitempty"`
 	// Fixed callback port. A busy port fails without fallback.
 	RedirectPort *int64 `json:"redirectPort,omitempty"`
 	// Raw protected-resource metadata already fetched by the host.
@@ -38543,6 +38650,11 @@ type SessionOpenInstructionOptions struct {
 type SessionOpenInteractionOptions struct {
 	// Whether ask_user is explicitly disabled.
 	AskUserDisabled *bool `json:"askUserDisabled,omitempty"`
+	// Whether this connection shows Copilot Fusion feedback requests. The opt-in takes effect
+	// when the connection creates or resumes the session through the SDK client; a raw
+	// `sessions.open` does not subscribe the connection to session events. The runtime asks
+	// only while an opted-in connection is attached.
+	RequestFusionFeedback *bool `json:"requestFusionFeedback,omitempty"`
 	// Whether the host is an interactive UI.
 	RunningInInteractiveMode *bool `json:"runningInInteractiveMode,omitempty"`
 }
@@ -39821,6 +39933,26 @@ type SessionSandboxResetSessionChoicesResult struct {
 	SessionOverride *bool `json:"sessionOverride"`
 }
 
+// A content-addressed binary asset with its bytes.
+// Experimental: SessionsBinaryAsset is part of an experimental API and may change or be
+// removed.
+type SessionsBinaryAsset struct {
+	// Content-addressed id of the asset (e.g. "sha256:...").
+	AssetID string `json:"assetId"`
+	// Decoded byte length of the asset.
+	ByteLength int64 `json:"byteLength"`
+	// Base64-encoded asset bytes.
+	Data string `json:"data"`
+	// Human-readable description recorded with the asset.
+	Description *string `json:"description,omitempty"`
+	// Metadata recorded with the asset by its producing tool.
+	Metadata map[string]any `json:"metadata,omitzero"`
+	// MIME type of the asset.
+	MIMEType string `json:"mimeType"`
+	// Binary asset type discriminator: "image" for images and "resource" otherwise.
+	Type SessionsBinaryAssetType `json:"type"`
+}
+
 // Session IDs to close, deactivate, and delete from disk.
 // Experimental: SessionsBulkDeleteRequest is part of an experimental API and may change or
 // be removed.
@@ -40744,6 +40876,24 @@ type SessionsListActiveResult struct {
 	SessionIDs []string `json:"sessionIds"`
 }
 
+// Lists persisted local sessions with optional filter and result limit pushdown.
+// Experimental: SessionsListLocalRequest is part of an experimental API and may change or
+// be removed.
+// Internal: SessionsListLocalRequest is an internal SDK API and is not part of the public
+// surface.
+type SessionsListLocalRequest struct {
+	// Exact working directory filter, compared after lexical path normalization
+	// (case-insensitively on Windows).
+	Cwd *string `json:"cwd,omitempty"`
+	// Whether to include detached sessions. Defaults to `false` when omitted.
+	IncludeDetached *bool `json:"includeDetached,omitempty"`
+	// Maximum number of matching local sessions to return, ordered newest modified time first
+	// with ascending session ID tie-breaking.
+	Limit *int64 `json:"limit,omitempty"`
+	// Repository filter (`owner/repo`), matched ASCII case-insensitively.
+	Repository *string `json:"repository,omitempty"`
+}
+
 // Limit for non-empty local session IDs.
 // Experimental: SessionsListNonEmptySessionIDsRequest is part of an experimental API and
 // may change or be removed.
@@ -40890,11 +41040,43 @@ type SessionsPruneOldRequest struct {
 	OlderThanDays int64 `json:"olderThanDays"`
 }
 
+// Session and content-addressed id of a binary asset to read from its persisted history.
+// Experimental: SessionsReadBinaryAssetRequest is part of an experimental API and may
+// change or be removed.
+type SessionsReadBinaryAssetRequest struct {
+	// Asset id exactly as a reference returned by a history read with binaryReferences 'keep'
+	// carries it: 'sha256:' followed by 64 lowercase hexadecimal digits, prefixed by
+	// 'image-edit:' for the preview of an image attached for editing.
+	AssetID string `json:"assetId"`
+	// Session ID whose history holds the asset.
+	SessionID string `json:"sessionId"`
+}
+
+// The requested binary asset, when the session's history holds a usable copy of it.
+// Experimental: SessionsReadBinaryAssetResult is part of an experimental API and may change
+// or be removed.
+type SessionsReadBinaryAssetResult struct {
+	// The asset, omitted when the session's history, including archived predecessor journals
+	// that still exist, holds no usable record with this id.
+	Asset *SessionsBinaryAsset `json:"asset,omitempty"`
+}
+
 // Pagination options for reading an inactive or active local session's persisted event
 // journal.
 // Experimental: SessionsReadPersistedEventsRequest is part of an experimental API and may
 // change or be removed.
 type SessionsReadPersistedEventsRequest struct {
+	// How to present binary data that events reference by assetId. 'resolve' (default) inlines
+	// each reference's base64 data. 'keep' returns binaryResultsForLlm entries and user.message
+	// blob attachments as references with assetId, mimeType and byteLength but no data, without
+	// loading the asset bytes; read each asset's bytes with sessions.readBinaryAsset. With
+	// 'keep', a recorded built-in ask_user response is returned without its
+	// session.binary_asset children: its images remain referenced by the
+	// tool.execution_complete that follows it. Each page applies the value passed with it,
+	// including continuations.
+	// Experimental: BinaryReferences is part of an experimental API and may change or be
+	// removed.
+	BinaryReferences *EventsBinaryReferences `json:"binaryReferences,omitempty"`
 	// Opaque, process-local, single-use cursor returned by the previous persisted-event read.
 	// Omit on the first call and issue continuations sequentially; reusing the same cursor
 	// returns an expired terminal page.
@@ -41134,6 +41316,24 @@ type SessionTelemetrySetFeatureOverridesResult struct {
 type SessionToolsReportProgressResult struct {
 }
 
+// Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return
+// RPC errors.
+// Experimental: SessionUIHandlePendingFusionFeedbackRequest is part of an experimental API
+// and may change or be removed.
+type SessionUIHandlePendingFusionFeedbackRequest struct {
+	// Optional nonempty written detail, accepted only with a negative rating.
+	Detail *string `json:"detail,omitempty"`
+	// Runtime-owned identity from the session's live feedback request.
+	RequestID string `json:"requestId"`
+	// Positive or negative rating; ignoring the invitation is not a response.
+	Response FusionFeedbackResponse `json:"response"`
+}
+
+// Experimental: SessionUIHandlePendingFusionFeedbackResult is part of an experimental API
+// and may change or be removed.
+type SessionUIHandlePendingFusionFeedbackResult struct {
+}
+
 // Experimental: SessionUIRegisterDirectAutoModeSwitchHandlerRequest is part of an
 // experimental API and may change or be removed.
 type SessionUIRegisterDirectAutoModeSwitchHandlerRequest struct {
@@ -41143,6 +41343,21 @@ type SessionUIRegisterDirectAutoModeSwitchHandlerRequest struct {
 	// offers on auto_mode_recovery_consent.completed and on session resume or disconnect.
 	// Omitted or false preserves legacy rate-limit switching.
 	AutoModeRecovery *bool `json:"autoModeRecovery,omitempty"`
+}
+
+// Add written detail once to an already accepted negative Fusion rating.
+// Experimental: SessionUISubmitFusionFeedbackDetailRequest is part of an experimental API
+// and may change or be removed.
+type SessionUISubmitFusionFeedbackDetailRequest struct {
+	// Nonempty user-authored detail, accepted only once.
+	Detail string `json:"detail"`
+	// Runtime-owned identity of the negatively rated request in this session.
+	RequestID string `json:"requestId"`
+}
+
+// Experimental: SessionUISubmitFusionFeedbackDetailResult is part of an experimental API
+// and may change or be removed.
+type SessionUISubmitFusionFeedbackDetailResult struct {
 }
 
 // Agent definitions, selection, and source filters.
@@ -45244,6 +45459,19 @@ type UIExitPlanModeResponse struct {
 	SelectedAction *UIExitPlanModeAction `json:"selectedAction,omitempty"`
 }
 
+// Rate one live Fusion feedback request. Invalid, unknown, and duplicate submissions return
+// RPC errors.
+// Experimental: UIFusionFeedbackRequest is part of an experimental API and may change or be
+// removed.
+type UIFusionFeedbackRequest struct {
+	// Optional nonempty written detail, accepted only with a negative rating.
+	Detail *string `json:"detail,omitempty"`
+	// Runtime-owned identity from the session's live feedback request.
+	RequestID string `json:"requestId"`
+	// Positive or negative rating; ignoring the invitation is not a response.
+	Response FusionFeedbackResponse `json:"response"`
+}
+
 // Request ID of a pending `auto_mode_switch.requested` event and the user's response.
 // Experimental: UIHandlePendingAutoModeSwitchRequest is part of an experimental API and may
 // change or be removed.
@@ -45649,6 +45877,16 @@ type UISnapshot struct {
 	SupportsMCPApps bool `json:"supportsMcpApps"`
 	// Canonical working-directory revision for this live session.
 	WorkingDirectoryRevision *int64 `json:"workingDirectoryRevision,omitempty"`
+}
+
+// Add written detail once to an already accepted negative Fusion rating.
+// Experimental: UISubmitFusionFeedbackDetailRequest is part of an experimental API and may
+// change or be removed.
+type UISubmitFusionFeedbackDetailRequest struct {
+	// Nonempty user-authored detail, accepted only once.
+	Detail string `json:"detail"`
+	// Runtime-owned identity of the negatively rated request in this session.
+	RequestID string `json:"requestId"`
 }
 
 // Identifies one runtime-owned native action for an in-process SDK UI dispatcher.
@@ -48298,6 +48536,7 @@ const (
 type AccountLoginProcessRequestOperation string
 
 const (
+	AccountLoginProcessRequestOperationCancelFlow  AccountLoginProcessRequestOperation = "cancelFlow"
 	AccountLoginProcessRequestOperationClose       AccountLoginProcessRequestOperation = "close"
 	AccountLoginProcessRequestOperationComplete    AccountLoginProcessRequestOperation = "complete"
 	AccountLoginProcessRequestOperationContinue    AccountLoginProcessRequestOperation = "continue"
@@ -50578,6 +50817,21 @@ const (
 	EventsAgentScopePrimary EventsAgentScope = "primary"
 )
 
+// How a history read presents binary data that persisted events store once on a private
+// asset record and reference by assetId: tool.execution_complete and hook
+// binaryResultsForLlm entries, and user.message blob attachments.
+// Experimental: EventsBinaryReferences is part of an experimental API and may change or be
+// removed.
+type EventsBinaryReferences string
+
+const (
+	// Return each reference with its assetId, mimeType and byteLength but without data, and
+	// without loading the asset bytes. Read the bytes with sessions.readBinaryAsset.
+	EventsBinaryReferencesKeep EventsBinaryReferences = "keep"
+	// Replace each reference with its inline base64 data (default).
+	EventsBinaryReferencesResolve EventsBinaryReferences = "resolve"
+)
+
 // Cursor status: 'ok' means the read succeeded against the requested history; 'expired'
 // means the requested continuation is unavailable. Recovery is endpoint-specific:
 // session.eventLog.read returns a boundary window of remaining active history that may
@@ -50962,6 +51216,18 @@ const (
 	ForgeProposalTriggerModeAutoClose ForgeProposalTriggerMode = "auto_close"
 	// Generation started at the user's request.
 	ForgeProposalTriggerModeOnDemand ForgeProposalTriggerMode = "on_demand"
+)
+
+// User's rating of the Fusion experience.
+// Experimental: FusionFeedbackResponse is part of an experimental API and may change or be
+// removed.
+type FusionFeedbackResponse string
+
+const (
+	// The experience was bad.
+	FusionFeedbackResponseNegative FusionFeedbackResponse = "negative"
+	// The experience was good.
+	FusionFeedbackResponsePositive FusionFeedbackResponse = "positive"
 )
 
 // Copilot Fusion tier, matching the CLI's `--fusion-tier`. The runtime resolves each tier
@@ -54150,6 +54416,8 @@ const (
 type PrAutoGoal string
 
 const (
+	// Watch the pull request for authoritative state changes and run a custom prompt or skill.
+	PrAutoGoalChanged PrAutoGoal = "changed"
 	// Drive the pull request to green checks, resolved feedback, and no merge conflicts without
 	// merging.
 	PrAutoGoalGreen PrAutoGoal = "green"
@@ -55057,6 +55325,18 @@ const (
 	SendMessageLifetimeTurn SendMessageLifetime = "turn"
 )
 
+// Where a host instruction is placed relative to the conversation before its batch.
+// Experimental: SendMessagePosition is part of an experimental API and may change or be
+// removed.
+type SendMessagePosition string
+
+const (
+	// In the appended portion, in submitted batch order.
+	SendMessagePositionEnd SendMessagePosition = "end"
+	// Before the existing conversation, after the runtime system prefix. Requires turn lifetime.
+	SendMessagePositionStart SendMessagePosition = "start"
+)
+
 // Model-facing role of a message in a `session.sendMessages` batch.
 // Experimental: SendMessageRole is part of an experimental API and may change or be removed.
 type SendMessageRole string
@@ -55484,6 +55764,18 @@ const (
 	SessionQuotaPlanTierProPlus SessionQuotaPlanTier = "pro_plus"
 	// The account's plan tier is not known.
 	SessionQuotaPlanTierUnknown SessionQuotaPlanTier = "unknown"
+)
+
+// Binary asset type discriminator.
+// Experimental: SessionsBinaryAssetType is part of an experimental API and may change or be
+// removed.
+type SessionsBinaryAssetType string
+
+const (
+	// An image.
+	SessionsBinaryAssetTypeImage SessionsBinaryAssetType = "image"
+	// Other binary data.
+	SessionsBinaryAssetTypeResource SessionsBinaryAssetType = "resource"
 )
 
 // Status discriminator for SessionsClientMetadataEntry.
@@ -61745,6 +62037,38 @@ func (a *ServerSessionsAPI) PruneOld(ctx context.Context, params *SessionsPruneO
 	return &result, nil
 }
 
+// ReadBinaryAsset reads one binary asset that a local session's history references by
+// assetId, such as a reference returned by session.eventLog.read or
+// sessions.readPersistedEvents with binaryReferences 'keep', without creating, resuming, or
+// activating the session. An active session answers from its asset registry and stored
+// history; otherwise, or when the active session cannot answer, the runtime reads the
+// persisted journal, including archived predecessor journals that still exist and
+// checkpoint copies that outlived a deleted predecessor. The result omits the asset when
+// the history holds no usable record with this id. A missing or unreadable journal is an
+// RPC error, like sessions.readPersistedEvents. An inactive read may scan the whole
+// persisted history. It opens the journal from the same limited pool as
+// sessions.readPersistedEvents snapshots, but never evicts an idle snapshot to do so: when
+// the pool is full it fails with the same capacity error, and the caller can retry after an
+// active read finishes or an idle snapshot expires.
+//
+// RPC method: sessions.readBinaryAsset.
+//
+// Parameters: Session and content-addressed id of a binary asset to read from its persisted
+// history.
+//
+// Returns: The requested binary asset, when the session's history holds a usable copy of it.
+func (a *ServerSessionsAPI) ReadBinaryAsset(ctx context.Context, params *SessionsReadBinaryAssetRequest) (*SessionsReadBinaryAssetResult, error) {
+	raw, err := a.client.Request(ctx, "sessions.readBinaryAsset", params)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionsReadBinaryAssetResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // ReadPersistedEvents reads a page of durable events directly from a local session's
 // persisted journal without creating, resuming, or activating the session. The first read
 // pins the currently opened journal generation and its byte-length boundary; opaque cursor
@@ -61762,19 +62086,21 @@ func (a *ServerSessionsAPI) PruneOld(ctx context.Context, params *SessionsPruneO
 // is created, but retained handles may keep replaced files' disk blocks alive until
 // release. A recorded built-in ask_user response, its direct durable session.binary_asset
 // children, and any intervening ancestry-transparent receipts are returned as one
-// chronological reconstruction unit; the children are otherwise private. When that unit is
-// the page's first item it may exceed the requested event count or soft 1 MiB serialized
-// event-array budget so the response is never exposed without its image records, but a
-// later unit is deferred after the budget is exhausted. One other oversized event is
-// returned alone to guarantee progress. Working memory also includes a record/lookahead and
-// asset resolution; resolving the first binary reference may scan the full pinned
-// generation to build a bounded offset index. If the snapshot expires, is evicted, is
-// cancelled before a continuation is established, or becomes unreadable after an observable
-// unsupported in-place shortening, the continuation returns cursorStatus 'expired' with an
-// empty terminal page and never falls back to a different generation. A missing or
-// initially unreadable journal is an RPC error. Persisted history excludes ephemeral events
-// and may omit payloads that are reconstructed only for an active session; use the active
-// session event stream for post-resume live events.
+// chronological reconstruction unit; the children are otherwise private, and
+// binaryReferences 'keep' omits them because the response's images stay referenced by the
+// tool.execution_complete that follows it. When that unit is the page's first item it may
+// exceed the requested event count or soft 1 MiB serialized event-array budget so the
+// response is never exposed without its image records, but a later unit is deferred after
+// the budget is exhausted. One other oversized event is returned alone to guarantee
+// progress. Working memory also includes a record/lookahead and asset resolution; resolving
+// the first binary reference may scan the full pinned generation to build a bounded offset
+// index; binaryReferences 'keep' skips asset resolution. If the snapshot expires, is
+// evicted, is cancelled before a continuation is established, or becomes unreadable after
+// an observable unsupported in-place shortening, the continuation returns cursorStatus
+// 'expired' with an empty terminal page and never falls back to a different generation. A
+// missing or initially unreadable journal is an RPC error. Persisted history excludes
+// ephemeral events and may omit payloads that are reconstructed only for an active session;
+// use the active session event stream for post-resume live events.
 //
 // RPC method: sessions.readPersistedEvents.
 //
@@ -64208,6 +64534,37 @@ func (a *InternalServerCloudTasksAPI) Get(ctx context.Context, params *CloudTask
 		return nil, err
 	}
 	var result CloudTasksGetResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetMultiplayerEligibility checks whether a GitHub repository can host a multiplayer cloud
+// task. The runtime resolves the repository's numeric GitHub id and asks Mission Control
+// under the supplied credential, so no raw token crosses the SDK boundary and a repository
+// the user cannot see is reported as `repository_required`. `baseUrl` is the host-selected
+// Mission Control endpoint, including any configured staging override. Read
+// `repositoryFound` first, then `ok`; a failed Mission Control request carries `statusCode`
+// and `errorMessage`, while a successful one carries `eligible` and an optional
+// service-provided `reason`.
+//
+// RPC method: cloudTasks.getMultiplayerEligibility.
+//
+// Parameters: Checks whether the supplied GitHub repository can host a multiplayer cloud
+// task.
+//
+// Returns: The repository lookup and Mission Control eligibility outcome. `repositoryFound`
+// is false when the supplied credential cannot see that repository; `ok` describes the
+// Mission Control request and is meaningful only when the repository was found.
+// Internal: GetMultiplayerEligibility is part of the SDK's internal handshake/plumbing;
+// external callers should not use it.
+func (a *InternalServerCloudTasksAPI) GetMultiplayerEligibility(ctx context.Context, params *CloudTasksGetMultiplayerEligibilityParams) (*CloudTasksGetMultiplayerEligibilityResult, error) {
+	raw, err := a.client.Request(ctx, "cloudTasks.getMultiplayerEligibility", params)
+	if err != nil {
+		return nil, err
+	}
+	var result CloudTasksGetMultiplayerEligibilityResult
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, err
 	}
@@ -69615,6 +69972,33 @@ func (a *InternalServerSessionsAPI) ListActive(ctx context.Context, params *Sess
 	return &result, nil
 }
 
+// ListLocal lists persisted local sessions with optional exact working-directory,
+// repository, detached-session, and result-limit pushdown. Hydrates disk-backed session
+// metadata lazily in newest-modified, ascending-ID order until the limit is satisfied.
+//
+// RPC method: sessions.listLocal.
+//
+// Parameters: Lists persisted local sessions with optional filter and result limit pushdown.
+//
+// Returns: Sessions matching the filter, ordered most-recently-modified first.
+// Pass nil for params to use the default request options.
+// Internal: ListLocal is part of the SDK's internal handshake/plumbing; external callers
+// should not use it.
+func (a *InternalServerSessionsAPI) ListLocal(ctx context.Context, params *SessionsListLocalRequest) (*SessionList, error) {
+	if params == nil {
+		params = &SessionsListLocalRequest{}
+	}
+	raw, err := a.client.Request(ctx, "sessions.listLocal", params)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionList
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // ListNonEmptySessionIds lists recent local session IDs that contain user-visible history,
 // omitting housekeeping-only sessions.
 //
@@ -72425,6 +72809,9 @@ func (a *EventLogAPI) Read(ctx context.Context, params *EventLogReadRequest) (*E
 		}
 		if params.AgentScope != nil {
 			req["agentScope"] = *params.AgentScope
+		}
+		if params.BinaryReferences != nil {
+			req["binaryReferences"] = *params.BinaryReferences
 		}
 		if params.Cursor != nil {
 			req["cursor"] = *params.Cursor
@@ -79594,6 +79981,35 @@ func (a *UIAPI) HandlePendingExitPlanMode(ctx context.Context, params *UIHandleP
 	return &result, nil
 }
 
+// HandlePendingFusionFeedback records one positive or negative rating for a live Fusion
+// feedback request in this session. Optional nonempty written detail is accepted only with
+// a negative rating. Unknown, invalid, cross-session, and duplicate submissions return RPC
+// errors. Returns null on success.
+//
+// RPC method: session.ui.handlePendingFusionFeedback.
+//
+// Parameters: Rate one live Fusion feedback request. Invalid, unknown, and duplicate
+// submissions return RPC errors.
+func (a *UIAPI) HandlePendingFusionFeedback(ctx context.Context, params *SessionUIHandlePendingFusionFeedbackRequest) (*SessionUIHandlePendingFusionFeedbackResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		if params.Detail != nil {
+			req["detail"] = *params.Detail
+		}
+		req["requestId"] = params.RequestID
+		req["response"] = params.Response
+	}
+	raw, err := a.client.Request(ctx, "session.ui.handlePendingFusionFeedback", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionUIHandlePendingFusionFeedbackResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // HandlePendingSampling resolves a pending `sampling.requested` event with a sampling
 // result, or rejects it.
 //
@@ -79750,6 +80166,30 @@ func (a *UIAPI) Snapshot(ctx context.Context) (*UISnapshot, error) {
 		return nil, err
 	}
 	var result UISnapshot
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// SubmitFusionFeedbackDetail adds nonempty written detail once to an already accepted
+// negative Fusion rating in this session. Unknown, invalid, cross-session, premature, and
+// duplicate submissions return RPC errors. Returns null on success.
+//
+// RPC method: session.ui.submitFusionFeedbackDetail.
+//
+// Parameters: Add written detail once to an already accepted negative Fusion rating.
+func (a *UIAPI) SubmitFusionFeedbackDetail(ctx context.Context, params *SessionUISubmitFusionFeedbackDetailRequest) (*SessionUISubmitFusionFeedbackDetailResult, error) {
+	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		req["detail"] = params.Detail
+		req["requestId"] = params.RequestID
+	}
+	raw, err := a.client.Request(ctx, "session.ui.submitFusionFeedbackDetail", req)
+	if err != nil {
+		return nil, err
+	}
+	var result SessionUISubmitFusionFeedbackDetailResult
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, err
 	}
@@ -83034,6 +83474,9 @@ func (a *InternalMCPOauthAPI) Authenticate(ctx context.Context, params *SessionM
 		if params.PreservePendingFlowReplacementFlags != nil {
 			req["preservePendingFlowReplacementFlags"] = *params.PreservePendingFlowReplacementFlags
 		}
+		if params.RedirectPath != nil {
+			req["redirectPath"] = *params.RedirectPath
+		}
 		if params.RedirectPort != nil {
 			req["redirectPort"] = *params.RedirectPort
 		}
@@ -84648,12 +85091,20 @@ func (a *InternalPrAutoAPI) Status(ctx context.Context) (*PrAutoStatusResult, er
 //
 // RPC method: session.prAuto.stop.
 //
+// Parameters: Stop the session's runtime-owned pull request automation controller.
+//
 // Returns: Result of stopping the session's runtime-owned pull request automation
 // controller.
+// Pass nil for params to use the default request options.
 // Internal: Stop is part of the SDK's internal handshake/plumbing; external callers should
 // not use it.
-func (a *InternalPrAutoAPI) Stop(ctx context.Context) (*PrAutoStopResult, error) {
+func (a *InternalPrAutoAPI) Stop(ctx context.Context, params *PrAutoStopRequest) (*PrAutoStopResult, error) {
 	req := map[string]any{"sessionId": a.sessionID}
+	if params != nil {
+		if params.ExpectedGoal != nil {
+			req["expectedGoal"] = *params.ExpectedGoal
+		}
+	}
 	raw, err := a.client.Request(ctx, "session.prAuto.stop", req)
 	if err != nil {
 		return nil, err

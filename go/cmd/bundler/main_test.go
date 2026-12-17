@@ -94,6 +94,8 @@ func TestCreateRuntimeAssetsArchiveRetainsUnknownAssetsAndFiltersCLIContent(t *t
 		"package/prebuilds/linux-x64/copilot-voice.0123abcd.exe":                        "excluded",
 		"package/prebuilds/linux-x64/copilot-voice-assets.path":                         "excluded",
 		"package/prebuilds/linux-x64/copilot-voice-assets.0123abcd/libfoundry_local.so": "excluded",
+		"package/prebuilds/linux-x64/copilot-node":                                      "excluded",
+		"package/prebuilds/linux-x64/copilot-node.exe":                                  "excluded",
 	})
 
 	if err := createRuntimeAssetsArchive(source, output, platformInfo{
@@ -114,7 +116,7 @@ func TestCreateRuntimeAssetsArchiveRetainsUnknownAssetsAndFiltersCLIContent(t *t
 	for _, excluded := range []string{
 		"runtime.node", "copilot-runtime", "app.js", "cli-main.js", "LICENSE.md", "README.md",
 		"copilot-voice", "copilot-voice.path", "copilot-voice.0123abcd.exe", "copilot-voice-assets.path",
-		"copilot-voice-assets.0123abcd/libfoundry_local.so",
+		"copilot-voice-assets.0123abcd/libfoundry_local.so", "copilot-node", "copilot-node.exe",
 	} {
 		if _, ok := files[excluded]; ok {
 			t.Fatalf("excluded asset %q was retained", excluded)

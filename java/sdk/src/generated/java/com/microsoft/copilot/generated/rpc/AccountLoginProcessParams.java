@@ -25,6 +25,7 @@ import javax.annotation.processing.Generated;
     @JsonSubTypes.Type(value = AccountLoginProcessParamsStartWeb.class, name = "startWeb"),
     @JsonSubTypes.Type(value = AccountLoginProcessParamsComplete.class, name = "complete"),
     @JsonSubTypes.Type(value = AccountLoginProcessParamsOpenBrowser.class, name = "openBrowser"),
+    @JsonSubTypes.Type(value = AccountLoginProcessParamsCancelFlow.class, name = "cancelFlow"),
     @JsonSubTypes.Type(value = AccountLoginProcessParamsContinue.class, name = "continue"),
     @JsonSubTypes.Type(value = AccountLoginProcessParamsPolicy.class, name = "policy"),
     @JsonSubTypes.Type(value = AccountLoginProcessParamsDiscard.class, name = "discard"),

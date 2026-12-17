@@ -356,6 +356,9 @@ final class SessionRequestBuilder {
         if (config.getInteraction().isAutoModeRecovery()) {
             request.setInteraction(request.getInteraction().setRequestAutoModeRecovery(true));
         }
+        if (config.getInteraction().isFusionFeedback()) {
+            request.setInteraction(request.getInteraction().setRequestFusionFeedback(true));
+        }
         request.setGitHub(request.getGitHub().setToken(config.getGitHub().getToken()));
         request.setCloud(config.getCloud());
         request.setExperiments(request.getExperiments().setFlags(config.getExperiments().getFlags()));
@@ -529,6 +532,9 @@ final class SessionRequestBuilder {
         }
         if (config.getInteraction().isAutoModeRecovery()) {
             request.setInteraction(request.getInteraction().setRequestAutoModeRecovery(true));
+        }
+        if (config.getInteraction().isFusionFeedback()) {
+            request.setInteraction(request.getInteraction().setRequestFusionFeedback(true));
         }
         request.setGitHub(request.getGitHub().setToken(config.getGitHub().getToken()));
         request.setExperiments(request.getExperiments().setFlags(config.getExperiments().getFlags()));

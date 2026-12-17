@@ -6325,6 +6325,15 @@ public class SessionInteractionOptions
     [JsonPropertyName("autoModeRecovery")]
     public bool AutoModeRecovery { get; set; }
 
+    /// <summary>
+    /// Opt in to Copilot Fusion feedback. The runtime asks only while an opted-in client is
+    /// attached, and sends <c>session.fusion_feedback_requested</c> only to opted-in clients.
+    /// Leave false if the client cannot show the question, so it does not use up the
+    /// shared 24-hour cooldown. Defaults to false; re-supply when resuming.
+    /// </summary>
+    [JsonPropertyName("fusionFeedback")]
+    public bool FusionFeedback { get; set; }
+
     internal SessionInteractionOptions Clone()
     {
         var copy = (SessionInteractionOptions)MemberwiseClone();
@@ -6336,6 +6345,7 @@ public class SessionInteractionOptions
         copy.OnExitPlanModeRequest = this.OnExitPlanModeRequest;
         copy.OnAutoModeSwitchRequest = this.OnAutoModeSwitchRequest;
         copy.AutoModeRecovery = this.AutoModeRecovery;
+        copy.FusionFeedback = this.FusionFeedback;
         return copy;
     }
 }

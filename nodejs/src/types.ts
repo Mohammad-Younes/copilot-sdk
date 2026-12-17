@@ -4486,6 +4486,15 @@ export interface SessionInteractionOptions {
      * @default false
      */
     autoModeRecovery?: boolean;
+    /**
+     * Opt in to Copilot Fusion feedback. The runtime asks only while an opted-in client is
+     * attached, and sends `session.fusion_feedback_requested` only to opted-in clients.
+     * Answer with `session.rpc.ui.handlePendingFusionFeedback`.
+     * Leave unset if the client cannot show the question, so it does not use up the shared
+     * 24-hour cooldown. Re-supply when resuming.
+     * @default false
+     */
+    fusionFeedback?: boolean;
 }
 
 /** Agent definitions, selection, and source filters. */
@@ -4797,6 +4806,20 @@ export interface SessionPermissionOptions {
      * restored mode on resume. Not supported for cloud sessions.
      */
     mode?: PermissionMode;
+    /**
+     * When `true` on a local session with `onRequest` configured, Assisted
+     * Autopilot may park at most one exhausted or managed-ask root
+     * permission-recovery episode on a durable `permission.requested` prompt
+     * instead of failing closed immediately, so hosts supporting zero-compute
+     * suspend (`session.rpc.suspend({ preservePendingPermissions: true })`)
+     * and cold resume (`continuePendingWork: true`) can escalate asynchronously
+     * to a human and resume the exact pending tool call. Ephemeral per
+     * attachment: defaults to `false` on every create and owner resume, and is
+     * never replayed from persisted history or inherited by forks.
+     *
+     * @experimental
+     */
+    parkOnAutopilotBlock?: boolean;
 }
 
 /** @experimental */
