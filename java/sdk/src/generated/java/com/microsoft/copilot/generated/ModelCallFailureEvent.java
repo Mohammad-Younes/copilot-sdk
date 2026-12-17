@@ -70,10 +70,14 @@ public final class ModelCallFailureEvent extends SessionEvent {
         @JsonProperty("transportErrorKind") String transportErrorKind,
         /** Operation that failed on this attempt: connect, send, read, or unknown. Not the user's turn phase or an earlier fallback's operation. Absent for API failures and older runtimes. */
         @JsonProperty("transportErrorPhase") String transportErrorPhase,
+        /** Component that failed, reported as a fixed diagnostic label. Absent for API failures and older runtimes. */
+        @JsonProperty("transportErrorOrigin") String transportErrorOrigin,
         /** Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes. */
         @JsonProperty("transportProtocolReason") String transportProtocolReason,
         /** Typed transport failure class: configuration, connection, timeout, or incomplete_stream. Absent for API failures and older runtimes. */
         @JsonProperty("transportFailureClass") String transportFailureClass,
+        /** Runtime operation that failed, reported as a fixed diagnostic label. fetch_start includes waiting for response headers and does not imply a TCP connect failure. Absent for API failures and older runtimes. */
+        @JsonProperty("transportFailureOperation") String transportFailureOperation,
         /** Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes. */
         @JsonProperty("transportNetworkErrorCode") String transportNetworkErrorCode,
         /** Whether the existing transport classifier identifies connection establishment as the failure stage. Absent for API failures and older runtimes. */
@@ -193,8 +197,10 @@ public final class ModelCallFailureEvent extends SessionEvent {
             private ModelCallFailureKind failureKind;
             private String transportErrorKind;
             private String transportErrorPhase;
+            private String transportErrorOrigin;
             private String transportProtocolReason;
             private String transportFailureClass;
+            private String transportFailureOperation;
             private String transportNetworkErrorCode;
             private Boolean transportConnectStage;
             private Long requestBodyBytes;
@@ -424,6 +430,17 @@ public final class ModelCallFailureEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code transportErrorOrigin} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            public Builder transportErrorOrigin(String value) {
+                this.transportErrorOrigin = value;
+                return this;
+            }
+
+            /**
              * Sets the {@code transportProtocolReason} property.
              * @param value the property value
              * @return this builder
@@ -442,6 +459,17 @@ public final class ModelCallFailureEvent extends SessionEvent {
              */
             public Builder transportFailureClass(String value) {
                 this.transportFailureClass = value;
+                return this;
+            }
+
+            /**
+             * Sets the {@code transportFailureOperation} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            public Builder transportFailureOperation(String value) {
+                this.transportFailureOperation = value;
                 return this;
             }
 
@@ -894,7 +922,7 @@ public final class ModelCallFailureEvent extends SessionEvent {
              */
             public ModelCallFailureEventData build() {
                 if (source == null) throw new IllegalStateException("Missing required property: source");
-                return new ModelCallFailureEventData(model, parentToolCallId, initiator, apiCallId, providerCallId, serviceRequestId, instructionUpdateDeliveryId, instructionUpdateLatestEventId, rte, statusCode, durationMs, apiEndpoint, transport, inferenceGateway, failureKind, transportErrorKind, transportErrorPhase, transportProtocolReason, transportFailureClass, transportNetworkErrorCode, transportConnectStage, requestBodyBytes, requestBodyWireBytes, requestBodyEncoding, requestBodyCompressionFallback, requestBodyCompressionFallbackFrom, requestBodyCompressionRejectedStatus, retryAttempt, incompleteStreamReason, streamDoneReceived, websocketFallbackReason, websocketFallbackAfterMs, websocketFallbackErrorKind, websocketFallbackStatusCode, websocketFallbackCloseCode, websocketFallbackReconnectAttempted, websocketFallbackStartedThisCall, websocketAttemptDisposition, websocketConnectionReused, websocketSawResponseCreated, websocketStreamedToConsumer, maxPromptTokens, maxOutputTokens, isByok, byokKind, modelProvider, providerType, isAuto, reasoningEffort, interactionType, source, errorMessage, badRequestKind, errorCode, errorType, productStateError, quotaSnapshots, requestFingerprint, fusion);
+                return new ModelCallFailureEventData(model, parentToolCallId, initiator, apiCallId, providerCallId, serviceRequestId, instructionUpdateDeliveryId, instructionUpdateLatestEventId, rte, statusCode, durationMs, apiEndpoint, transport, inferenceGateway, failureKind, transportErrorKind, transportErrorPhase, transportErrorOrigin, transportProtocolReason, transportFailureClass, transportFailureOperation, transportNetworkErrorCode, transportConnectStage, requestBodyBytes, requestBodyWireBytes, requestBodyEncoding, requestBodyCompressionFallback, requestBodyCompressionFallbackFrom, requestBodyCompressionRejectedStatus, retryAttempt, incompleteStreamReason, streamDoneReceived, websocketFallbackReason, websocketFallbackAfterMs, websocketFallbackErrorKind, websocketFallbackStatusCode, websocketFallbackCloseCode, websocketFallbackReconnectAttempted, websocketFallbackStartedThisCall, websocketAttemptDisposition, websocketConnectionReused, websocketSawResponseCreated, websocketStreamedToConsumer, maxPromptTokens, maxOutputTokens, isByok, byokKind, modelProvider, providerType, isAuto, reasoningEffort, interactionType, source, errorMessage, badRequestKind, errorCode, errorType, productStateError, quotaSnapshots, requestFingerprint, fusion);
             }
         }
     }

@@ -5207,7 +5207,7 @@ class TestSessionConfigForwarding:
                 client_name="my-app",
                 permissions={"on_request": PermissionHandler.approve_all},
                 github={"telemetry_enabled": False},
-                instructions={"on_demand_discovery": False},
+                instructions={"on_demand_discovery": False, "include_additional_directories": True},
                 agents=agents,
             )
             await client.resume_session(
@@ -5215,13 +5215,14 @@ class TestSessionConfigForwarding:
                 client_name="my-app",
                 permissions={"on_request": PermissionHandler.approve_all},
                 github={"telemetry_enabled": False},
-                instructions={"on_demand_discovery": False},
+                instructions={"on_demand_discovery": False, "include_additional_directories": True},
                 agents=agents,
             )
             for method in ("session.create", "session.resume"):
                 assert captured[method]["clientName"] == "my-app"
                 assert captured[method]["github"]["telemetryEnabled"] is False
                 assert captured[method]["instructions"]["onDemandDiscovery"] is False
+                assert captured[method]["instructions"]["includeAdditionalDirectories"] is True
                 assert captured[method]["agents"]["selected"] == "test-agent"
         finally:
             await client.force_stop()

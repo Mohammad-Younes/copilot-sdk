@@ -11144,6 +11144,10 @@ export interface ModelCallFailureData {
    */
   transportErrorKind?: string;
   /**
+   * Component that failed, reported as a fixed diagnostic label. Absent for API failures and older runtimes.
+   */
+  transportErrorOrigin?: string;
+  /**
    * Operation that failed on this attempt: connect, send, read, or unknown. Not the user's turn phase or an earlier fallback's operation. Absent for API failures and older runtimes.
    */
   transportErrorPhase?: string;
@@ -11151,6 +11155,10 @@ export interface ModelCallFailureData {
    * Typed transport failure class: configuration, connection, timeout, or incomplete_stream. Absent for API failures and older runtimes.
    */
   transportFailureClass?: string;
+  /**
+   * Runtime operation that failed, reported as a fixed diagnostic label. fetch_start includes waiting for response headers and does not imply a TCP connect failure. Absent for API failures and older runtimes.
+   */
+  transportFailureOperation?: string;
   /**
    * Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
    */

@@ -39,6 +39,8 @@ Explicit agent and file-hook directories don't require ambient configuration dis
 
 Directory inputs are discovery configuration, not general filesystem grants. They don't widen `filesystem.additionalDirectories`. Existing file-hook sandbox rules remain in effect.
 
+The optional `instructions.includeAdditionalDirectories` option defaults to `false`. Set it to `true` to load always-on instructions from each folder in `filesystem.additionalDirectories`, without walking up to parent folders. It reads `.github/copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, and `GEMINI.md` in each folder, labels blocks by folder, and lists each file in `instructions.getSources`. Identical content is deduplicated, with the working directory taking precedence. Call `instructions.reload` after editing these files. Session FS sessions reject this option when enabled.
+
 Loading active local skills adds read-only grants for their contributing SDK skill directories under the runtime's skill-resource policy. Empty, ignored, and disabled skill sources don't add those grants. Repository-defined skill directories don't add them.
 
 ## File formats and precedence

@@ -26,6 +26,8 @@ public record SessionUpdateInstructionOptions(
     @JsonProperty("directories") List<String> directories,
     /** Whether to discover custom instructions on demand after successful file views (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md surfacing). Combined with `skipCustomInstructions`. */
     @JsonProperty("onDemandDiscovery") Boolean onDemandDiscovery,
+    /** When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false. */
+    @JsonProperty("includeAdditionalDirectories") Boolean includeAdditionalDirectories,
     /** Whether to skip loading custom instruction sources. */
     @JsonProperty("skipCustomInstructions") Boolean skipCustomInstructions,
     /** Instruction source IDs to exclude from the system prompt. */
@@ -55,6 +57,7 @@ public record SessionUpdateInstructionOptions(
         private Builder() {}
         private List<String> directories;
         private Boolean onDemandDiscovery;
+        private Boolean includeAdditionalDirectories;
         private Boolean skipCustomInstructions;
         private List<String> disabledSources;
         private String organizationText;
@@ -78,6 +81,17 @@ public record SessionUpdateInstructionOptions(
          */
         public Builder onDemandDiscovery(Boolean value) {
             this.onDemandDiscovery = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code includeAdditionalDirectories} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder includeAdditionalDirectories(Boolean value) {
+            this.includeAdditionalDirectories = value;
             return this;
         }
 
@@ -121,7 +135,7 @@ public record SessionUpdateInstructionOptions(
          * @since 2.0.0
          */
         public SessionUpdateInstructionOptions build() {
-            return new SessionUpdateInstructionOptions(directories, onDemandDiscovery, skipCustomInstructions, disabledSources, organizationText);
+            return new SessionUpdateInstructionOptions(directories, onDemandDiscovery, includeAdditionalDirectories, skipCustomInstructions, disabledSources, organizationText);
         }
     }
 }

@@ -5067,6 +5067,7 @@ public sealed class CreateSessionOptions : SessionOptionsBase
                 {
                     OrganizationText = base.Instructions.OrganizationText,
                     OnDemandDiscovery = base.Instructions.OnDemandDiscovery,
+                    IncludeAdditionalDirectories = base.Instructions.IncludeAdditionalDirectories,
                     SkipCustomInstructions = base.Instructions.SkipCustomInstructions,
                     Directories = base.Instructions.Directories,
                 };
@@ -6025,6 +6026,10 @@ public class SessionInstructionOptions
     [JsonPropertyName("onDemandDiscovery")]
     public bool? OnDemandDiscovery { get; set; }
 
+    /// <summary>Loads always-on instructions from session additional directories. Defaults to false; unsupported with Session FS.</summary>
+    [JsonPropertyName("includeAdditionalDirectories")]
+    public bool? IncludeAdditionalDirectories { get; set; }
+
     /// <summary>
     /// When <see langword="true"/>, suppresses loading of custom instruction files
     /// (e.g. <c>.github/copilot-instructions.md</c>, <c>AGENTS.md</c>) from the working directory.
@@ -6051,6 +6056,7 @@ public class SessionInstructionOptions
         var copy = (SessionInstructionOptions)MemberwiseClone();
         copy.OrganizationText = this.OrganizationText;
         copy.OnDemandDiscovery = this.OnDemandDiscovery;
+        copy.IncludeAdditionalDirectories = this.IncludeAdditionalDirectories;
         copy.SkipCustomInstructions = this.SkipCustomInstructions;
         copy.Directories = this.Directories is not null ? [.. this.Directories] : null;
         return copy;

@@ -1883,10 +1883,14 @@ type ModelCallFailureData struct {
 	TransportConnectStage *bool `json:"transportConnectStage,omitempty"`
 	// Content-free cause of this attempt's transport failure, such as timeout, dns, tls, connection_reset, or unknown. Absent for API failures and older runtimes. New cause labels can be added.
 	TransportErrorKind *string `json:"transportErrorKind,omitempty"`
+	// Component that failed, reported as a fixed diagnostic label. Absent for API failures and older runtimes.
+	TransportErrorOrigin *string `json:"transportErrorOrigin,omitempty"`
 	// Operation that failed on this attempt: connect, send, read, or unknown. Not the user's turn phase or an earlier fallback's operation. Absent for API failures and older runtimes.
 	TransportErrorPhase *string `json:"transportErrorPhase,omitempty"`
 	// Typed transport failure class: configuration, connection, timeout, or incomplete_stream. Absent for API failures and older runtimes.
 	TransportFailureClass *string `json:"transportFailureClass,omitempty"`
+	// Runtime operation that failed, reported as a fixed diagnostic label. fetch_start includes waiting for response headers and does not imply a TCP connect failure. Absent for API failures and older runtimes.
+	TransportFailureOperation *string `json:"transportFailureOperation,omitempty"`
 	// Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
 	TransportNetworkErrorCode *string `json:"transportNetworkErrorCode,omitempty"`
 	// Content-free origin of a Messages HTTP protocol failure, such as event_accumulation, stream_finalization, response_body_missing, response_json_invalid, or unknown. Absent for unrelated failures and older runtimes.

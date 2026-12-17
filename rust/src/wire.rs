@@ -344,6 +344,8 @@ pub(crate) struct SessionCreateInstructionWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on_demand_discovery: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_additional_directories: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub directories: Option<Vec<PathBuf>>,
 }
 
@@ -459,6 +461,8 @@ pub(crate) struct SessionResumeInstructionWire {
     pub organization_text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on_demand_discovery: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_additional_directories: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directories: Option<Vec<PathBuf>>,
 }

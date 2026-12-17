@@ -7101,6 +7101,11 @@ public sealed partial class ModelCallFailureData
     [JsonPropertyName("transportErrorKind")]
     public string? TransportErrorKind { get; set; }
 
+    /// <summary>Component that failed, reported as a fixed diagnostic label. Absent for API failures and older runtimes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("transportErrorOrigin")]
+    public string? TransportErrorOrigin { get; set; }
+
     /// <summary>Operation that failed on this attempt: connect, send, read, or unknown. Not the user's turn phase or an earlier fallback's operation. Absent for API failures and older runtimes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("transportErrorPhase")]
@@ -7110,6 +7115,11 @@ public sealed partial class ModelCallFailureData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("transportFailureClass")]
     public string? TransportFailureClass { get; set; }
+
+    /// <summary>Runtime operation that failed, reported as a fixed diagnostic label. fetch_start includes waiting for response headers and does not imply a TCP connect failure. Absent for API failures and older runtimes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("transportFailureOperation")]
+    public string? TransportFailureOperation { get; set; }
 
     /// <summary>Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

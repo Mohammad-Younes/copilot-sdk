@@ -31,7 +31,9 @@ public record SessionOpenInstructionOptions(
     /** Instruction source IDs disabled for this session. */
     @JsonProperty("disabledSources") List<String> disabledSources,
     /** Whether on-demand custom instruction discovery is enabled. */
-    @JsonProperty("onDemandDiscovery") Boolean onDemandDiscovery
+    @JsonProperty("onDemandDiscovery") Boolean onDemandDiscovery,
+    /** When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false. */
+    @JsonProperty("includeAdditionalDirectories") Boolean includeAdditionalDirectories
 ) {
 
     /**
@@ -58,6 +60,7 @@ public record SessionOpenInstructionOptions(
         private Boolean refreshCustomInstructions;
         private List<String> disabledSources;
         private Boolean onDemandDiscovery;
+        private Boolean includeAdditionalDirectories;
 
         /**
          * Sets the {@code directories} property.
@@ -115,13 +118,24 @@ public record SessionOpenInstructionOptions(
         }
 
         /**
+         * Sets the {@code includeAdditionalDirectories} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder includeAdditionalDirectories(Boolean value) {
+            this.includeAdditionalDirectories = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
          * @since 2.0.0
          */
         public SessionOpenInstructionOptions build() {
-            return new SessionOpenInstructionOptions(directories, skipCustomInstructions, refreshCustomInstructions, disabledSources, onDemandDiscovery);
+            return new SessionOpenInstructionOptions(directories, skipCustomInstructions, refreshCustomInstructions, disabledSources, onDemandDiscovery, includeAdditionalDirectories);
         }
     }
 }

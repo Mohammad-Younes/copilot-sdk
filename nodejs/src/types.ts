@@ -4746,6 +4746,8 @@ export interface SessionInstructionOptions {
      * .github/copilot-instructions.md, etc.) after successful file views.
      */
     onDemandDiscovery?: boolean;
+    /** Load always-on instructions from session additional directories. Defaults to false; unsupported with Session FS. */
+    includeAdditionalDirectories?: boolean;
 }
 
 /** Host Git context and commit attribution; independent of GitHub services. */

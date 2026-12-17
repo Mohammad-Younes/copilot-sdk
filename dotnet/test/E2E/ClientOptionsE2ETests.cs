@@ -97,11 +97,12 @@ public class ClientOptionsE2ETests(E2ETestFixture fixture, ITestOutputHelper out
         Assert.Equal(captureContent ? "true" : "false", capturedEnv.GetProperty("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT").GetString());
 
         var session = await Ctx.CreateSessionAsync(client, new CreateSessionOptions
-        { EnableConfigDiscovery = true, Events = new SessionEventOptions { IncludeSubAgentStreamingEvents = false }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
+        { EnableConfigDiscovery = true, Instructions = new CreateSessionInstructionOptions { OnDemandDiscovery = true, IncludeAdditionalDirectories = true }, Events = new SessionEventOptions { IncludeSubAgentStreamingEvents = false }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
 
         using var updatedCapture = JsonDocument.Parse(await File.ReadAllTextAsync(capturePath));
         var createRequest = GetCapturedRequestParams(updatedCapture.RootElement, "session.create");
         Assert.True(createRequest.GetProperty("enableConfigDiscovery").GetBoolean());
+        Assert.True(createRequest.GetProperty("instructions").GetProperty("includeAdditionalDirectories").GetBoolean());
         Assert.False(createRequest.GetProperty("events").GetProperty("includeSubAgentStreamingEvents").GetBoolean());
 
         await session.DisposeAsync();
@@ -121,7 +122,7 @@ public class ClientOptionsE2ETests(E2ETestFixture fixture, ITestOutputHelper out
 
         await client.StartAsync();
 
-        var createSession = await client.CreateSessionAsync(new CreateSessionOptions
+        var createSession = await Ctx.CreateSessionAsync(client, new CreateSessionOptions
         { Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
         var sessionId = createSession.SessionId;
         await createSession.DisposeAsync();
@@ -131,12 +132,13 @@ public class ClientOptionsE2ETests(E2ETestFixture fixture, ITestOutputHelper out
         activity.TraceStateString = "vendor=resume";
         activity.Start();
 
-        var resumeSession = await client.ResumeSessionAsync(sessionId, new ResumeSessionOptions
-        { Agents = new SessionAgentOptions { LocalDiscoveryOnly = false }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
+        var resumeSession = await Ctx.ResumeSessionAsync(client, sessionId, new ResumeSessionOptions
+        { Agents = new SessionAgentOptions { LocalDiscoveryOnly = false }, Instructions = new SessionInstructionOptions { IncludeAdditionalDirectories = false }, Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll } });
 
         using var capture = JsonDocument.Parse(await File.ReadAllTextAsync(capturePath));
         var resumeRequest = GetCapturedRequestParams(capture.RootElement, "session.resume");
         Assert.False(resumeRequest.GetProperty("agents").GetProperty("localDiscoveryOnly").GetBoolean());
+        Assert.False(resumeRequest.GetProperty("instructions").GetProperty("includeAdditionalDirectories").GetBoolean());
         Assert.Equal(activity.Id, resumeRequest.GetProperty("traceparent").GetString());
         Assert.Equal("vendor=resume", resumeRequest.GetProperty("tracestate").GetString());
 

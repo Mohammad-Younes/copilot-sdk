@@ -17924,10 +17924,16 @@ type ManagedSettingsResolveStartupPolicyResult struct {
 	// carrying the user-facing sentence describing the refusal. No retry will help; the remedy
 	// is a client update.
 	ClientUpdateRequired *string `json:"clientUpdateRequired,omitempty"`
+	// The resolved device-only sandbox floor, including any fail-closed floor synthesized when
+	// a device policy source was observed but could not be read or had a malformed sandbox key.
+	DeviceEffectiveSandboxFloor any `json:"deviceEffectiveSandboxFloor,omitempty"`
 	// The device layer could not be read, so it is unconfirmed rather than known-absent.
 	DeviceLoadFailed bool `json:"deviceLoadFailed"`
 	// The device layer discovered from the machine, when one exists.
 	DeviceResponse any `json:"deviceResponse,omitempty"`
+	// True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy
+	// could not be confirmed.
+	DeviceSandboxEnabledByUndeterminedPolicy *bool `json:"deviceSandboxEnabledByUndeterminedPolicy,omitempty"`
 	// The sandbox floor contributed by the device layer.
 	DeviceSandboxFloor any `json:"deviceSandboxFloor,omitempty"`
 	// The enterprise sign-in verdict for the credential this resolution ran against, evaluated
@@ -38635,6 +38641,10 @@ type SessionOpenInstructionOptions struct {
 	Directories []string `json:"directories,omitzero"`
 	// Instruction source IDs disabled for this session.
 	DisabledSources []string `json:"disabledSources,omitzero"`
+	// When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md,
+	// CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional
+	// directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+	IncludeAdditionalDirectories *bool `json:"includeAdditionalDirectories,omitempty"`
 	// Whether on-demand custom instruction discovery is enabled.
 	OnDemandDiscovery *bool `json:"onDemandDiscovery,omitempty"`
 	// Whether to invalidate cached custom-instruction discovery before constructing the
@@ -41507,6 +41517,10 @@ type SessionUpdateInstructionOptions struct {
 	Directories []string `json:"directories,omitzero"`
 	// Instruction source IDs to exclude from the system prompt.
 	DisabledSources []string `json:"disabledSources,omitzero"`
+	// When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md,
+	// CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional
+	// directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+	IncludeAdditionalDirectories *bool `json:"includeAdditionalDirectories,omitempty"`
 	// Whether to discover custom instructions on demand after successful file views (AGENTS.md
 	// / CLAUDE.md / .github/copilot-instructions.md surfacing). Combined with
 	// `skipCustomInstructions`.

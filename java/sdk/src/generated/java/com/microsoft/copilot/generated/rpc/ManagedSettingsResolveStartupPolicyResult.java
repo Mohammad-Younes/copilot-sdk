@@ -35,6 +35,10 @@ record ManagedSettingsResolveStartupPolicyResult(
     @JsonProperty("deviceResponse") Object deviceResponse,
     /** The sandbox floor contributed by the device layer. */
     @JsonProperty("deviceSandboxFloor") Object deviceSandboxFloor,
+    /** The resolved device-only sandbox floor, including any fail-closed floor synthesized when a device policy source was observed but could not be read or had a malformed sandbox key. */
+    @JsonProperty("deviceEffectiveSandboxFloor") Object deviceEffectiveSandboxFloor,
+    /** True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy could not be confirmed. */
+    @JsonProperty("deviceSandboxEnabledByUndeterminedPolicy") Boolean deviceSandboxEnabledByUndeterminedPolicy,
     /** The layer produced by the platform policy helper, when one ran. */
     @JsonProperty("policyHelperResponse") Object policyHelperResponse,
     /** The server fetch failed and no cached entry stood in for it, so the server layer is unconfirmed and fail-closed gates apply. */
@@ -96,17 +100,20 @@ record ManagedSettingsResolveStartupPolicyResult(
         private boolean $presence3;
         private Object deviceSandboxFloor;
         private boolean $presence4;
-        private Object policyHelperResponse;
+        private Object deviceEffectiveSandboxFloor;
         private boolean $presence5;
+        private Boolean deviceSandboxEnabledByUndeterminedPolicy;
+        private Object policyHelperResponse;
+        private boolean $presence7;
         private Boolean serverFetchFailed;
         private Boolean deviceLoadFailed;
         private Boolean policyHelperLoadFailed;
         private PolicyHelperFailure policyHelperFailure;
         private List<PolicyHelperDiagnostic> policyHelperDiagnostics;
         private Object telemetry;
-        private boolean $presence11;
+        private boolean $presence13;
         private Object sandboxFloor;
-        private boolean $presence12;
+        private boolean $presence14;
         private Boolean policyUndetermined;
         private Boolean permissionPolicyUndetermined;
         private Boolean managedPolicyPresent;
@@ -174,6 +181,29 @@ record ManagedSettingsResolveStartupPolicyResult(
         }
 
         /**
+         * Sets the {@code deviceEffectiveSandboxFloor} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder deviceEffectiveSandboxFloor(Object value) {
+            this.deviceEffectiveSandboxFloor = value;
+            this.$presence5 = true;
+            return this;
+        }
+
+        /**
+         * Sets the {@code deviceSandboxEnabledByUndeterminedPolicy} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder deviceSandboxEnabledByUndeterminedPolicy(Boolean value) {
+            this.deviceSandboxEnabledByUndeterminedPolicy = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code policyHelperResponse} property.
          * @param value the property value
          * @return this builder
@@ -181,7 +211,7 @@ record ManagedSettingsResolveStartupPolicyResult(
          */
         public Builder policyHelperResponse(Object value) {
             this.policyHelperResponse = value;
-            this.$presence5 = true;
+            this.$presence7 = true;
             return this;
         }
 
@@ -248,7 +278,7 @@ record ManagedSettingsResolveStartupPolicyResult(
          */
         public Builder telemetry(Object value) {
             this.telemetry = value;
-            this.$presence11 = true;
+            this.$presence13 = true;
             return this;
         }
 
@@ -260,7 +290,7 @@ record ManagedSettingsResolveStartupPolicyResult(
          */
         public Builder sandboxFloor(Object value) {
             this.sandboxFloor = value;
-            this.$presence12 = true;
+            this.$presence14 = true;
             return this;
         }
 
@@ -352,7 +382,7 @@ record ManagedSettingsResolveStartupPolicyResult(
             if (serverFetchFailed == null) throw new IllegalStateException("Missing required property: serverFetchFailed");
             if (deviceLoadFailed == null) throw new IllegalStateException("Missing required property: deviceLoadFailed");
             if (policyHelperLoadFailed == null) throw new IllegalStateException("Missing required property: policyHelperLoadFailed");
-            if (!$presence11) throw new IllegalStateException("Missing required property: telemetry");
+            if (!$presence13) throw new IllegalStateException("Missing required property: telemetry");
             if (policyUndetermined == null) throw new IllegalStateException("Missing required property: policyUndetermined");
             if (permissionPolicyUndetermined == null) throw new IllegalStateException("Missing required property: permissionPolicyUndetermined");
             if (managedPolicyPresent == null) throw new IllegalStateException("Missing required property: managedPolicyPresent");
@@ -363,9 +393,10 @@ record ManagedSettingsResolveStartupPolicyResult(
             if ($presence2 && serverResponse == null) $explicitNulls.add("serverResponse");
             if ($presence3 && deviceResponse == null) $explicitNulls.add("deviceResponse");
             if ($presence4 && deviceSandboxFloor == null) $explicitNulls.add("deviceSandboxFloor");
-            if ($presence5 && policyHelperResponse == null) $explicitNulls.add("policyHelperResponse");
-            if ($presence12 && sandboxFloor == null) $explicitNulls.add("sandboxFloor");
-            return new ManagedSettingsResolveStartupPolicyResult(serverResolution, clientUpdateRequested, serverResponse, deviceResponse, deviceSandboxFloor, policyHelperResponse, serverFetchFailed, deviceLoadFailed, policyHelperLoadFailed, policyHelperFailure, policyHelperDiagnostics, telemetry, sandboxFloor, policyUndetermined, permissionPolicyUndetermined, managedPolicyPresent, sandboxEnabledByUndeterminedPolicy, forceLoginOrgs, clientUpdateRequired, warnings, $explicitNulls);
+            if ($presence5 && deviceEffectiveSandboxFloor == null) $explicitNulls.add("deviceEffectiveSandboxFloor");
+            if ($presence7 && policyHelperResponse == null) $explicitNulls.add("policyHelperResponse");
+            if ($presence14 && sandboxFloor == null) $explicitNulls.add("sandboxFloor");
+            return new ManagedSettingsResolveStartupPolicyResult(serverResolution, clientUpdateRequested, serverResponse, deviceResponse, deviceSandboxFloor, deviceEffectiveSandboxFloor, deviceSandboxEnabledByUndeterminedPolicy, policyHelperResponse, serverFetchFailed, deviceLoadFailed, policyHelperLoadFailed, policyHelperFailure, policyHelperDiagnostics, telemetry, sandboxFloor, policyUndetermined, permissionPolicyUndetermined, managedPolicyPresent, sandboxEnabledByUndeterminedPolicy, forceLoginOrgs, clientUpdateRequired, warnings, $explicitNulls);
         }
     }
 
@@ -376,6 +407,7 @@ record ManagedSettingsResolveStartupPolicyResult(
         if ($explicitNulls.contains("serverResponse") && serverResponse == null) values.put("serverResponse", null);
         if ($explicitNulls.contains("deviceResponse") && deviceResponse == null) values.put("deviceResponse", null);
         if ($explicitNulls.contains("deviceSandboxFloor") && deviceSandboxFloor == null) values.put("deviceSandboxFloor", null);
+        if ($explicitNulls.contains("deviceEffectiveSandboxFloor") && deviceEffectiveSandboxFloor == null) values.put("deviceEffectiveSandboxFloor", null);
         if ($explicitNulls.contains("policyHelperResponse") && policyHelperResponse == null) values.put("policyHelperResponse", null);
         if ($explicitNulls.contains("sandboxFloor") && sandboxFloor == null) values.put("sandboxFloor", null);
         return values;
@@ -391,9 +423,10 @@ record ManagedSettingsResolveStartupPolicyResult(
             if (tree.has("serverResponse") && tree.get("serverResponse").isNull()) $explicitNulls.add("serverResponse");
             if (tree.has("deviceResponse") && tree.get("deviceResponse").isNull()) $explicitNulls.add("deviceResponse");
             if (tree.has("deviceSandboxFloor") && tree.get("deviceSandboxFloor").isNull()) $explicitNulls.add("deviceSandboxFloor");
+            if (tree.has("deviceEffectiveSandboxFloor") && tree.get("deviceEffectiveSandboxFloor").isNull()) $explicitNulls.add("deviceEffectiveSandboxFloor");
             if (tree.has("policyHelperResponse") && tree.get("policyHelperResponse").isNull()) $explicitNulls.add("policyHelperResponse");
             if (tree.has("sandboxFloor") && tree.get("sandboxFloor").isNull()) $explicitNulls.add("sandboxFloor");
-            return new ManagedSettingsResolveStartupPolicyResult(readProperty(context, tree, "serverResolution", new com.fasterxml.jackson.core.type.TypeReference<ManagedSettingsServerPolicyResolution>() {}), readProperty(context, tree, "clientUpdateRequested", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "serverResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceSandboxFloor", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "policyHelperResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "serverFetchFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "deviceLoadFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "policyHelperLoadFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "policyHelperFailure", new com.fasterxml.jackson.core.type.TypeReference<PolicyHelperFailure>() {}), readProperty(context, tree, "policyHelperDiagnostics", new com.fasterxml.jackson.core.type.TypeReference<List<PolicyHelperDiagnostic>>() {}), readProperty(context, tree, "telemetry", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "sandboxFloor", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "policyUndetermined", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "permissionPolicyUndetermined", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "managedPolicyPresent", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "sandboxEnabledByUndeterminedPolicy", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "forceLoginOrgs", new com.fasterxml.jackson.core.type.TypeReference<ForceLoginOrgsDecision>() {}), readProperty(context, tree, "clientUpdateRequired", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "warnings", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), $explicitNulls);
+            return new ManagedSettingsResolveStartupPolicyResult(readProperty(context, tree, "serverResolution", new com.fasterxml.jackson.core.type.TypeReference<ManagedSettingsServerPolicyResolution>() {}), readProperty(context, tree, "clientUpdateRequested", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "serverResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceSandboxFloor", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceEffectiveSandboxFloor", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "deviceSandboxEnabledByUndeterminedPolicy", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "policyHelperResponse", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "serverFetchFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "deviceLoadFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "policyHelperLoadFailed", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "policyHelperFailure", new com.fasterxml.jackson.core.type.TypeReference<PolicyHelperFailure>() {}), readProperty(context, tree, "policyHelperDiagnostics", new com.fasterxml.jackson.core.type.TypeReference<List<PolicyHelperDiagnostic>>() {}), readProperty(context, tree, "telemetry", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "sandboxFloor", new com.fasterxml.jackson.core.type.TypeReference<Object>() {}), readProperty(context, tree, "policyUndetermined", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "permissionPolicyUndetermined", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "managedPolicyPresent", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "sandboxEnabledByUndeterminedPolicy", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {}), readProperty(context, tree, "forceLoginOrgs", new com.fasterxml.jackson.core.type.TypeReference<ForceLoginOrgsDecision>() {}), readProperty(context, tree, "clientUpdateRequired", new com.fasterxml.jackson.core.type.TypeReference<String>() {}), readProperty(context, tree, "warnings", new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}), $explicitNulls);
         }
 
         private static <T> T readProperty(com.fasterxml.jackson.databind.DeserializationContext context,

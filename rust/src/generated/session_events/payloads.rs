@@ -5709,12 +5709,18 @@ pub struct ModelCallFailureData {
     /// Content-free cause of this attempt's transport failure, such as timeout, dns, tls, connection_reset, or unknown. Absent for API failures and older runtimes. New cause labels can be added.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_error_kind: Option<String>,
+    /// Component that failed, reported as a fixed diagnostic label. Absent for API failures and older runtimes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_error_origin: Option<String>,
     /// Operation that failed on this attempt: connect, send, read, or unknown. Not the user's turn phase or an earlier fallback's operation. Absent for API failures and older runtimes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_error_phase: Option<String>,
     /// Typed transport failure class: configuration, connection, timeout, or incomplete_stream. Absent for API failures and older runtimes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_failure_class: Option<String>,
+    /// Runtime operation that failed, reported as a fixed diagnostic label. fetch_start includes waiting for response headers and does not imply a TCP connect failure. Absent for API failures and older runtimes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport_failure_operation: Option<String>,
     /// Allowlisted network error code recognized on this attempt. Absent when no code is recognized or for older runtimes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transport_network_error_code: Option<String>,

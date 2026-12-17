@@ -3028,6 +3028,7 @@ export class CopilotClient {
                     refreshCustomInstructions: config.instructions?.refreshCustomInstructions,
                     organizationText: config.instructions?.organizationText,
                     onDemandDiscovery: config.instructions?.onDemandDiscovery,
+                    includeAdditionalDirectories: config.instructions?.includeAdditionalDirectories,
                     directories: config.instructions?.directories,
                 },
                 state: {
@@ -3583,6 +3584,7 @@ export class CopilotClient {
                 instructions: {
                     organizationText: config.instructions?.organizationText,
                     onDemandDiscovery: config.instructions?.onDemandDiscovery,
+                    includeAdditionalDirectories: config.instructions?.includeAdditionalDirectories,
                     directories: config.instructions?.directories,
                 },
                 git: {

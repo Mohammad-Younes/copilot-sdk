@@ -1937,6 +1937,7 @@ _SESSION_WIRE_GROUPS: dict[str, tuple[str, ...]] = {
     "embeddingCacheStorage": ("state", "embeddingCacheStorage"),
     "organizationCustomInstructions": ("instructions", "organizationText"),
     "enableOnDemandInstructionDiscovery": ("instructions", "onDemandDiscovery"),
+    "includeAdditionalDirectoryInstructions": ("instructions", "includeAdditionalDirectories"),
     "enableFileHooks": ("hooks", "enableRepositoryHooks"),
     "enableHostHooks": ("hooks", "enableHostHooks"),
     "enableHostGitOperations": ("git", "enableHostGitOperations"),
@@ -2190,6 +2191,11 @@ class SessionInstructionOptions(TypedDict, total=False):
 
     organization_text: str | None
     on_demand_discovery: bool | None
+    include_additional_directories: bool | None
+    """Load always-on instructions from additional directories.
+
+    Defaults to false. Not supported with Session FS providers.
+    """
     directories: list[str] | None
 
 
@@ -3776,6 +3782,8 @@ class CopilotClient:
             instructions.organization_text: Organization-level custom instructions.
             instructions.on_demand_discovery: Enables on-demand instruction file
                 discovery.
+            instructions.include_additional_directories: Load always-on instructions from
+                additional directories. Defaults to False; unsupported with Session FS.
             hooks.enable_repository_hooks: Enables repository file hooks from ``.github/hooks/``
                 and trusted repository-configured roots, not explicit hook_directories
                 or callback hooks.
@@ -4334,6 +4342,9 @@ class CopilotClient:
             payload["organizationCustomInstructions"] = organization_custom_instructions
         if enable_on_demand_instruction_discovery is not None:
             payload["enableOnDemandInstructionDiscovery"] = enable_on_demand_instruction_discovery
+        include_additional_directories = (instructions or {}).get("include_additional_directories")
+        if include_additional_directories is not None:
+            payload["includeAdditionalDirectoryInstructions"] = include_additional_directories
         if enable_file_hooks is not None:
             payload["enableFileHooks"] = enable_file_hooks
         if enable_host_hooks is not None:
@@ -4960,6 +4971,8 @@ class CopilotClient:
             instructions.organization_text: Organization-level custom instructions.
             instructions.on_demand_discovery: Enables on-demand instruction file
                 discovery.
+            instructions.include_additional_directories: Load always-on instructions from
+                additional directories. Defaults to False; unsupported with Session FS.
             hooks.enable_repository_hooks: Enables repository file hooks from ``.github/hooks/``
                 and trusted repository-configured roots, not explicit hook_directories
                 or callback hooks.
@@ -5460,6 +5473,9 @@ class CopilotClient:
             payload["organizationCustomInstructions"] = organization_custom_instructions
         if enable_on_demand_instruction_discovery is not None:
             payload["enableOnDemandInstructionDiscovery"] = enable_on_demand_instruction_discovery
+        include_additional_directories = (instructions or {}).get("include_additional_directories")
+        if include_additional_directories is not None:
+            payload["includeAdditionalDirectoryInstructions"] = include_additional_directories
         if enable_file_hooks is not None:
             payload["enableFileHooks"] = enable_file_hooks
         if enable_host_hooks is not None:

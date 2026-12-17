@@ -2619,7 +2619,7 @@ macro_rules! apply_cli_preparation_options {
         apply_cli_preparation_options!(@fields $config, $options, tools, available_tools, excluded_tools);
         apply_cli_preparation_options!(@fields $config, $options, hooks, enable_repository_hooks, enable_host_hooks);
         apply_cli_preparation_options!(@fields $config, $options, github, fetch_managed_settings);
-        apply_cli_preparation_options!(@fields $config, $options, instructions, on_demand_discovery, skip_custom_instructions);
+        apply_cli_preparation_options!(@fields $config, $options, instructions, on_demand_discovery, include_additional_directories, skip_custom_instructions);
         apply_cli_preparation_options!(@fields $config, $options, skills, enabled, included_builtin_skills);
         apply_cli_preparation_options!(@fields $config, $options, agents, local_discovery_only);
         apply_cli_preparation_options!(@fields $config, $options, git, coauthor_enabled);

@@ -3814,6 +3814,8 @@ pub struct CreateSessionInstructionOptions {
     pub refresh_custom_instructions: Option<bool>,
     /// When true, enables on-demand instruction discovery for this session.
     pub on_demand_discovery: Option<bool>,
+    /// Load always-on instructions from additional directories. Defaults to false; unsupported with Session FS.
+    pub include_additional_directories: Option<bool>,
     /// Explicit discovery-only instruction roots using existing SDK formats.
     /// No general filesystem grant. Available without `enable_config_discovery`,
     /// subject to instruction/managed disables. Relative paths resolve once when supplied
@@ -3852,6 +3854,12 @@ impl CreateSessionInstructionOptions {
     /// Set [`Self::on_demand_discovery`].
     pub fn with_on_demand_discovery(mut self, value: bool) -> Self {
         self.on_demand_discovery = Some(value);
+        self
+    }
+
+    /// Set [`Self::include_additional_directories`].
+    pub fn with_include_additional_directories(mut self, value: bool) -> Self {
+        self.include_additional_directories = Some(value);
         self
     }
 
@@ -4378,6 +4386,8 @@ pub struct SessionInstructionOptions {
     pub organization_text: Option<String>,
     /// When true, enables on-demand instruction discovery on resume.
     pub on_demand_discovery: Option<bool>,
+    /// Load always-on instructions from additional directories. Defaults to false; unsupported with Session FS.
+    pub include_additional_directories: Option<bool>,
     /// Explicit discovery-only instruction roots using existing SDK formats.
     /// No general filesystem grant. Available without `enable_config_discovery`,
     /// subject to instruction/managed disables. Relative paths resolve once when supplied
@@ -4408,6 +4418,12 @@ impl SessionInstructionOptions {
     /// Set [`Self::on_demand_discovery`].
     pub fn with_on_demand_discovery(mut self, value: bool) -> Self {
         self.on_demand_discovery = Some(value);
+        self
+    }
+
+    /// Set [`Self::include_additional_directories`].
+    pub fn with_include_additional_directories(mut self, value: bool) -> Self {
+        self.include_additional_directories = Some(value);
         self
     }
 
@@ -4767,6 +4783,7 @@ impl CreateSessionOptions {
                 organization_text: self.instructions.organization_text,
                 refresh_custom_instructions: self.instructions.refresh_custom_instructions,
                 on_demand_discovery: self.instructions.on_demand_discovery,
+                include_additional_directories: self.instructions.include_additional_directories,
                 directories: self.instructions.directories,
             },
             hooks: crate::wire::SessionHookWire {
@@ -5330,6 +5347,7 @@ impl ResumeSessionOptions {
             instructions: crate::wire::SessionResumeInstructionWire {
                 organization_text: self.instructions.organization_text,
                 on_demand_discovery: self.instructions.on_demand_discovery,
+                include_additional_directories: self.instructions.include_additional_directories,
                 directories: self.instructions.directories,
             },
             hooks: crate::wire::SessionHookWire {

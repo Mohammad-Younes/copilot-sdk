@@ -313,6 +313,8 @@ final class SessionRequestBuilder {
                     request.getInstructions().setOrganizationText(config.getInstructions().getOrganizationText()));
         }
         config.getInstructions().getOnDemandDiscovery().ifPresent(request.getInstructions()::setOnDemandDiscovery);
+        config.getInstructions().getIncludeAdditionalDirectories()
+                .ifPresent(request.getInstructions()::setIncludeAdditionalDirectories);
         config.getInstructions().getRefreshCustomInstructions()
                 .ifPresent(request.getInstructions()::setRefreshCustomInstructions);
         request.setFilesystem(
@@ -463,6 +465,8 @@ final class SessionRequestBuilder {
                     request.getInstructions().setOrganizationText(config.getInstructions().getOrganizationText()));
         }
         config.getInstructions().getOnDemandDiscovery().ifPresent(request.getInstructions()::setOnDemandDiscovery);
+        config.getInstructions().getIncludeAdditionalDirectories()
+                .ifPresent(request.getInstructions()::setIncludeAdditionalDirectories);
         config.getHooks().getEnableRepositoryHooks().ifPresent(request.getHooks()::setEnableRepositoryHooks);
         config.getHooks().getEnableHostHooks().ifPresent(request.getHooks()::setEnableHostHooks);
         config.getGit().getEnableHostGitOperations().ifPresent(request.getGit()::setEnableHostGitOperations);

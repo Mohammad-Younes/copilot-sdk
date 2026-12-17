@@ -118,7 +118,7 @@ func TestClientOptionsE2E(t *testing.T) {
 			}
 		}
 
-		session, err := client.CreateSession(t.Context(), &copilot.CreateSessionOptions{EnableConfigDiscovery: copilot.Bool(true), Instructions: copilot.CreateSessionInstructionOptions{OnDemandDiscovery: copilot.Bool(true)}, Events: copilot.SessionEventOptions{IncludeSubAgentStreamingEvents: copilot.Bool(false)}, Agents: copilot.SessionAgentOptions{LocalDiscoveryOnly: copilot.Bool(false)}, Permissions: copilot.SessionPermissionOptions{OnRequest: copilot.PermissionHandler.ApproveAll}})
+		session, err := client.CreateSession(t.Context(), &copilot.CreateSessionOptions{EnableConfigDiscovery: copilot.Bool(true), Instructions: copilot.CreateSessionInstructionOptions{OnDemandDiscovery: copilot.Bool(true), IncludeAdditionalDirectories: copilot.Bool(true)}, Events: copilot.SessionEventOptions{IncludeSubAgentStreamingEvents: copilot.Bool(false)}, Agents: copilot.SessionAgentOptions{LocalDiscoveryOnly: copilot.Bool(false)}, Permissions: copilot.SessionPermissionOptions{OnRequest: copilot.PermissionHandler.ApproveAll}})
 		if err != nil {
 			t.Fatalf("CreateSession failed: %v", err)
 		}
@@ -145,6 +145,9 @@ func TestClientOptionsE2E(t *testing.T) {
 		if v, ok := capturedParam(t, params, "instructions.onDemandDiscovery").(bool); !ok || !v {
 			t.Errorf("Expected instructions.onDemandDiscovery=true, got %v", v)
 		}
+		if v, ok := capturedParam(t, params, "instructions.includeAdditionalDirectories").(bool); !ok || !v {
+			t.Errorf("Expected instructions.includeAdditionalDirectories=true, got %v", v)
+		}
 		if v, ok := capturedParam(t, params, "events.includeSubAgentStreamingEvents").(bool); !ok || v {
 			t.Errorf("Expected events.includeSubAgentStreamingEvents=false, got %v", v)
 		}
@@ -156,7 +159,7 @@ func TestClientOptionsE2E(t *testing.T) {
 		if err := session.Disconnect(); err != nil {
 			t.Fatalf("Disconnect failed: %v", err)
 		}
-		resumed, err := client.ResumeSession(t.Context(), sessionID, &copilot.ResumeSessionOptions{Agents: copilot.SessionAgentOptions{LocalDiscoveryOnly: copilot.Bool(false)}, Permissions: copilot.SessionPermissionOptions{OnRequest: copilot.PermissionHandler.ApproveAll}})
+		resumed, err := client.ResumeSession(t.Context(), sessionID, &copilot.ResumeSessionOptions{Agents: copilot.SessionAgentOptions{LocalDiscoveryOnly: copilot.Bool(false)}, Instructions: copilot.SessionInstructionOptions{IncludeAdditionalDirectories: copilot.Bool(false)}, Permissions: copilot.SessionPermissionOptions{OnRequest: copilot.PermissionHandler.ApproveAll}})
 		if err != nil {
 			t.Fatalf("ResumeSession failed: %v", err)
 		}
@@ -173,6 +176,9 @@ func TestClientOptionsE2E(t *testing.T) {
 			}
 			if v, ok := capturedParam(t, resumeParams, "agents.localDiscoveryOnly").(bool); !ok || v {
 				t.Errorf("Expected resume agents.localDiscoveryOnly=false, got %v", v)
+			}
+			if v, ok := capturedParam(t, resumeParams, "instructions.includeAdditionalDirectories").(bool); !ok || v {
+				t.Errorf("Expected resume instructions.includeAdditionalDirectories=false, got %v", v)
 			}
 			return
 		}

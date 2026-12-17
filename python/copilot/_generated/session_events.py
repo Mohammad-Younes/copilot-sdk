@@ -8768,8 +8768,10 @@ class ModelCallFailureData:
     transport: ModelCallFailureTransport | None = None
     transport_connect_stage: bool | None = field(default=None, kw_only=True)
     transport_error_kind: str | None = field(default=None, kw_only=True)
+    transport_error_origin: str | None = field(default=None, kw_only=True)
     transport_error_phase: str | None = field(default=None, kw_only=True)
     transport_failure_class: str | None = field(default=None, kw_only=True)
+    transport_failure_operation: str | None = field(default=None, kw_only=True)
     transport_network_error_code: str | None = field(default=None, kw_only=True)
     transport_protocol_reason: str | None = field(default=None, kw_only=True)
     websocket_attempt_disposition: str | None = field(default=None, kw_only=True)
@@ -8833,8 +8835,10 @@ class ModelCallFailureData:
         transport = from_union([from_none, lambda x: parse_enum(ModelCallFailureTransport, x)], obj.get("transport"))
         transport_connect_stage = from_union([from_none, from_bool], obj.get("transportConnectStage"))
         transport_error_kind = from_union([from_none, from_str], obj.get("transportErrorKind"))
+        transport_error_origin = from_union([from_none, from_str], obj.get("transportErrorOrigin"))
         transport_error_phase = from_union([from_none, from_str], obj.get("transportErrorPhase"))
         transport_failure_class = from_union([from_none, from_str], obj.get("transportFailureClass"))
+        transport_failure_operation = from_union([from_none, from_str], obj.get("transportFailureOperation"))
         transport_network_error_code = from_union([from_none, from_str], obj.get("transportNetworkErrorCode"))
         transport_protocol_reason = from_union([from_none, from_str], obj.get("transportProtocolReason"))
         websocket_attempt_disposition = from_union([from_none, from_str], obj.get("websocketAttemptDisposition"))
@@ -8895,8 +8899,10 @@ class ModelCallFailureData:
             transport=transport,
             transport_connect_stage=transport_connect_stage,
             transport_error_kind=transport_error_kind,
+            transport_error_origin=transport_error_origin,
             transport_error_phase=transport_error_phase,
             transport_failure_class=transport_failure_class,
+            transport_failure_operation=transport_failure_operation,
             transport_network_error_code=transport_network_error_code,
             transport_protocol_reason=transport_protocol_reason,
             websocket_attempt_disposition=websocket_attempt_disposition,
@@ -9005,10 +9011,14 @@ class ModelCallFailureData:
             result["transportConnectStage"] = from_union([from_none, from_bool], self.transport_connect_stage)
         if self.transport_error_kind is not None:
             result["transportErrorKind"] = from_union([from_none, from_str], self.transport_error_kind)
+        if self.transport_error_origin is not None:
+            result["transportErrorOrigin"] = from_union([from_none, from_str], self.transport_error_origin)
         if self.transport_error_phase is not None:
             result["transportErrorPhase"] = from_union([from_none, from_str], self.transport_error_phase)
         if self.transport_failure_class is not None:
             result["transportFailureClass"] = from_union([from_none, from_str], self.transport_failure_class)
+        if self.transport_failure_operation is not None:
+            result["transportFailureOperation"] = from_union([from_none, from_str], self.transport_failure_operation)
         if self.transport_network_error_code is not None:
             result["transportNetworkErrorCode"] = from_union([from_none, from_str], self.transport_network_error_code)
         if self.transport_protocol_reason is not None:

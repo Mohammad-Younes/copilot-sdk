@@ -9801,6 +9801,11 @@ public sealed class SessionOpenInstructionOptions
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IList<string>? DisabledSources { get; set; }
 
+    /// <summary>When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.</summary>
+    [JsonPropertyName("includeAdditionalDirectories")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IncludeAdditionalDirectories { get; set; }
+
     /// <summary>Whether on-demand custom instruction discovery is enabled.</summary>
     [JsonPropertyName("onDemandDiscovery")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -18730,6 +18735,11 @@ internal sealed class ManagedSettingsResolveStartupPolicyResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ClientUpdateRequired { get; set; }
 
+    /// <summary>The resolved device-only sandbox floor, including any fail-closed floor synthesized when a device policy source was observed but could not be read or had a malformed sandbox key.</summary>
+    [JsonPropertyName("deviceEffectiveSandboxFloor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? DeviceEffectiveSandboxFloor { get; set; }
+
     /// <summary>The device layer could not be read, so it is unconfirmed rather than known-absent.</summary>
     [JsonPropertyName("deviceLoadFailed")]
     public bool DeviceLoadFailed { get; set; }
@@ -18738,6 +18748,11 @@ internal sealed class ManagedSettingsResolveStartupPolicyResult
     [JsonPropertyName("deviceResponse")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonElement? DeviceResponse { get; set; }
+
+    /// <summary>True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy could not be confirmed.</summary>
+    [JsonPropertyName("deviceSandboxEnabledByUndeterminedPolicy")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? DeviceSandboxEnabledByUndeterminedPolicy { get; set; }
 
     /// <summary>The sandbox floor contributed by the device layer.</summary>
     [JsonPropertyName("deviceSandboxFloor")]
@@ -49029,6 +49044,11 @@ public sealed class SessionUpdateInstructionOptions
     [JsonPropertyName("disabledSources")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IList<string>? DisabledSources { get; set; }
+
+    /// <summary>When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.</summary>
+    [JsonPropertyName("includeAdditionalDirectories")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IncludeAdditionalDirectories { get; set; }
 
     /// <summary>Whether to discover custom instructions on demand after successful file views (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md surfacing). Combined with `skipCustomInstructions`.</summary>
     [JsonPropertyName("onDemandDiscovery")]

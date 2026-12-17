@@ -1463,6 +1463,7 @@ func (c *Client) createSession(ctx context.Context, config *sessionOptions) (*Se
 	req.EmbeddingCacheStorage = config.EmbeddingCacheStorage
 	req.OrganizationCustomInstructions = config.OrganizationCustomInstructions
 	req.EnableOnDemandInstructionDiscovery = config.EnableOnDemandInstructionDiscovery
+	req.IncludeAdditionalDirectoryInstructions = config.IncludeAdditionalDirectoryInstructions
 	req.EnableFileHooks = config.EnableFileHooks
 	req.EnableHostHooks = config.EnableHostHooks
 	req.SessionLifecycleMode = config.SessionLifecycleMode
@@ -2100,6 +2101,7 @@ func (c *Client) resumeSession(ctx context.Context, sessionID string, config *re
 	req.EmbeddingCacheStorage = config.EmbeddingCacheStorage
 	req.OrganizationCustomInstructions = config.OrganizationCustomInstructions
 	req.EnableOnDemandInstructionDiscovery = config.EnableOnDemandInstructionDiscovery
+	req.IncludeAdditionalDirectoryInstructions = config.IncludeAdditionalDirectoryInstructions
 	req.EnableFileHooks = config.EnableFileHooks
 	req.EnableHostHooks = config.EnableHostHooks
 	req.SessionLifecycleMode = config.SessionLifecycleMode

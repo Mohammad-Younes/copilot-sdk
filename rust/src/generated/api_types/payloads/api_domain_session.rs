@@ -6132,6 +6132,8 @@ pub struct SessionOpenInstructionOptions {
     pub directories: Option<Vec<String>>,
     /// Instruction source IDs disabled for this session.
     pub disabled_sources: Option<Vec<String>>,
+    /// When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+    pub include_additional_directories: Option<bool>,
     /// Whether on-demand custom instruction discovery is enabled.
     pub on_demand_discovery: Option<bool>,
     /// Whether to invalidate cached custom-instruction discovery before constructing the session. Use when instruction files may have changed earlier in the same runtime process.
@@ -6139,7 +6141,7 @@ pub struct SessionOpenInstructionOptions {
     /// Whether to skip custom instruction sources.
     pub skip_custom_instructions: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionOpenInstructionOptions { directories: "directories" if is_none, disabled_sources: "disabledSources" if is_none, on_demand_discovery: "onDemandDiscovery" if is_none, refresh_custom_instructions: "refreshCustomInstructions" if is_none, skip_custom_instructions: "skipCustomInstructions" if is_none });
+crate::record_serde::wire_record!(SessionOpenInstructionOptions { directories: "directories" if is_none, disabled_sources: "disabledSources" if is_none, include_additional_directories: "includeAdditionalDirectories" if is_none, on_demand_discovery: "onDemandDiscovery" if is_none, refresh_custom_instructions: "refreshCustomInstructions" if is_none, skip_custom_instructions: "skipCustomInstructions" if is_none });
 
 /// Human input and mode-switch callback capabilities.
 ///
@@ -9272,6 +9274,8 @@ pub struct SessionUpdateInstructionOptions {
     pub directories: Option<Vec<String>>,
     /// Instruction source IDs to exclude from the system prompt.
     pub disabled_sources: Option<Vec<String>>,
+    /// When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+    pub include_additional_directories: Option<bool>,
     /// Whether to discover custom instructions on demand after successful file views (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md surfacing). Combined with `skipCustomInstructions`.
     pub on_demand_discovery: Option<bool>,
     /// Organization-level custom instructions to inject into the system prompt.
@@ -9279,7 +9283,7 @@ pub struct SessionUpdateInstructionOptions {
     /// Whether to skip loading custom instruction sources.
     pub skip_custom_instructions: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionUpdateInstructionOptions { directories: "directories" if is_none, disabled_sources: "disabledSources" if is_none, on_demand_discovery: "onDemandDiscovery" if is_none, organization_text: "organizationText" if is_none, skip_custom_instructions: "skipCustomInstructions" if is_none });
+crate::record_serde::wire_record!(SessionUpdateInstructionOptions { directories: "directories" if is_none, disabled_sources: "disabledSources" if is_none, include_additional_directories: "includeAdditionalDirectories" if is_none, on_demand_discovery: "onDemandDiscovery" if is_none, organization_text: "organizationText" if is_none, skip_custom_instructions: "skipCustomInstructions" if is_none });
 
 /// Human input and mode-switch callback capabilities.
 ///

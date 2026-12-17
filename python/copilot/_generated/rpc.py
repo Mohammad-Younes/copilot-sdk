@@ -33091,15 +33091,22 @@ class SessionOpenInstructionOptions:
     skip_custom_instructions: bool | None = None
     """Whether to skip custom instruction sources."""
 
+    include_additional_directories: bool | None = None
+    """When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md,
+    CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional
+    directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+    """
+
     @staticmethod
     def from_dict(obj: Any) -> 'SessionOpenInstructionOptions':
         assert isinstance(obj, dict)
         directories = from_union([lambda x: from_list(from_str, x), from_none], obj.get("directories"))
         disabled_sources = from_union([lambda x: from_list(from_str, x), from_none], obj.get("disabledSources"))
+        include_additional_directories = from_union([from_bool, from_none], obj.get("includeAdditionalDirectories"))
         on_demand_discovery = from_union([from_bool, from_none], obj.get("onDemandDiscovery"))
         refresh_custom_instructions = from_union([from_bool, from_none], obj.get("refreshCustomInstructions"))
         skip_custom_instructions = from_union([from_bool, from_none], obj.get("skipCustomInstructions"))
-        return SessionOpenInstructionOptions(directories, disabled_sources, on_demand_discovery, refresh_custom_instructions, skip_custom_instructions)
+        return SessionOpenInstructionOptions(directories, disabled_sources, on_demand_discovery, refresh_custom_instructions, skip_custom_instructions, include_additional_directories)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -33107,6 +33114,8 @@ class SessionOpenInstructionOptions:
             result["directories"] = from_union([lambda x: from_list(from_str, x), from_none], self.directories)
         if self.disabled_sources is not None:
             result["disabledSources"] = from_union([lambda x: from_list(from_str, x), from_none], self.disabled_sources)
+        if self.include_additional_directories is not None:
+            result["includeAdditionalDirectories"] = from_union([from_bool, from_none], self.include_additional_directories)
         if self.on_demand_discovery is not None:
             result["onDemandDiscovery"] = from_union([from_bool, from_none], self.on_demand_discovery)
         if self.refresh_custom_instructions is not None:
@@ -34808,15 +34817,22 @@ class SessionUpdateInstructionOptions:
     skip_custom_instructions: bool | None = None
     """Whether to skip loading custom instruction sources."""
 
+    include_additional_directories: bool | None = None
+    """When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md,
+    CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional
+    directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+    """
+
     @staticmethod
     def from_dict(obj: Any) -> 'SessionUpdateInstructionOptions':
         assert isinstance(obj, dict)
         directories = from_union([lambda x: from_list(from_str, x), from_none], obj.get("directories"))
         disabled_sources = from_union([lambda x: from_list(from_str, x), from_none], obj.get("disabledSources"))
+        include_additional_directories = from_union([from_bool, from_none], obj.get("includeAdditionalDirectories"))
         on_demand_discovery = from_union([from_bool, from_none], obj.get("onDemandDiscovery"))
         organization_text = from_union([from_str, from_none], obj.get("organizationText"))
         skip_custom_instructions = from_union([from_bool, from_none], obj.get("skipCustomInstructions"))
-        return SessionUpdateInstructionOptions(directories, disabled_sources, on_demand_discovery, organization_text, skip_custom_instructions)
+        return SessionUpdateInstructionOptions(directories, disabled_sources, on_demand_discovery, organization_text, skip_custom_instructions, include_additional_directories)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -34824,6 +34840,8 @@ class SessionUpdateInstructionOptions:
             result["directories"] = from_union([lambda x: from_list(from_str, x), from_none], self.directories)
         if self.disabled_sources is not None:
             result["disabledSources"] = from_union([lambda x: from_list(from_str, x), from_none], self.disabled_sources)
+        if self.include_additional_directories is not None:
+            result["includeAdditionalDirectories"] = from_union([from_bool, from_none], self.include_additional_directories)
         if self.on_demand_discovery is not None:
             result["onDemandDiscovery"] = from_union([from_bool, from_none], self.on_demand_discovery)
         if self.organization_text is not None:
@@ -53526,9 +53544,17 @@ class _ManagedSettingsResolveStartupPolicyResult:
     carrying the user-facing sentence describing the refusal. No retry will help; the remedy
     is a client update.
     """
+    device_effective_sandbox_floor: Any = None
+    """The resolved device-only sandbox floor, including any fail-closed floor synthesized when
+    a device policy source was observed but could not be read or had a malformed sandbox key.
+    """
     device_response: Any = None
     """The device layer discovered from the machine, when one exists."""
 
+    device_sandbox_enabled_by_undetermined_policy: bool | None = None
+    """True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy
+    could not be confirmed.
+    """
     device_sandbox_floor: Any = None
     """The sandbox floor contributed by the device layer."""
 
@@ -53565,14 +53591,16 @@ class _ManagedSettingsResolveStartupPolicyResult:
         warnings = from_list(from_str, obj.get("warnings"))
         client_update_requested = from_union([from_str, from_none], obj.get("clientUpdateRequested"))
         client_update_required = from_union([from_str, from_none], obj.get("clientUpdateRequired"))
+        device_effective_sandbox_floor = obj.get("deviceEffectiveSandboxFloor")
         device_response = obj.get("deviceResponse")
+        device_sandbox_enabled_by_undetermined_policy = from_union([from_bool, from_none], obj.get("deviceSandboxEnabledByUndeterminedPolicy"))
         device_sandbox_floor = obj.get("deviceSandboxFloor")
         policy_helper_diagnostics = from_union([lambda x: from_list(PolicyHelperDiagnostic.from_dict, x), from_none], obj.get("policyHelperDiagnostics"))
         policy_helper_failure = from_union([PolicyHelperFailure.from_dict, from_none], obj.get("policyHelperFailure"))
         policy_helper_response = obj.get("policyHelperResponse")
         sandbox_floor = obj.get("sandboxFloor")
         server_response = obj.get("serverResponse")
-        return _ManagedSettingsResolveStartupPolicyResult(device_load_failed, force_login_orgs, managed_policy_present, permission_policy_undetermined, policy_helper_load_failed, policy_undetermined, sandbox_enabled_by_undetermined_policy, server_fetch_failed, server_resolution, telemetry, warnings, client_update_requested, client_update_required, device_response, device_sandbox_floor, policy_helper_diagnostics, policy_helper_failure, policy_helper_response, sandbox_floor, server_response)
+        return _ManagedSettingsResolveStartupPolicyResult(device_load_failed, force_login_orgs, managed_policy_present, permission_policy_undetermined, policy_helper_load_failed, policy_undetermined, sandbox_enabled_by_undetermined_policy, server_fetch_failed, server_resolution, telemetry, warnings, client_update_requested, client_update_required, device_effective_sandbox_floor, device_response, device_sandbox_enabled_by_undetermined_policy, device_sandbox_floor, policy_helper_diagnostics, policy_helper_failure, policy_helper_response, sandbox_floor, server_response)
 
     def to_dict(self) -> dict:
         result: dict = {}
@@ -53591,8 +53619,12 @@ class _ManagedSettingsResolveStartupPolicyResult:
             result["clientUpdateRequested"] = from_union([from_str, from_none], self.client_update_requested)
         if self.client_update_required is not None:
             result["clientUpdateRequired"] = from_union([from_str, from_none], self.client_update_required)
+        if self.device_effective_sandbox_floor is not None:
+            result["deviceEffectiveSandboxFloor"] = self.device_effective_sandbox_floor
         if self.device_response is not None:
             result["deviceResponse"] = self.device_response
+        if self.device_sandbox_enabled_by_undetermined_policy is not None:
+            result["deviceSandboxEnabledByUndeterminedPolicy"] = from_union([from_bool, from_none], self.device_sandbox_enabled_by_undetermined_policy)
         if self.device_sandbox_floor is not None:
             result["deviceSandboxFloor"] = self.device_sandbox_floor
         if self.policy_helper_diagnostics is not None:

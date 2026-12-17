@@ -206,6 +206,8 @@ class TestEventForwardCompatibility:
             {
                 "transport_error_kind": "connection_reset",
                 "transport_error_phase": "read",
+                "transport_error_origin": "reqwest",
+                "transport_failure_operation": "body_read",
                 "transport_protocol_reason": "event_accumulation",
                 "transport_connect_stage": False,
                 "transport_failure_class": "connection",
@@ -233,6 +235,8 @@ class TestEventForwardCompatibility:
             **diagnostics,
         )
         wire = failure.to_dict()
+        assert "transport_error_origin" not in ModelCallFailureData.__match_args__
+        assert "transport_failure_operation" not in ModelCallFailureData.__match_args__
         assert wire["transport"] == "http"
         assert wire["websocketFallbackAfterMs"] == 250
         assert wire["websocketFallbackErrorKind"] == "http_status"
@@ -243,6 +247,8 @@ class TestEventForwardCompatibility:
         if with_diagnostics:
             assert wire["transportErrorKind"] == "connection_reset"
             assert wire["transportErrorPhase"] == "read"
+            assert wire["transportErrorOrigin"] == "reqwest"
+            assert wire["transportFailureOperation"] == "body_read"
             assert wire["transportProtocolReason"] == "event_accumulation"
             assert wire["transportConnectStage"] is False
             assert wire["transportFailureClass"] == "connection"
@@ -254,6 +260,8 @@ class TestEventForwardCompatibility:
         else:
             assert "transportErrorKind" not in wire
             assert "transportErrorPhase" not in wire
+            assert "transportErrorOrigin" not in wire
+            assert "transportFailureOperation" not in wire
             assert "transportProtocolReason" not in wire
             assert "transportConnectStage" not in wire
             assert "transportFailureClass" not in wire

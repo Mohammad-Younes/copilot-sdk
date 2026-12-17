@@ -14,6 +14,7 @@ public class CreateSessionInstructionOptions {
     private List<String> directories;
     private String organizationText;
     private Boolean onDemandDiscovery;
+    private Boolean includeAdditionalDirectories;
     private Boolean refreshCustomInstructions;
 
     /**
@@ -109,6 +110,30 @@ public class CreateSessionInstructionOptions {
     }
 
     /**
+     * Gets whether always-on instructions from session additional directories are
+     * loaded.
+     *
+     * @return the flag, or empty when unset
+     */
+    @JsonIgnore
+    public Optional<Boolean> getIncludeAdditionalDirectories() {
+        return Optional.ofNullable(includeAdditionalDirectories);
+    }
+
+    /**
+     * Sets whether to load always-on instructions from session additional
+     * directories. Defaults to false; unsupported with Session FS.
+     *
+     * @param includeAdditionalDirectories
+     *            whether to include additional directories
+     * @return this config for method chaining
+     */
+    public CreateSessionInstructionOptions setIncludeAdditionalDirectories(boolean includeAdditionalDirectories) {
+        this.includeAdditionalDirectories = includeAdditionalDirectories;
+        return this;
+    }
+
+    /**
      * Sets whether instruction files are discovered on demand.
      *
      * @param onDemandDiscovery
@@ -162,6 +187,7 @@ public class CreateSessionInstructionOptions {
         copy.directories = this.directories != null ? new ArrayList<>(this.directories) : null;
         copy.organizationText = this.organizationText;
         copy.onDemandDiscovery = this.onDemandDiscovery;
+        copy.includeAdditionalDirectories = this.includeAdditionalDirectories;
         copy.refreshCustomInstructions = this.refreshCustomInstructions;
         return copy;
     }
@@ -174,6 +200,16 @@ public class CreateSessionInstructionOptions {
      */
     public CreateSessionInstructionOptions clearSkipCustomInstructions() {
         this.skipCustomInstructions = null;
+        return this;
+    }
+
+    /**
+     * Clears the additional directory instruction setting.
+     *
+     * @return this config for method chaining
+     */
+    public CreateSessionInstructionOptions clearIncludeAdditionalDirectories() {
+        this.includeAdditionalDirectories = null;
         return this;
     }
 

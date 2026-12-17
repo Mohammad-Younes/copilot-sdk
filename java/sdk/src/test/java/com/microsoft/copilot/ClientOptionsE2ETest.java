@@ -324,7 +324,8 @@ class ClientOptionsE2ETest {
                                         .setExecution(new SessionExecutionOptions()
                                                 .setLimits(SessionLimitsConfig.builder().maxAiCredits(42.0).build()))
                                         .getInstructions().setOrganizationText("Use Java parity instructions.")
-                                        .setOnDemandDiscovery(false).setSkipCustomInstructions(true))
+                                        .setOnDemandDiscovery(false).setIncludeAdditionalDirectories(true)
+                                        .setSkipCustomInstructions(true))
                                 .setHooks(new CreateSessionOptions().setSessionId("java-create-session")
                                         .setName("java named at create").setClientName("java-e2e-client")
                                         .setModel("gpt-5-mini")
@@ -451,6 +452,7 @@ class ClientOptionsE2ETest {
             assertEquals("Use Java parity instructions.",
                     create.path("instructions").path("organizationText").asText());
             assertEquals(MAPPER.valueToTree(false), create.path("instructions").get("onDemandDiscovery"));
+            assertEquals(MAPPER.valueToTree(true), create.path("instructions").get("includeAdditionalDirectories"));
             assertEquals(MAPPER.valueToTree(true), create.path("hooks").get("enableRepositoryHooks"));
             assertEquals(MAPPER.valueToTree(false), create.path("git").get("enableHostGitOperations"));
             assertEquals(MAPPER.valueToTree(true), create.path("state").get("enableCrossSessionStore"));
@@ -577,7 +579,8 @@ class ClientOptionsE2ETest {
                                                 .setExecution(new SessionExecutionOptions().setLimits(
                                                         SessionLimitsConfig.builder().maxAiCredits(84.0).build()))
                                                 .getInstructions().setOrganizationText("Use resumed Java instructions.")
-                                                .setOnDemandDiscovery(false).setSkipCustomInstructions(false))
+                                                .setOnDemandDiscovery(false).setIncludeAdditionalDirectories(true)
+                                                .setSkipCustomInstructions(false))
                                         .setHooks(new ResumeSessionOptions().setClientName("java-resume-client")
                                                 .setModel("gpt-5-mini")
                                                 .setInference(new SessionInferenceOptions().setReasoningEffort("medium")
@@ -655,6 +658,7 @@ class ClientOptionsE2ETest {
             assertEquals("Use resumed Java instructions.",
                     resume.path("instructions").path("organizationText").asText());
             assertEquals(MAPPER.valueToTree(false), resume.path("instructions").get("onDemandDiscovery"));
+            assertEquals(MAPPER.valueToTree(true), resume.path("instructions").get("includeAdditionalDirectories"));
             assertEquals(MAPPER.valueToTree(true), resume.path("hooks").get("enableRepositoryHooks"));
             assertEquals(MAPPER.valueToTree(false), resume.path("git").get("enableHostGitOperations"));
             assertEquals(MAPPER.valueToTree(true), resume.path("state").get("enableCrossSessionStore"));

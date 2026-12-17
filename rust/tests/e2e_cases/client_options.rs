@@ -281,6 +281,7 @@ async fn should_forward_advanced_session_creation_options_to_the_cli() {
                 .with_state(|group| group.with_embedding_cache_storage("in-memory"))
                 .with_instructions(|group| group.with_organization_text("organization guidance"))
                 .with_instructions(|group| group.with_on_demand_discovery(true))
+                .with_instructions(|group| group.with_include_additional_directories(true))
                 .with_hooks(|group| group.with_enable_repository_hooks(true))
                 .with_git(|group| group.with_enable_host_git_operations(false))
                 .with_state(|group| group.with_enable_cross_session_store(false))
@@ -356,6 +357,7 @@ async fn should_forward_advanced_session_creation_options_to_the_cli() {
                 json!("organization guidance"),
             ),
             ("instructions.onDemandDiscovery", json!(true)),
+            ("instructions.includeAdditionalDirectories", json!(true)),
             ("hooks.enableRepositoryHooks", json!(true)),
             ("git.enableHostGitOperations", json!(false)),
             ("state.enableCrossSessionStore", json!(false)),

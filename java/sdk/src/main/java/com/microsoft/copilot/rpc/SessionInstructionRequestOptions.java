@@ -20,6 +20,10 @@ public class SessionInstructionRequestOptions {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean onDemandDiscovery;
 
+    @JsonProperty("includeAdditionalDirectories")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean includeAdditionalDirectories;
+
     @JsonProperty("refreshCustomInstructions")
     private Boolean refreshCustomInstructions;
 
@@ -63,6 +67,29 @@ public class SessionInstructionRequestOptions {
     public SessionInstructionRequestOptions setOnDemandDiscovery(boolean onDemandDiscovery) {
         this.onDemandDiscovery = onDemandDiscovery;
         return this;
+    }
+
+    /** Gets the additional-directory instruction flag. @return the flag */
+    @JsonIgnore
+    public Boolean getIncludeAdditionalDirectories() {
+        return includeAdditionalDirectories;
+    }
+
+    /**
+     * Sets whether to load always-on instructions from additional directories.
+     *
+     * @param includeAdditionalDirectories
+     *            the flag
+     * @return this request for method chaining
+     */
+    public SessionInstructionRequestOptions setIncludeAdditionalDirectories(boolean includeAdditionalDirectories) {
+        this.includeAdditionalDirectories = includeAdditionalDirectories;
+        return this;
+    }
+
+    /** Clears the additional-directory instruction flag. */
+    public void clearIncludeAdditionalDirectories() {
+        this.includeAdditionalDirectories = null;
     }
 
     /**

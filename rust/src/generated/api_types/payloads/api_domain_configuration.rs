@@ -1088,10 +1088,14 @@ pub(crate) struct ManagedSettingsResolveStartupPolicyResult {
     pub client_update_requested: Option<String>,
     /// The server refused to deliver a policy because this client is too old to enforce it, carrying the user-facing sentence describing the refusal. No retry will help; the remedy is a client update.
     pub client_update_required: Option<String>,
+    /// The resolved device-only sandbox floor, including any fail-closed floor synthesized when a device policy source was observed but could not be read or had a malformed sandbox key.
+    pub device_effective_sandbox_floor: Option<serde_json::Value>,
     /// The device layer could not be read, so it is unconfirmed rather than known-absent.
     pub device_load_failed: bool,
     /// The device layer discovered from the machine, when one exists.
     pub device_response: Option<serde_json::Value>,
+    /// True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy could not be confirmed.
+    pub device_sandbox_enabled_by_undetermined_policy: Option<bool>,
     /// The sandbox floor contributed by the device layer.
     pub device_sandbox_floor: Option<serde_json::Value>,
     /// The enterprise sign-in verdict for the credential this resolution ran against, evaluated over the effective policy so a server-delivered pin is honored alongside a device one. Computed on every resolution, including one that was not retained, so a host that declines to apply policy still cannot proceed past a pin.
@@ -1127,7 +1131,7 @@ pub(crate) struct ManagedSettingsResolveStartupPolicyResult {
     /// Warnings raised while resolving, in the order they occurred.
     pub warnings: Vec<String>,
 }
-crate::record_serde::wire_record!(ManagedSettingsResolveStartupPolicyResult { client_update_requested: "clientUpdateRequested" if is_none, client_update_required: "clientUpdateRequired" if is_none, device_load_failed: "deviceLoadFailed", device_response: "deviceResponse" if is_none, device_sandbox_floor: "deviceSandboxFloor" if is_none, force_login_orgs: "forceLoginOrgs", managed_policy_present: "managedPolicyPresent", permission_policy_undetermined: "permissionPolicyUndetermined", policy_helper_diagnostics: "policyHelperDiagnostics" if is_none, policy_helper_failure: "policyHelperFailure" if is_none, policy_helper_load_failed: "policyHelperLoadFailed", policy_helper_response: "policyHelperResponse" if is_none, policy_undetermined: "policyUndetermined", sandbox_enabled_by_undetermined_policy: "sandboxEnabledByUndeterminedPolicy", sandbox_floor: "sandboxFloor" if is_none, server_fetch_failed: "serverFetchFailed", server_resolution: "serverResolution", server_response: "serverResponse" if is_none, telemetry: "telemetry", warnings: "warnings" });
+crate::record_serde::wire_record!(ManagedSettingsResolveStartupPolicyResult { client_update_requested: "clientUpdateRequested" if is_none, client_update_required: "clientUpdateRequired" if is_none, device_effective_sandbox_floor: "deviceEffectiveSandboxFloor" if is_none, device_load_failed: "deviceLoadFailed", device_response: "deviceResponse" if is_none, device_sandbox_enabled_by_undetermined_policy: "deviceSandboxEnabledByUndeterminedPolicy" if is_none, device_sandbox_floor: "deviceSandboxFloor" if is_none, force_login_orgs: "forceLoginOrgs", managed_policy_present: "managedPolicyPresent", permission_policy_undetermined: "permissionPolicyUndetermined", policy_helper_diagnostics: "policyHelperDiagnostics" if is_none, policy_helper_failure: "policyHelperFailure" if is_none, policy_helper_load_failed: "policyHelperLoadFailed", policy_helper_response: "policyHelperResponse" if is_none, policy_undetermined: "policyUndetermined", sandbox_enabled_by_undetermined_policy: "sandboxEnabledByUndeterminedPolicy", sandbox_floor: "sandboxFloor" if is_none, server_fetch_failed: "serverFetchFailed", server_resolution: "serverResolution", server_response: "serverResponse" if is_none, telemetry: "telemetry", warnings: "warnings" });
 
 /// The managed layers to retain as this process's startup policy, with the outcome of fetching each one.
 ///

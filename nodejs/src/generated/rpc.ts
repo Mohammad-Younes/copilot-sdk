@@ -34907,6 +34907,14 @@ export interface ManagedSettingsResolveStartupPolicyResult {
    */
   deviceSandboxFloor?: JsonValue;
   /**
+   * The resolved device-only sandbox floor, including any fail-closed floor synthesized when a device policy source was observed but could not be read or had a malformed sandbox key.
+   */
+  deviceEffectiveSandboxFloor?: JsonValue;
+  /**
+   * True when deviceEffectiveSandboxFloor forces the sandbox on only because device policy could not be confirmed.
+   */
+  deviceSandboxEnabledByUndeterminedPolicy?: boolean;
+  /**
    * The layer produced by the platform policy helper, when one ran.
    */
   policyHelperResponse?: JsonValue;
@@ -55652,6 +55660,10 @@ export interface SessionOpenInstructionOptions {
    * Whether on-demand custom instruction discovery is enabled.
    */
   onDemandDiscovery?: boolean;
+  /**
+   * When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+   */
+  includeAdditionalDirectories?: boolean;
 }
 /**
  * Human input and mode-switch callback capabilities.
@@ -58822,6 +58834,10 @@ export interface SessionUpdateInstructionOptions {
    * Whether to discover custom instructions on demand after successful file views (AGENTS.md / CLAUDE.md / .github/copilot-instructions.md surfacing). Combined with `skipCustomInstructions`.
    */
   onDemandDiscovery?: boolean;
+  /**
+   * When true, always-on instruction files (.github/copilot-instructions.md, AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, GEMINI.md) are also loaded from each session additional directory, reading only that folder. Rejected for Session FS sessions. Defaults to false.
+   */
+  includeAdditionalDirectories?: boolean;
   /**
    * Whether to skip loading custom instruction sources.
    */

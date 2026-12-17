@@ -1459,6 +1459,7 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                 {
                     OrganizationText = config.Instructions.OrganizationText,
                     OnDemandDiscovery = config.Instructions.OnDemandDiscovery,
+                    IncludeAdditionalDirectories = config.Instructions.IncludeAdditionalDirectories,
                     RefreshCustomInstructions = config.Instructions.RefreshCustomInstructions,
                     Directories = config.Instructions.Directories
                 },
@@ -1839,6 +1840,7 @@ public sealed partial class CopilotClient : IDisposable, IAsyncDisposable
                 {
                     OrganizationText = config.Instructions.OrganizationText,
                     OnDemandDiscovery = config.Instructions.OnDemandDiscovery,
+                    IncludeAdditionalDirectories = config.Instructions.IncludeAdditionalDirectories,
                     Directories = config.Instructions.Directories
                 },
                 Git = new SessionGitRequest
@@ -5102,6 +5104,9 @@ internal sealed class SessionInstructionRequest
 
     [JsonPropertyName("onDemandDiscovery")]
     public bool? OnDemandDiscovery { get; init; }
+
+    [JsonPropertyName("includeAdditionalDirectories")]
+    public bool? IncludeAdditionalDirectories { get; init; }
 
     [JsonPropertyName("refreshCustomInstructions")]
     public bool? RefreshCustomInstructions { get; init; }
