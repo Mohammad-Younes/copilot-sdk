@@ -328,7 +328,7 @@ public final class SessionRpc {
     }
 
     /**
-     * Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with stored system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.
+     * Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions are stored in history unless their `lifetime` is `turn`, which limits them to the turn the batch starts. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.
      * <p>
      * Note: the {@code sessionId} field in the params record is overridden
      * by the session-scoped wrapper; any value provided is ignored.

@@ -34431,6 +34431,16 @@ type SendMessageItem struct {
 	Billable *bool `json:"billable,omitempty"`
 	// If provided, this is shown in the timeline instead of `prompt`
 	DisplayPrompt *string `json:"displayPrompt,omitempty"`
+	// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
+	// A `turn` instruction stays in every model request of the agent
+	// turn this batch starts, including tool-call iterations and steering that turn
+	// consumes, at its position among the messages it was sent with; a compaction
+	// within the turn places it after the summary and retained messages. It is
+	// removed when that turn ends. It is not recorded in session
+	// events, history, or resumed sessions, and later turns and subagents never see
+	// it. Removing it changes the conversation prefix, so the next turn's prompt
+	// cache diverges where it was.
+	Lifetime *SendMessageLifetime `json:"lifetime,omitempty"`
 	// User prompt or, for `system` and `developer`, literal nonblank instruction text.
 	Prompt string `json:"prompt"`
 	// If set, the request will fail if the named tool is not available when this message is
@@ -55032,6 +55042,19 @@ const (
 	SendAgentModePlan SendAgentMode = "plan"
 	// The agent is in shell-focused UI mode.
 	SendAgentModeShell SendAgentMode = "shell"
+)
+
+// How long a message in a `session.sendMessages` batch stays in the conversation.
+// Experimental: SendMessageLifetime is part of an experimental API and may change or be
+// removed.
+type SendMessageLifetime string
+
+const (
+	// Stays in the conversation history for later turns. This is the default when no lifetime
+	// is supplied.
+	SendMessageLifetimeSession SendMessageLifetime = "session"
+	// Applies only to the agent turn the batch starts and is never persisted.
+	SendMessageLifetimeTurn SendMessageLifetime = "turn"
 )
 
 // Model-facing role of a message in a `session.sendMessages` batch.
@@ -80922,10 +80945,11 @@ func (a *SessionRPC) Send(ctx context.Context, params *SendRequest) (*SendResult
 
 // SendMessages appends messages in order and runs one agent turn over the resulting
 // history. An empty batch runs over existing history. The owning in-process SDK host may
-// mix user prompts with stored system and developer instructions on supported BYOK routes:
-// OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Mixed
-// batches require at least one user prompt and cannot steer an in-flight turn.
-// Remote-backed (Mission Control) sessions do not support this method.
+// mix user prompts with system and developer instructions on supported BYOK routes: OpenAI
+// Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions
+// are stored in history unless their `lifetime` is `turn`, which limits them to the turn
+// the batch starts. Mixed batches require at least one user prompt and cannot steer an
+// in-flight turn. Remote-backed (Mission Control) sessions do not support this method.
 //
 // RPC method: session.sendMessages.
 //

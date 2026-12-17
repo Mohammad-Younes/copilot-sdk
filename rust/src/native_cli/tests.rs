@@ -63,6 +63,11 @@ async fn notifications_preserve_cross_method_frame_order_for_each_subscriber() {
     })
     .await
     .expect("ordered notification streams did not drain");
+
+    assert!(
+        subscribe_notifications(&client, &methods).is_err(),
+        "the live client accepted a new subscription after transport EOF"
+    );
 }
 
 #[tokio::test]
@@ -96,20 +101,6 @@ async fn notifications_deregister_on_drop_without_retaining_the_client() {
             .expect("owner drop did not close the subscription")
             .is_none()
     );
-}
-
-#[tokio::test]
-async fn notifications_close_at_transport_eof_while_the_client_remains_alive() {
-    let (client, mut peer, _cwd) = notification_peer();
-    let mut subscription = subscribe_notifications(&client, &["remoteHosts.stateChanged"]).unwrap();
-    peer.shutdown().await.unwrap();
-    assert!(
-        tokio::time::timeout(std::time::Duration::from_secs(5), subscription.next())
-            .await
-            .expect("transport EOF did not close the subscription")
-            .is_none()
-    );
-    assert!(subscribe_notifications(&client, &["remoteHosts.stateChanged"]).is_err());
 }
 
 #[tokio::test]

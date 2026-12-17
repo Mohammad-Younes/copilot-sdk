@@ -34,6 +34,16 @@ Anthropic Messages maps them to system instructions and may move them before
 the conversation; Gemini Interactions always moves them there. Moving
 instructions can invalidate the prompt cache. */
     @JsonProperty("role") SendMessageRole role,
+    /** Defaults to `session`. Only `system` and `developer` messages may use `turn`.
+A `turn` instruction stays in every model request of the agent
+turn this batch starts, including tool-call iterations and steering that turn
+consumes, at its position among the messages it was sent with; a compaction
+within the turn places it after the summary and retained messages. It is
+removed when that turn ends. It is not recorded in session
+events, history, or resumed sessions, and later turns and subagents never see
+it. Removing it changes the conversation prefix, so the next turn's prompt
+cache diverges where it was. */
+    @JsonProperty("lifetime") SendMessageLifetime lifetime,
     /** If provided, this is shown in the timeline instead of `prompt` */
     @JsonProperty("displayPrompt") String displayPrompt,
     /** Optional attachments (files, directories, selections, blobs, GitHub references) to include with this message */
@@ -67,6 +77,7 @@ instructions can invalidate the prompt cache. */
         private Builder() {}
         private String prompt;
         private SendMessageRole role;
+        private SendMessageLifetime lifetime;
         private String displayPrompt;
         private List<Object> attachments;
         private Boolean billable;
@@ -92,6 +103,17 @@ instructions can invalidate the prompt cache. */
          */
         public Builder role(SendMessageRole value) {
             this.role = value;
+            return this;
+        }
+
+        /**
+         * Sets the {@code lifetime} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder lifetime(SendMessageLifetime value) {
+            this.lifetime = value;
             return this;
         }
 
@@ -158,7 +180,7 @@ instructions can invalidate the prompt cache. */
          */
         public SendMessageItem build() {
             if (prompt == null) throw new IllegalStateException("Missing required property: prompt");
-            return new SendMessageItem(prompt, role, displayPrompt, attachments, billable, requiredTool, source);
+            return new SendMessageItem(prompt, role, lifetime, displayPrompt, attachments, billable, requiredTool, source);
         }
     }
 }

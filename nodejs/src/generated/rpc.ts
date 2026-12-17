@@ -9834,6 +9834,18 @@ export type SendMessageRole =
   /** Developer instruction supplied by the owning host. */
   | "developer";
 /**
+ * How long a message in a `session.sendMessages` batch stays in the conversation.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "SendMessageLifetime".
+ */
+/** @experimental */
+export type SendMessageLifetime =
+  /** Stays in the conversation history for later turns. This is the default when no lifetime is supplied. */
+  | "session"
+  /** Applies only to the agent turn the batch starts and is never persisted. */
+  | "turn";
+/**
  * Current authentication information, or null when no authentication is active.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -52697,6 +52709,18 @@ export interface SendMessageItem {
    */
   role?: SendMessageRole;
   /**
+   * Defaults to `session`. Only `system` and `developer` messages may use `turn`.
+   * A `turn` instruction stays in every model request of the agent
+   * turn this batch starts, including tool-call iterations and steering that turn
+   * consumes, at its position among the messages it was sent with; a compaction
+   * within the turn places it after the summary and retained messages. It is
+   * removed when that turn ends. It is not recorded in session
+   * events, history, or resumed sessions, and later turns and subagents never see
+   * it. Removing it changes the conversation prefix, so the next turn's prompt
+   * cache diverges where it was.
+   */
+  lifetime?: SendMessageLifetime;
+  /**
    * If provided, this is shown in the timeline instead of `prompt`
    */
   displayPrompt?: string;
@@ -79538,7 +79562,7 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
             return connection.sendRequest("session.send", { ...params, sessionId });
         },
         /**
-         * Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with stored system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.
+         * Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions are stored in history unless their `lifetime` is `turn`, which limits them to the turn the batch starts. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.
          *
          * @param params Parameters for submitting an ordered batch of messages in a single turn. Remote-backed (Mission Control) sessions do not support this method and will return an error.
          *

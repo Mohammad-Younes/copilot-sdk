@@ -366,46 +366,34 @@ async fn publication_racing_empty_queue_handoff_has_no_gap_or_duplicate() {
 }
 
 #[tokio::test]
-async fn dropping_unpolled_bootstrap_owner_discards_backlog_without_transfer() {
-    let (tx, _) = crate::event_queue::channel();
-    let bootstrap = ResumeBootstrap::new(&tx);
-    bootstrap.publish(&tx, &make_event("discarded"));
-    let first = bootstrap.subscribe(&tx);
-    let mut second = bootstrap.subscribe(&tx);
-    drop(first);
-    assert!(matches!(
-        *bootstrap.state.lock(),
-        ResumeBootstrapState::Disabled
-    ));
-    let mut third = bootstrap.subscribe(&tx);
-    for sub in [&mut second, &mut third] {
-        assert!(sub.recv().now_or_never().is_none());
-    }
-    bootstrap.publish(&tx, &make_event("live"));
-    for sub in [&mut second, &mut third] {
-        assert_eq!(recv_ready(sub).unwrap().id, "live");
-    }
-}
+async fn dropping_bootstrap_owner_discards_unread_backlog_without_transfer() {
+    for partially_drained in [false, true] {
+        let (tx, _) = crate::event_queue::channel();
+        let bootstrap = ResumeBootstrap::new(&tx);
+        for id in ["first", "discarded"] {
+            bootstrap.publish(&tx, &make_event(id));
+        }
+        let mut owner = bootstrap.subscribe(&tx);
+        if partially_drained {
+            assert_eq!(recv_ready(&mut owner).unwrap().id, "first");
+            bootstrap.publish(&tx, &make_event("also-discarded"));
+        }
 
-#[tokio::test]
-async fn dropping_partially_drained_owner_discards_remaining_backlog() {
-    let (tx, _) = crate::event_queue::channel();
-    let bootstrap = ResumeBootstrap::new(&tx);
-    for id in ["consumed", "discarded"] {
-        bootstrap.publish(&tx, &make_event(id));
+        let mut existing = bootstrap.subscribe(&tx);
+        drop(owner);
+        assert!(matches!(
+            *bootstrap.state.lock(),
+            ResumeBootstrapState::Disabled
+        ));
+        let mut later = bootstrap.subscribe(&tx);
+        for sub in [&mut existing, &mut later] {
+            assert!(sub.recv().now_or_never().is_none());
+        }
+        bootstrap.publish(&tx, &make_event("live"));
+        for sub in [&mut existing, &mut later] {
+            assert_eq!(recv_ready(sub).unwrap().id, "live");
+        }
     }
-    let mut owner = bootstrap.subscribe(&tx);
-    assert_eq!(recv_ready(&mut owner).unwrap().id, "consumed");
-    bootstrap.publish(&tx, &make_event("also-discarded"));
-    drop(owner);
-    assert!(matches!(
-        *bootstrap.state.lock(),
-        ResumeBootstrapState::Disabled
-    ));
-    let mut observer = bootstrap.subscribe(&tx);
-    assert!(observer.recv().now_or_never().is_none());
-    bootstrap.publish(&tx, &make_event("live"));
-    assert_eq!(recv_ready(&mut observer).unwrap().id, "live");
 }
 
 #[tokio::test]

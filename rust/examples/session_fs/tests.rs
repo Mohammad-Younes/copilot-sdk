@@ -50,7 +50,7 @@ async fn mkdir_preserves_files_and_rejects_file_ancestors_without_creating_paren
 }
 
 #[tokio::test]
-async fn rename_rejects_nonempty_directories_and_type_collisions_without_data_loss() {
+async fn rename_preserves_data_on_rejection_and_self_rename() {
     let provider = InMemoryProvider::new();
     provider
         .write_file("/workspace/src/report", "source", None)
@@ -65,13 +65,16 @@ async fn rename_rejects_nonempty_directories_and_type_collisions_without_data_lo
         .await
         .unwrap();
 
-    for (src, dest) in [
-        ("/workspace/src", "/workspace/dst"),
-        ("/workspace/src", "/workspace/file"),
-        ("/workspace/file", "/workspace/dst"),
-        ("/workspace/src", "/workspace/file/new/child"),
+    for (src, dest, succeeds) in [
+        ("/workspace/src", "/workspace/dst", false),
+        ("/workspace/src", "/workspace/file", false),
+        ("/workspace/file", "/workspace/dst", false),
+        ("/workspace/src", "/workspace/file/new/child", false),
+        ("/workspace/src", "/workspace/src/archive", false),
+        ("/workspace/src", "/workspace/src", true),
     ] {
-        assert!(provider.rename(src, dest).await.is_err(), "{src} -> {dest}");
+        let result = provider.rename(src, dest).await;
+        assert_eq!(result.is_ok(), succeeds, "{src} -> {dest}: {result:?}");
         assert_eq!(
             provider.read_file("/workspace/src/report").await.unwrap(),
             "source"
@@ -82,36 +85,8 @@ async fn rename_rejects_nonempty_directories_and_type_collisions_without_data_lo
         );
         assert_eq!(provider.read_file("/workspace/file").await.unwrap(), "file");
         assert!(!provider.exists("/workspace/file/new").await.unwrap());
+        assert!(!provider.exists("/workspace/src/archive").await.unwrap());
     }
-}
-
-#[tokio::test]
-async fn rename_rejects_descendants_and_keeps_identical_paths_unchanged() {
-    let provider = InMemoryProvider::new();
-    provider
-        .write_file("/workspace/reports/a.txt", "report", None)
-        .await
-        .unwrap();
-
-    assert!(
-        provider
-            .rename("/workspace/reports", "/workspace/reports/archive")
-            .await
-            .is_err()
-    );
-    provider
-        .rename("/workspace/reports", "/workspace/reports")
-        .await
-        .unwrap();
-
-    assert_eq!(
-        provider
-            .read_file("/workspace/reports/a.txt")
-            .await
-            .unwrap(),
-        "report"
-    );
-    assert!(!provider.exists("/workspace/reports/archive").await.unwrap());
 }
 
 #[tokio::test]

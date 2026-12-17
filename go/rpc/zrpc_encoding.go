@@ -14276,13 +14276,14 @@ func (r *SendAttachmentsToMessageParams) UnmarshalJSON(data []byte) error {
 
 func (r *SendMessageItem) UnmarshalJSON(data []byte) error {
 	type rawSendMessageItem struct {
-		Attachments   []json.RawMessage `json:"attachments,omitzero"`
-		Billable      *bool             `json:"billable,omitempty"`
-		DisplayPrompt *string           `json:"displayPrompt,omitempty"`
-		Prompt        string            `json:"prompt"`
-		RequiredTool  *string           `json:"requiredTool,omitempty"`
-		Role          *SendMessageRole  `json:"role,omitempty"`
-		Source        *string           `json:"source,omitempty"`
+		Attachments   []json.RawMessage    `json:"attachments,omitzero"`
+		Billable      *bool                `json:"billable,omitempty"`
+		DisplayPrompt *string              `json:"displayPrompt,omitempty"`
+		Lifetime      *SendMessageLifetime `json:"lifetime,omitempty"`
+		Prompt        string               `json:"prompt"`
+		RequiredTool  *string              `json:"requiredTool,omitempty"`
+		Role          *SendMessageRole     `json:"role,omitempty"`
+		Source        *string              `json:"source,omitempty"`
 	}
 	var raw rawSendMessageItem
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -14300,6 +14301,7 @@ func (r *SendMessageItem) UnmarshalJSON(data []byte) error {
 	}
 	r.Billable = raw.Billable
 	r.DisplayPrompt = raw.DisplayPrompt
+	r.Lifetime = raw.Lifetime
 	r.Prompt = raw.Prompt
 	r.RequiredTool = raw.RequiredTool
 	r.Role = raw.Role

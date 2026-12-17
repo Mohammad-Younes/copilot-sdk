@@ -16631,6 +16631,16 @@ pub struct SendMessageItem {
     pub(crate) billable: Option<bool>,
     /// If provided, this is shown in the timeline instead of `prompt`
     pub display_prompt: Option<String>,
+    /// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
+    /// A `turn` instruction stays in every model request of the agent
+    /// turn this batch starts, including tool-call iterations and steering that turn
+    /// consumes, at its position among the messages it was sent with; a compaction
+    /// within the turn places it after the summary and retained messages. It is
+    /// removed when that turn ends. It is not recorded in session
+    /// events, history, or resumed sessions, and later turns and subagents never see
+    /// it. Removing it changes the conversation prefix, so the next turn's prompt
+    /// cache diverges where it was.
+    pub lifetime: Option<SendMessageLifetime>,
     /// User prompt or, for `system` and `developer`, literal nonblank instruction text.
     pub prompt: String,
     /// If set, the request will fail if the named tool is not available when this message is among the user messages at the start of the current exchange
@@ -16649,7 +16659,7 @@ pub struct SendMessageItem {
     #[doc(hidden)]
     pub(crate) source: Option<String>,
 }
-crate::record_serde::wire_record!(SendMessageItem { attachments: "attachments" if is_none, billable: "billable" if is_none, display_prompt: "displayPrompt" if is_none, prompt: "prompt", required_tool: "requiredTool" if is_none, role: "role" if is_none, source: "source" if is_none });
+crate::record_serde::wire_record!(SendMessageItem { attachments: "attachments" if is_none, billable: "billable" if is_none, display_prompt: "displayPrompt" if is_none, lifetime: "lifetime" if is_none, prompt: "prompt", required_tool: "requiredTool" if is_none, role: "role" if is_none, source: "source" if is_none });
 
 #[derive(Debug, Clone, Default)]
 pub struct SendMessagesRequestResponseFormat {
@@ -27504,6 +27514,43 @@ impl<'de> Deserialize<'de> for SecretFilterFormat {
         Ok(match index {
             0 => Self::Text,
             1 => Self::Json,
+            _ => Self::Unknown,
+        })
+    }
+}
+
+/// How long a message in a `session.sendMessages` batch stays in the conversation.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub enum SendMessageLifetime {
+    /// Stays in the conversation history for later turns. This is the default when no lifetime is supplied.
+    #[serde(rename = "session")]
+    Session,
+    /// Applies only to the agent turn the batch starts and is never persisted.
+    #[serde(rename = "turn")]
+    Turn,
+    /// Unknown variant for forward compatibility.
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+impl<'de> Deserialize<'de> for SendMessageLifetime {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let index = crate::enum_serde::deserialize_variant(
+            deserializer,
+            "SendMessageLifetime",
+            &["session", "turn", "Unknown"],
+            Some(2),
+        )?;
+        Ok(match index {
+            0 => Self::Session,
+            1 => Self::Turn,
             _ => Self::Unknown,
         })
     }

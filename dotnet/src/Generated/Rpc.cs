@@ -32632,6 +32632,21 @@ public sealed class SendMessageItem
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DisplayPrompt { get; set; }
 
+    /// <summary>
+    /// Defaults to `session`. Only `system` and `developer` messages may use `turn`.
+    /// A `turn` instruction stays in every model request of the agent
+    /// turn this batch starts, including tool-call iterations and steering that turn
+    /// consumes, at its position among the messages it was sent with; a compaction
+    /// within the turn places it after the summary and retained messages. It is
+    /// removed when that turn ends. It is not recorded in session
+    /// events, history, or resumed sessions, and later turns and subagents never see
+    /// it. Removing it changes the conversation prefix, so the next turn's prompt
+    /// cache diverges where it was.
+    /// </summary>
+    [JsonPropertyName("lifetime")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SendMessageLifetime? Lifetime { get; set; }
+
     /// <summary>User prompt or, for `system` and `developer`, literal nonblank instruction text.</summary>
     [JsonPropertyName("prompt")]
     public string Prompt { get; set; } = string.Empty;
@@ -76140,6 +76155,69 @@ public readonly struct SendMode : IEquatable<SendMode>
 }
 
 
+/// <summary>How long a message in a `session.sendMessages` batch stays in the conversation.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+[JsonConverter(typeof(Converter))]
+[DebuggerDisplay("{Value,nq}")]
+public readonly struct SendMessageLifetime : IEquatable<SendMessageLifetime>
+{
+    private readonly string? _value;
+
+    /// <summary>Initializes a new instance of the <see cref="SendMessageLifetime"/> struct.</summary>
+    /// <param name="value">The value to associate with this <see cref="SendMessageLifetime"/>.</param>
+    [JsonConstructor]
+    public SendMessageLifetime(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        _value = value;
+    }
+
+    /// <summary>Gets the value associated with this <see cref="SendMessageLifetime"/>.</summary>
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>Stays in the conversation history for later turns. This is the default when no lifetime is supplied.</summary>
+    public static SendMessageLifetime Session { get; } = new("session");
+
+    /// <summary>Applies only to the agent turn the batch starts and is never persisted.</summary>
+    public static SendMessageLifetime Turn { get; } = new("turn");
+
+    /// <summary>Returns a value indicating whether two <see cref="SendMessageLifetime"/> instances are equivalent.</summary>
+    public static bool operator ==(SendMessageLifetime left, SendMessageLifetime right) => left.Equals(right);
+
+    /// <summary>Returns a value indicating whether two <see cref="SendMessageLifetime"/> instances are not equivalent.</summary>
+    public static bool operator !=(SendMessageLifetime left, SendMessageLifetime right) => !(left == right);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SendMessageLifetime other && Equals(other);
+
+    /// <inheritdoc />
+    public bool Equals(SendMessageLifetime other) => string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+
+    /// <summary>Provides a <see cref="JsonConverter{SendMessageLifetime}"/> for serializing <see cref="SendMessageLifetime"/> instances.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public sealed class Converter : JsonConverter<SendMessageLifetime>
+    {
+        /// <inheritdoc />
+        public override SendMessageLifetime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new(GeneratedStringEnumJson.ReadValue(ref reader, typeToConvert));
+        }
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, SendMessageLifetime value, JsonSerializerOptions options)
+        {
+            GeneratedStringEnumJson.WriteValue(writer, value.Value, typeof(SendMessageLifetime));
+        }
+    }
+}
+
+
 /// <summary>Model-facing role of a message in a `session.sendMessages` batch.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 [JsonConverter(typeof(Converter))]
@@ -95696,7 +95774,7 @@ public sealed class SessionRpc
         return await CopilotClient.InvokeRpcAsync<SendAndWaitResult>(_session.Rpc, "session.sendAndWait", [wireRequest], cancellationToken);
     }
 
-    /// <summary>Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with stored system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.</summary>
+    /// <summary>Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions are stored in history unless their `lifetime` is `turn`, which limits them to the turn the batch starts. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.</summary>
     /// <param name="messages">Messages to append in order before running one agent loop. The last user message initiates the turn. An empty array runs over existing history. Batches with host instructions require a user message and do not support immediate delivery.</param>
     /// <param name="mode">How to deliver the messages. `enqueue` (default) appends to the message queue. `immediate` interjects during an in-progress turn.</param>
     /// <param name="prepend">If true, adds the messages to the front of the queue instead of the end.</param>
@@ -95719,7 +95797,7 @@ public sealed class SessionRpc
         return await CopilotClient.InvokeRpcAsync<SendMessagesResult>(_session.Rpc, "session.sendMessages", [request], cancellationToken);
     }
 
-    /// <summary>Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with stored system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.</summary>
+    /// <summary>Appends messages in order and runs one agent turn over the resulting history. An empty batch runs over existing history. The owning in-process SDK host may mix user prompts with system and developer instructions on supported BYOK routes: OpenAI Chat Completions and Responses, Anthropic Messages, and Gemini Interactions. Instructions are stored in history unless their `lifetime` is `turn`, which limits them to the turn the batch starts. Mixed batches require at least one user prompt and cannot steer an in-flight turn. Remote-backed (Mission Control) sessions do not support this method.</summary>
     /// <param name="request">Parameters for submitting an ordered batch of messages in a single turn. Remote-backed (Mission Control) sessions do not support this method and will return an error.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Result of sending an ordered batch of messages.</returns>
