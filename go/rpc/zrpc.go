@@ -9404,6 +9404,55 @@ type EnvironmentsListResult struct {
 	RetryAfterMs *int64 `json:"retryAfterMs,omitempty"`
 }
 
+// Parameters for escalating the current or most recent Auto/Fusion turn to a stronger
+// pre-minted model or plan (Escalate & Fix).
+// Experimental: EscalateRequest is part of an experimental API and may change or be removed.
+type EscalateRequest struct {
+	// Optional user guidance appended to the escalated Escalate & Fix handoff turn.
+	UserMessage *string `json:"userMessage,omitempty"`
+}
+
+// Result of escalating a session turn to a stronger model or Fusion plan (Escalate & Fix).
+// Experimental: EscalateResult is part of an experimental API and may change or be removed.
+type EscalateResult struct {
+	// Model ID that was active before escalation.
+	FromModel string `json:"fromModel"`
+	// Message ID of the newly dispatched escalated turn.
+	MessageID *string `json:"messageId,omitempty"`
+	// Validated model or Fusion workflow plan that escalation switched to.
+	Target EscalationTarget `json:"target"`
+}
+
+// Validated model or Fusion workflow plan that escalation targets.
+// Experimental: EscalationTarget is part of an experimental API and may change or be
+// removed.
+type EscalationTarget struct {
+	// Concrete primary model ID for the escalated target.
+	ModelID string `json:"modelId"`
+	// Fusion orchestration pattern planned for escalation (e.g. `cascade` or `solo`), omitted
+	// for single-model Auto escalation.
+	Pattern *string `json:"pattern,omitempty"`
+	// Planned reasoning effort for the escalated target model, when applicable.
+	ReasoningEffort *string `json:"reasoningEffort,omitempty"`
+	// Ordered list of planned steps for a Fusion escalation target (describing planned roles,
+	// models, and efforts, not a guarantee every step ran), omitted for single-model Auto
+	// escalation.
+	Steps []EscalationTargetStep `json:"steps,omitzero"`
+}
+
+// A planned step in a multi-model Fusion escalation target.
+// Experimental: EscalationTargetStep is part of an experimental API and may change or be
+// removed.
+type EscalationTargetStep struct {
+	// Concrete model ID assigned to this step.
+	ModelID string `json:"modelId"`
+	// Planned reasoning effort for this step, when applicable.
+	ReasoningEffort *string `json:"reasoningEffort,omitempty"`
+	// Role of this step within the Fusion escalation plan (e.g. `generation`, `judge`,
+	// `repair`, `critic`).
+	Role string `json:"role"`
+}
+
 // Cursor, batch size, and optional long-poll/filter parameters for reading session events.
 // Experimental: EventLogReadRequest is part of an experimental API and may change or be
 // removed.
@@ -80689,6 +80738,37 @@ func (a *SessionRPC) CancelAllBackgroundAgents(ctx context.Context) (*SessionCan
 		return nil, err
 	}
 	var result SessionCancelAllBackgroundAgentsResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Escalates the current or most recent Auto/Fusion turn to a stronger pre-minted model or
+// plan, aborting it if running, and dispatches a continuation handoff turn.
+//
+// RPC method: session.escalate.
+//
+// Parameters: Parameters for escalating the current or most recent Auto/Fusion turn to a
+// stronger pre-minted model or plan (Escalate & Fix).
+//
+// Returns: Result of escalating a session turn to a stronger model or Fusion plan (Escalate
+// & Fix).
+// Pass nil for params to use the default request options.
+// Experimental: Escalate is an experimental API and may change or be removed in future
+// versions.
+func (a *SessionRPC) Escalate(ctx context.Context, params *EscalateRequest) (*EscalateResult, error) {
+	req := map[string]any{"sessionId": a.common.sessionID}
+	if params != nil {
+		if params.UserMessage != nil {
+			req["userMessage"] = *params.UserMessage
+		}
+	}
+	raw, err := a.common.client.Request(ctx, "session.escalate", req)
+	if err != nil {
+		return nil, err
+	}
+	var result EscalateResult
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, err
 	}

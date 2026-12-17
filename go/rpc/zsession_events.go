@@ -190,12 +190,18 @@ const (
 	SessionEventTypeSessionCompactionSummarized SessionEventType = "session.compaction_summarized"
 	// Experimental: SessionEventTypeSessionCompletionReceipt identifies an experimental event
 	// that may change or be removed.
-	SessionEventTypeSessionCompletionReceipt           SessionEventType = "session.completion_receipt"
-	SessionEventTypeSessionContextChanged              SessionEventType = "session.context_changed"
-	SessionEventTypeSessionContextCleared              SessionEventType = "session.context_cleared"
-	SessionEventTypeSessionCustomAgentsUpdated         SessionEventType = "session.custom_agents_updated"
-	SessionEventTypeSessionCustomNotification          SessionEventType = "session.custom_notification"
-	SessionEventTypeSessionError                       SessionEventType = "session.error"
+	SessionEventTypeSessionCompletionReceipt   SessionEventType = "session.completion_receipt"
+	SessionEventTypeSessionContextChanged      SessionEventType = "session.context_changed"
+	SessionEventTypeSessionContextCleared      SessionEventType = "session.context_cleared"
+	SessionEventTypeSessionCustomAgentsUpdated SessionEventType = "session.custom_agents_updated"
+	SessionEventTypeSessionCustomNotification  SessionEventType = "session.custom_notification"
+	SessionEventTypeSessionError               SessionEventType = "session.error"
+	// Experimental: SessionEventTypeSessionEscalated identifies an experimental event that may
+	// change or be removed.
+	SessionEventTypeSessionEscalated SessionEventType = "session.escalated"
+	// Experimental: SessionEventTypeSessionEscalationReset identifies an experimental event
+	// that may change or be removed.
+	SessionEventTypeSessionEscalationReset             SessionEventType = "session.escalation_reset"
 	SessionEventTypeSessionExtensionsAttachmentsPushed SessionEventType = "session.extensions.attachments_pushed"
 	SessionEventTypeSessionExtensionsLoaded            SessionEventType = "session.extensions_loaded"
 	// Experimental: SessionEventTypeSessionFeedbackNudge identifies an experimental event that
@@ -764,6 +770,9 @@ type SessionAutoModeResolvedData struct {
 	Confidence *float64 `json:"confidence,omitempty"`
 	// End-to-end client wait time for the router request in milliseconds
 	EndToEndLatencyMs *float64 `json:"endToEndLatencyMs,omitempty"`
+	// Pre-minted escalation availability metadata for this routed turn, when supplied by CAPI.
+	// Experimental: Escalation is part of an experimental API and may change or be removed.
+	Escalation *EscalationAvailability `json:"escalation,omitempty"`
 	// Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
 	Fallback *bool `json:"fallback,omitempty"`
 	// Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback)
@@ -1076,6 +1085,32 @@ type SubagentSelectedData struct {
 
 func (*SubagentSelectedData) sessionEventData()      {}
 func (*SubagentSelectedData) Type() SessionEventType { return SessionEventTypeSubagentSelected }
+
+// Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).
+// Experimental: SessionEscalationResetData is part of an experimental API and may change or be removed.
+type SessionEscalationResetData struct {
+	// Reason why sticky escalation was cleared (e.g. `model_switch`, `tier_switch`, `user_reset`).
+	Reason *string `json:"reason,omitempty"`
+}
+
+func (*SessionEscalationResetData) sessionEventData() {}
+func (*SessionEscalationResetData) Type() SessionEventType {
+	return SessionEventTypeSessionEscalationReset
+}
+
+// Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.
+// Experimental: SessionEscalatedData is part of an experimental API and may change or be removed.
+type SessionEscalatedData struct {
+	// Concrete model ID that was running before escalation.
+	FromModel string `json:"fromModel"`
+	// Server-supplied HYDRA capability vector for the escalated target, persisted so Auto multi-turn drift re-anchoring survives session resume.
+	HydraScores map[string]float64 `json:"hydraScores,omitzero"`
+	// Validated model or Fusion workflow plan that escalation switched to.
+	Target EscalationTarget `json:"target"`
+}
+
+func (*SessionEscalatedData) sessionEventData()      {}
+func (*SessionEscalatedData) Type() SessionEventType { return SessionEventTypeSessionEscalated }
 
 // Durable record that a canvas instance is open, used to restore open canvases on cold session resume. Intentionally omits the transient url and availability.
 // Experimental: SessionCanvasRecordedData is part of an experimental API and may change or be removed.
@@ -1568,6 +1603,9 @@ type SessionFusionResolvedData struct {
 	// Planned Critique phase identities, including independent critics with repeated model IDs. May be absent in older events; consumers then use secondaryModel for the legacy critic.
 	// Experimental: Critics is part of an experimental API and may change or be removed.
 	Critics []FusionCritic `json:"critics,omitzero"`
+	// Pre-minted escalation availability metadata for this Fusion turn, when supplied by CAPI.
+	// Experimental: Escalation is part of an experimental API and may change or be removed.
+	Escalation *EscalationAvailability `json:"escalation,omitempty"`
 	// Concrete model used when the planned primary model cannot execute.
 	FallbackModel string `json:"fallbackModel"`
 	// Router recommendation controlling reuse or rerouting on later turns.
@@ -4898,6 +4936,17 @@ type ElicitationRequestedSchema struct {
 	Required []string `json:"required,omitzero"`
 	// Schema type indicator (always 'object')
 	Type ElicitationRequestedSchemaType `json:"type"`
+}
+
+// Whether the user can escalate the current Auto or Fusion turn to a stronger pre-minted model or plan.
+// Experimental: EscalationAvailability is part of an experimental API and may change or be removed.
+type EscalationAvailability struct {
+	// Whether escalation is available for this turn.
+	Available bool `json:"available"`
+	// Validated escalation target that will run when available.
+	Target *EscalationTarget `json:"target,omitempty"`
+	// Machine-readable reason why escalation is unavailable (e.g. `already_at_ceiling`, `non_solo_pattern`, `uncarded_model`, `no_eligible_target`).
+	UnavailableReason *string `json:"unavailableReason,omitempty"`
 }
 
 // A single extension discovered by `session.extensions_loaded`, including qualified ID, source, and current status.

@@ -1457,12 +1457,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__hyper-rustls-0.27.10",
-        sha256 = "dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53",
+        name = "sdk_vendor__hyper-rustls-0.27.11",
+        sha256 = "9c0534eaceb2efbacd90cfc1e9263d6b58a94340cafa4f0c3f093181ff5826a1",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/hyper-rustls/0.27.10/download"],
-        strip_prefix = "hyper-rustls-0.27.10",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.hyper-rustls-0.27.10.bazel"),
+        urls = ["https://static.crates.io/crates/hyper-rustls/0.27.11/download"],
+        strip_prefix = "hyper-rustls-0.27.11",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.hyper-rustls-0.27.11.bazel"),
     )
 
     maybe(
@@ -1687,12 +1687,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__jobserver-0.1.35",
-        sha256 = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3",
+        name = "sdk_vendor__jobserver-0.1.36",
+        sha256 = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/jobserver/0.1.35/download"],
-        strip_prefix = "jobserver-0.1.35",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.jobserver-0.1.35.bazel"),
+        urls = ["https://static.crates.io/crates/jobserver/0.1.36/download"],
+        strip_prefix = "jobserver-0.1.36",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.jobserver-0.1.36.bazel"),
     )
 
     maybe(
@@ -3397,12 +3397,12 @@ def crate_repositories():
 
     maybe(
         http_archive,
-        name = "sdk_vendor__zlib-rs-0.6.9",
-        sha256 = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac",
+        name = "sdk_vendor__zlib-rs-0.6.10",
+        sha256 = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14",
         type = "tar.gz",
-        urls = ["https://static.crates.io/crates/zlib-rs/0.6.9/download"],
-        strip_prefix = "zlib-rs-0.6.9",
-        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.zlib-rs-0.6.9.bazel"),
+        urls = ["https://static.crates.io/crates/zlib-rs/0.6.10/download"],
+        strip_prefix = "zlib-rs-0.6.10",
+        build_file = Label("//src/sdk/rust/bazel/crates:BUILD.zlib-rs-0.6.10.bazel"),
     )
 
     maybe(

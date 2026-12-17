@@ -32849,6 +32849,38 @@ internal sealed class AbortRequest
     public string SessionId { get; set; } = string.Empty;
 }
 
+/// <summary>Result of escalating a session turn to a stronger model or Fusion plan (Escalate &amp; Fix).</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class EscalateResult
+{
+    /// <summary>Model ID that was active before escalation.</summary>
+    [JsonPropertyName("fromModel")]
+    public string FromModel { get; set; } = string.Empty;
+
+    /// <summary>Message ID of the newly dispatched escalated turn.</summary>
+    [JsonPropertyName("messageId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MessageId { get; set; }
+
+    /// <summary>Validated model or Fusion workflow plan that escalation switched to.</summary>
+    [JsonPropertyName("target")]
+    public EscalationTarget Target { get; set; } = null!;
+}
+
+/// <summary>Parameters for escalating the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan (Escalate &amp; Fix).</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+internal sealed class EscalateRequest
+{
+    /// <summary>Target session identifier.</summary>
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = string.Empty;
+
+    /// <summary>Optional user guidance appended to the escalated Escalate &amp; Fix handoff turn.</summary>
+    [JsonPropertyName("userMessage")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserMessage { get; set; }
+}
+
 /// <summary>Result of interrupting the main agent turn.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class InterruptMainTurnResult
@@ -95729,6 +95761,19 @@ public sealed class SessionRpc
         return await CopilotClient.InvokeRpcAsync<AbortResult>(_session.Rpc, "session.abort", [request], cancellationToken);
     }
 
+    /// <summary>Escalates the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan, aborting it if running, and dispatches a continuation handoff turn.</summary>
+    /// <param name="userMessage">Optional user guidance appended to the escalated Escalate &amp; Fix handoff turn.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
+    /// <returns>Result of escalating a session turn to a stronger model or Fusion plan (Escalate &amp; Fix).</returns>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    public async Task<EscalateResult> EscalateAsync(string? userMessage = null, CancellationToken cancellationToken = default)
+    {
+        _session.ThrowIfDisposed();
+
+        var request = new EscalateRequest { SessionId = _session.SessionId, UserMessage = userMessage };
+        return await CopilotClient.InvokeRpcAsync<EscalateResult>(_session.Rpc, "session.escalate", [request], cancellationToken);
+    }
+
     /// <summary>Interrupts the current main agent turn while leaving running background work (subagents, sidekicks, and promoted attached shells) alive. No-op when the main loop is not processing.</summary>
     /// <param name="flushQueued">When true, the user's queued prompts are preserved and run as the next turn once the interrupted turn unwinds; when false (the default), the queue is cleared like a plain abort.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
@@ -104465,6 +104510,9 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(Microsoft.Copilot.ElicitationRequestedSchema), TypeInfoPropertyName = "SessionEventsElicitationRequestedSchema")]
 [JsonSerializable(typeof(Microsoft.Copilot.EmbeddedBlobResourceContents), TypeInfoPropertyName = "SessionEventsEmbeddedBlobResourceContents")]
 [JsonSerializable(typeof(Microsoft.Copilot.EmbeddedTextResourceContents), TypeInfoPropertyName = "SessionEventsEmbeddedTextResourceContents")]
+[JsonSerializable(typeof(Microsoft.Copilot.EscalationAvailability), TypeInfoPropertyName = "SessionEventsEscalationAvailability")]
+[JsonSerializable(typeof(Microsoft.Copilot.EscalationTarget), TypeInfoPropertyName = "SessionEventsEscalationTarget")]
+[JsonSerializable(typeof(Microsoft.Copilot.EscalationTargetStep), TypeInfoPropertyName = "SessionEventsEscalationTargetStep")]
 [JsonSerializable(typeof(Microsoft.Copilot.ExitPlanModeAction), TypeInfoPropertyName = "SessionEventsExitPlanModeAction")]
 [JsonSerializable(typeof(Microsoft.Copilot.ExitPlanModeCompletedData), TypeInfoPropertyName = "SessionEventsExitPlanModeCompletedData")]
 [JsonSerializable(typeof(Microsoft.Copilot.ExitPlanModeCompletedEvent), TypeInfoPropertyName = "SessionEventsExitPlanModeCompletedEvent")]
@@ -104730,6 +104778,10 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(Microsoft.Copilot.SensitivityLabelOutcome), TypeInfoPropertyName = "SessionEventsSensitivityLabelOutcome")]
 [JsonSerializable(typeof(Microsoft.Copilot.ServiceTier), TypeInfoPropertyName = "SessionEventsServiceTier")]
 [JsonSerializable(typeof(Microsoft.Copilot.ServiceTierOptions), TypeInfoPropertyName = "SessionEventsServiceTierOptions")]
+[JsonSerializable(typeof(Microsoft.Copilot.SessionEscalatedData), TypeInfoPropertyName = "SessionEventsSessionEscalatedData")]
+[JsonSerializable(typeof(Microsoft.Copilot.SessionEscalatedEvent), TypeInfoPropertyName = "SessionEventsSessionEscalatedEvent")]
+[JsonSerializable(typeof(Microsoft.Copilot.SessionEscalationResetData), TypeInfoPropertyName = "SessionEventsSessionEscalationResetData")]
+[JsonSerializable(typeof(Microsoft.Copilot.SessionEscalationResetEvent), TypeInfoPropertyName = "SessionEventsSessionEscalationResetEvent")]
 [JsonSerializable(typeof(Microsoft.Copilot.SessionEvent), TypeInfoPropertyName = "SessionEventsSessionEvent")]
 [JsonSerializable(typeof(Microsoft.Copilot.SessionLimitsConfig), TypeInfoPropertyName = "SessionEventsSessionLimitsConfig")]
 [JsonSerializable(typeof(Microsoft.Copilot.SessionLimitsExhaustedCompletedData), TypeInfoPropertyName = "SessionEventsSessionLimitsExhaustedCompletedData")]
@@ -105292,6 +105344,8 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(EnvironmentsGetResult))]
 [JsonSerializable(typeof(EnvironmentsListRequest))]
 [JsonSerializable(typeof(EnvironmentsListResult))]
+[JsonSerializable(typeof(EscalateRequest))]
+[JsonSerializable(typeof(EscalateResult))]
 [JsonSerializable(typeof(EventLogReadRequest))]
 [JsonSerializable(typeof(EventLogReleaseInterestResult))]
 [JsonSerializable(typeof(EventLogResolveBinaryReferencesRequest))]

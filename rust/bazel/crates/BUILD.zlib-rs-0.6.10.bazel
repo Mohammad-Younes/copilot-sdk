@@ -17,7 +17,7 @@ cargo_toml_env_vars(
 )
 
 rust_library(
-    name = "hyper_rustls",
+    name = "zlib_rs",
     srcs = glob(
         include = ["**/*.rs"],
         allow_empty = True,
@@ -34,11 +34,6 @@ rust_library(
             "WORKSPACE.bazel",
         ],
     ),
-    crate_features = [
-        "http1",
-        "http2",
-        "tls12",
-    ],
     crate_root = "src/lib.rs",
     edition = "2021",
     rustc_env_files = [
@@ -49,7 +44,7 @@ rust_library(
     ],
     tags = [
         "cargo-bazel",
-        "crate-name=hyper-rustls",
+        "crate-name=zlib-rs",
         "manual",
         "noclippy",
         "norustfmt",
@@ -63,14 +58,5 @@ rust_library(
         "@rules_rust//rust/platform:x86_64-unknown-linux-gnu": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    version = "0.27.10",
-    deps = [
-        "@sdk_vendor__http-1.6.0//:http",
-        "@sdk_vendor__hyper-1.13.1//:hyper",
-        "@sdk_vendor__hyper-util-0.1.22//:hyper_util",
-        "@sdk_vendor__rustls-0.23.49//:rustls",
-        "@sdk_vendor__tokio-1.54.2//:tokio",
-        "@sdk_vendor__tokio-rustls-0.26.6//:tokio_rustls",
-        "@sdk_vendor__tower-service-0.3.3//:tower_service",
-    ],
+    version = "0.6.10",
 )

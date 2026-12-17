@@ -52,7 +52,10 @@ public interface EventErrorHandler {
      * @param event
      *            the event that was being dispatched when the error occurred
      * @param exception
-     *            the exception thrown by the event handler
+     *            the exception thrown by the event handler; an {@link Error} it
+     *            throws, such as an {@link AssertionError}, is passed wrapped in a
+     *            {@link RuntimeException} whose cause is that error (fatal errors
+     *            such as {@link OutOfMemoryError} are rethrown instead)
      */
     void handleError(SessionEvent event, Exception exception);
 }

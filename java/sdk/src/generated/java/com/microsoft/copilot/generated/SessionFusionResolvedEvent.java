@@ -102,6 +102,9 @@ public final class SessionFusionResolvedEvent extends SessionEvent {
         @JsonProperty("followUp") FusionFollowUpRecommendation followUp,
         /** Elapsed time in milliseconds required to resolve and validate the route. */
         @JsonProperty("routingLatencyMs") Double routingLatencyMs,
+        /** Pre-minted escalation availability metadata for this Fusion turn, when supplied by CAPI. */
+        @CopilotExperimental
+        @JsonProperty("escalation") EscalationAvailability escalation,
         /** Router A/B/C arm CAPI reported routing the plan with: control (CAPI prod routing), decisions (the Decisions router) or rl (the RL router). Absent when CAPI did not report a known arm, for a route not planned by CAPI, and in older events. */
         @CopilotExperimental
         @JsonProperty("routerArm") String routerArm
@@ -156,6 +159,7 @@ public final class SessionFusionResolvedEvent extends SessionEvent {
             private String followUpModel;
             private FusionFollowUpRecommendation followUp;
             private Double routingLatencyMs;
+            private EscalationAvailability escalation;
             private String routerArm;
 
             /**
@@ -484,6 +488,18 @@ public final class SessionFusionResolvedEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code escalation} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            @com.microsoft.copilot.CopilotExperimental
+            public Builder escalation(EscalationAvailability value) {
+                this.escalation = value;
+                return this;
+            }
+
+            /**
              * Sets the {@code routerArm} property.
              * @param value the property value
              * @return this builder
@@ -512,7 +528,7 @@ public final class SessionFusionResolvedEvent extends SessionEvent {
                 if (!$presence19) throw new IllegalStateException("Missing required property: secondaryModel");
                 if (fallbackModel == null) throw new IllegalStateException("Missing required property: fallbackModel");
                 if (followUpModel == null) throw new IllegalStateException("Missing required property: followUpModel");
-                return new SessionFusionResolvedEventData(fusionId, turnId, contractVersion, syntheticModel, policy, routeSource, planVersion, policyVersion, modelUniverseVersion, ruleId, selectedRuleId, ruleIndex, ruleName, scores, pattern, hint, phasePlan, primaryModel, primaryReasoningEffort, secondaryModel, judgeModel, repairModel, critics, fallbackModel, followUpModel, followUp, routingLatencyMs, routerArm);
+                return new SessionFusionResolvedEventData(fusionId, turnId, contractVersion, syntheticModel, policy, routeSource, planVersion, policyVersion, modelUniverseVersion, ruleId, selectedRuleId, ruleIndex, ruleName, scores, pattern, hint, phasePlan, primaryModel, primaryReasoningEffort, secondaryModel, judgeModel, repairModel, critics, fallbackModel, followUpModel, followUp, routingLatencyMs, escalation, routerArm);
             }
         }
     }

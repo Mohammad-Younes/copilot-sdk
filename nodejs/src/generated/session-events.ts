@@ -140,6 +140,8 @@ export type SessionEvent =
   | SessionLimitsExhaustedRequestedEvent
   | SessionLimitsExhaustedCompletedEvent
   | AutoModeResolvedEvent
+  | SessionEscalatedEvent
+  | SessionEscalationResetEvent
   | ManagedPluginProgressEvent
   | ManagedSettingsResolvedEvent
   | ManagedSettingsEnforcedEvent
@@ -7322,6 +7324,12 @@ export interface FusionResolvedData {
    */
   critics?: FusionCritic[];
   /**
+   * Pre-minted escalation availability metadata for this Fusion turn, when supplied by CAPI.
+   *
+   * @experimental
+   */
+  escalation?: EscalationAvailability;
+  /**
    * Concrete model used when the planned primary model cannot execute.
    */
   fallbackModel: string;
@@ -7460,6 +7468,64 @@ export interface FusionCritic {
    * @experimental
    */
   reasoningEffort?: string;
+}
+/**
+ * Whether the user can escalate the current Auto or Fusion turn to a stronger pre-minted model or plan.
+ */
+/** @experimental */
+export interface EscalationAvailability {
+  /**
+   * Whether escalation is available for this turn.
+   */
+  available: boolean;
+  /**
+   * Validated escalation target that will run when available.
+   */
+  target?: EscalationTarget;
+  /**
+   * Machine-readable reason why escalation is unavailable (e.g. `already_at_ceiling`, `non_solo_pattern`, `uncarded_model`, `no_eligible_target`).
+   */
+  unavailableReason?: string;
+}
+/**
+ * Validated model or Fusion workflow plan that escalation targets.
+ */
+/** @experimental */
+export interface EscalationTarget {
+  /**
+   * Concrete primary model ID for the escalated target.
+   */
+  modelId: string;
+  /**
+   * Fusion orchestration pattern planned for escalation (e.g. `cascade` or `solo`), omitted for single-model Auto escalation.
+   */
+  pattern?: string;
+  /**
+   * Planned reasoning effort for the escalated target model, when applicable.
+   */
+  reasoningEffort?: string;
+  /**
+   * Ordered list of planned steps for a Fusion escalation target (describing planned roles, models, and efforts, not a guarantee every step ran), omitted for single-model Auto escalation.
+   */
+  steps?: EscalationTargetStep[];
+}
+/**
+ * A planned step in a multi-model Fusion escalation target.
+ */
+/** @experimental */
+export interface EscalationTargetStep {
+  /**
+   * Concrete model ID assigned to this step.
+   */
+  modelId: string;
+  /**
+   * Planned reasoning effort for this step, when applicable.
+   */
+  reasoningEffort?: string;
+  /**
+   * Role of this step within the Fusion escalation plan (e.g. `generation`, `judge`, `repair`, `critic`).
+   */
+  role: string;
 }
 /**
  * Durable server recommendation for subsequent HydraFusion turns.
@@ -17686,6 +17752,12 @@ export interface AutoModeResolvedData {
    */
   endToEndLatencyMs?: number;
   /**
+   * Pre-minted escalation availability metadata for this routed turn, when supplied by CAPI.
+   *
+   * @experimental
+   */
+  escalation?: EscalationAvailability;
+  /**
    * Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
    */
   fallback?: boolean;
@@ -17721,6 +17793,120 @@ export interface AutoModeResolvedData {
    * Whether a sticky model choice overrode the router result
    */
   stickyOverride?: boolean;
+}
+/**
+ * Session event "session.escalated". Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.
+ */
+/** @experimental */
+export interface SessionEscalatedEvent {
+  /**
+   * Sub-agent instance identifier. Absent for events from the root/main agent and session-level events.
+   */
+  agentId?: string;
+  /**
+   * Whether this physical journal record belongs to a replay checkpoint rather than original session history.
+   */
+  checkpoint?: boolean;
+  /**
+   * Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.
+   */
+  data: SessionEscalatedData;
+  /**
+   * When true, the event is transient and not persisted to the session event log on disk
+   */
+  ephemeral?: boolean;
+  /**
+   * Unique event identifier (UUID v4), generated when the event is emitted
+   */
+  id: string;
+  /**
+   * ISO 8601 time the event happened, when it was recorded elsewhere and copied into this session later, such as a sub-agent's event forwarded to its parent. The envelope `timestamp` is when this copy was recorded.
+   */
+  occurredAt?: string;
+  /**
+   * ID of the chronologically preceding event in the session, forming a linked chain. Null for the first event.
+   */
+  parentId: string | null;
+  /**
+   * ISO 8601 timestamp when the event was created
+   */
+  timestamp: string;
+  /**
+   * Type discriminator. Always "session.escalated".
+   */
+  type: "session.escalated";
+}
+/**
+ * Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.
+ */
+/** @experimental */
+export interface SessionEscalatedData {
+  /**
+   * Concrete model ID that was running before escalation.
+   */
+  fromModel: string;
+  /**
+   * Server-supplied HYDRA capability vector for the escalated target, persisted so Auto multi-turn drift re-anchoring survives session resume.
+   */
+  hydraScores?: {
+    [k: string]: number | undefined;
+  };
+  /**
+   * Validated model or Fusion workflow plan that escalation switched to.
+   */
+  target: EscalationTarget;
+}
+/**
+ * Session event "session.escalation_reset". Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).
+ */
+/** @experimental */
+export interface SessionEscalationResetEvent {
+  /**
+   * Sub-agent instance identifier. Absent for events from the root/main agent and session-level events.
+   */
+  agentId?: string;
+  /**
+   * Whether this physical journal record belongs to a replay checkpoint rather than original session history.
+   */
+  checkpoint?: boolean;
+  /**
+   * Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).
+   */
+  data: SessionEscalationResetData;
+  /**
+   * When true, the event is transient and not persisted to the session event log on disk
+   */
+  ephemeral?: boolean;
+  /**
+   * Unique event identifier (UUID v4), generated when the event is emitted
+   */
+  id: string;
+  /**
+   * ISO 8601 time the event happened, when it was recorded elsewhere and copied into this session later, such as a sub-agent's event forwarded to its parent. The envelope `timestamp` is when this copy was recorded.
+   */
+  occurredAt?: string;
+  /**
+   * ID of the chronologically preceding event in the session, forming a linked chain. Null for the first event.
+   */
+  parentId: string | null;
+  /**
+   * ISO 8601 timestamp when the event was created
+   */
+  timestamp: string;
+  /**
+   * Type discriminator. Always "session.escalation_reset".
+   */
+  type: "session.escalation_reset";
+}
+/**
+ * Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).
+ */
+/** @experimental */
+export interface SessionEscalationResetData {
+  /**
+   * Reason why sticky escalation was cleared (e.g. `model_switch`, `tier_switch`, `user_reset`).
+   */
+  reason?: string;
 }
 /**
  * Session event "session.managed_plugin_progress". Experimental transient presentation-neutral progress for organization-required plugin preparation. Clients should localize the phase copy and display plugin specs without translating them.

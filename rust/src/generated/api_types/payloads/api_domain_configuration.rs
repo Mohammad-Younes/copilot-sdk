@@ -12,16 +12,16 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
-    ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
-    McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
-    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
-    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
-    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
-    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
-    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
-    UserToolSessionApproval, Verbosity,
+    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
+    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
+    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
+    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
+    PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
+    PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
+    RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig, SessionMode,
+    ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome, UsageGetMetricsResult,
+    UserInputImageAttachment, UserToolSessionApproval, Verbosity,
 };
 
 use super::api_domain_shared::*;

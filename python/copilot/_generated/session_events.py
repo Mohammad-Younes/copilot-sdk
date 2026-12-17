@@ -314,6 +314,10 @@ class SessionEventType(Enum):
     # Experimental: this event is part of an experimental API and may change or be removed.
     SESSION_AUTO_MODE_RESOLVED = "session.auto_mode_resolved"
     # Experimental: this event is part of an experimental API and may change or be removed.
+    SESSION_ESCALATED = "session.escalated"
+    # Experimental: this event is part of an experimental API and may change or be removed.
+    SESSION_ESCALATION_RESET = "session.escalation_reset"
+    # Experimental: this event is part of an experimental API and may change or be removed.
     SESSION_MANAGED_PLUGIN_PROGRESS = "session.managed_plugin_progress"
     # Experimental: this event is part of an experimental API and may change or be removed.
     SESSION_MANAGED_SETTINGS_RESOLVED = "session.managed_settings_resolved"
@@ -1336,6 +1340,100 @@ class Citations:
         result: dict = {}
         result["sources"] = from_list(lambda x: to_class(CitationSource, x), self.sources)
         result["spans"] = from_list(lambda x: to_class(CitationSpan, x), self.spans)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class EscalationAvailability:
+    "Whether the user can escalate the current Auto or Fusion turn to a stronger pre-minted model or plan."
+    available: bool
+    target: EscalationTarget | None = None
+    unavailable_reason: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "EscalationAvailability":
+        assert isinstance(obj, dict)
+        available = from_bool(obj.get("available"))
+        target = from_union([from_none, EscalationTarget.from_dict], obj.get("target"))
+        unavailable_reason = from_union([from_none, from_str], obj.get("unavailableReason"))
+        return EscalationAvailability(
+            available=available,
+            target=target,
+            unavailable_reason=unavailable_reason,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["available"] = from_bool(self.available)
+        if self.target is not None:
+            result["target"] = from_union([from_none, lambda x: to_class(EscalationTarget, x)], self.target)
+        if self.unavailable_reason is not None:
+            result["unavailableReason"] = from_union([from_none, from_str], self.unavailable_reason)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class EscalationTarget:
+    "Validated model or Fusion workflow plan that escalation targets."
+    model_id: str
+    pattern: str | None = None
+    reasoning_effort: str | None = None
+    steps: list[EscalationTargetStep] | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "EscalationTarget":
+        assert isinstance(obj, dict)
+        model_id = from_str(obj.get("modelId"))
+        pattern = from_union([from_none, from_str], obj.get("pattern"))
+        reasoning_effort = from_union([from_none, from_str], obj.get("reasoningEffort"))
+        steps = from_union([from_none, lambda x: from_list(EscalationTargetStep.from_dict, x)], obj.get("steps"))
+        return EscalationTarget(
+            model_id=model_id,
+            pattern=pattern,
+            reasoning_effort=reasoning_effort,
+            steps=steps,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["modelId"] = from_str(self.model_id)
+        if self.pattern is not None:
+            result["pattern"] = from_union([from_none, from_str], self.pattern)
+        if self.reasoning_effort is not None:
+            result["reasoningEffort"] = from_union([from_none, from_str], self.reasoning_effort)
+        if self.steps is not None:
+            result["steps"] = from_union([from_none, lambda x: from_list(lambda x: to_class(EscalationTargetStep, x), x)], self.steps)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class EscalationTargetStep:
+    "A planned step in a multi-model Fusion escalation target."
+    model_id: str
+    role: str
+    reasoning_effort: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "EscalationTargetStep":
+        assert isinstance(obj, dict)
+        model_id = from_str(obj.get("modelId"))
+        role = from_str(obj.get("role"))
+        reasoning_effort = from_union([from_none, from_str], obj.get("reasoningEffort"))
+        return EscalationTargetStep(
+            model_id=model_id,
+            role=role,
+            reasoning_effort=reasoning_effort,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["modelId"] = from_str(self.model_id)
+        result["role"] = from_str(self.role)
+        if self.reasoning_effort is not None:
+            result["reasoningEffort"] = from_union([from_none, from_str], self.reasoning_effort)
         return result
 
 
@@ -2470,6 +2568,8 @@ class SessionAutoModeResolvedData:
     chosen_shortfall: float | None = None
     confidence: float | None = None
     end_to_end_latency_ms: float | None = None
+    # Experimental: this field is part of an experimental API and may change or be removed.
+    escalation: EscalationAvailability | None = None
     fallback: bool | None = None
     fallback_reason: str | None = None
     has_image: bool | None = None
@@ -2491,6 +2591,7 @@ class SessionAutoModeResolvedData:
         chosen_shortfall = from_union([from_none, from_float], obj.get("chosenShortfall"))
         confidence = from_union([from_none, from_float], obj.get("confidence"))
         end_to_end_latency_ms = from_union([from_none, from_float], obj.get("endToEndLatencyMs"))
+        escalation = from_union([from_none, EscalationAvailability.from_dict], obj.get("escalation"))
         fallback = from_union([from_none, from_bool], obj.get("fallback"))
         fallback_reason = from_union([from_none, from_str], obj.get("fallbackReason"))
         has_image = from_union([from_none, from_bool], obj.get("hasImage"))
@@ -2509,6 +2610,7 @@ class SessionAutoModeResolvedData:
             chosen_shortfall=chosen_shortfall,
             confidence=confidence,
             end_to_end_latency_ms=end_to_end_latency_ms,
+            escalation=escalation,
             fallback=fallback,
             fallback_reason=fallback_reason,
             has_image=has_image,
@@ -2537,6 +2639,8 @@ class SessionAutoModeResolvedData:
             result["confidence"] = from_union([from_none, to_float], self.confidence)
         if self.end_to_end_latency_ms is not None:
             result["endToEndLatencyMs"] = from_union([from_none, to_float], self.end_to_end_latency_ms)
+        if self.escalation is not None:
+            result["escalation"] = from_union([from_none, lambda x: to_class(EscalationAvailability, x)], self.escalation)
         if self.fallback is not None:
             result["fallback"] = from_union([from_none, from_bool], self.fallback)
         if self.fallback_reason is not None:
@@ -2829,6 +2933,56 @@ class SessionCompletionReceiptData:
 
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
+class SessionEscalatedData:
+    "Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch."
+    from_model: str
+    target: EscalationTarget
+    hydra_scores: dict[str, float] | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "SessionEscalatedData":
+        assert isinstance(obj, dict)
+        from_model = from_str(obj.get("fromModel"))
+        target = EscalationTarget.from_dict(obj.get("target"))
+        hydra_scores = from_union([from_none, lambda x: from_dict(from_float, x)], obj.get("hydraScores"))
+        return SessionEscalatedData(
+            from_model=from_model,
+            target=target,
+            hydra_scores=hydra_scores,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        result["fromModel"] = from_str(self.from_model)
+        result["target"] = to_class(EscalationTarget, self.target)
+        if self.hydra_scores is not None:
+            result["hydraScores"] = from_union([from_none, lambda x: from_dict(to_float, x)], self.hydra_scores)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
+class SessionEscalationResetData:
+    "Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch)."
+    reason: str | None = None
+
+    @staticmethod
+    def from_dict(obj: Any) -> "SessionEscalationResetData":
+        assert isinstance(obj, dict)
+        reason = from_union([from_none, from_str], obj.get("reason"))
+        return SessionEscalationResetData(
+            reason=reason,
+        )
+
+    def to_dict(self) -> dict:
+        result: dict = {}
+        if self.reason is not None:
+            result["reason"] = from_union([from_none, from_str], self.reason)
+        return result
+
+
+# Experimental: this type is part of an experimental API and may change or be removed.
+@dataclass
 class SessionFeedbackNudgeData:
     "Live-only suggestion that the host invite the user to share the session as feedback, emitted at most once per session when online-eval signals show the user is clearly frustrated. The runtime also caps it per user across sessions and hosts (once every 30 days, 7 for staff), so hosts can show it as received."
     abort_count: int
@@ -2994,6 +3148,8 @@ class SessionFusionResolvedData:
     turn_id: str
     # Experimental: this field is part of an experimental API and may change or be removed.
     critics: list[FusionCritic] | None = None
+    # Experimental: this field is part of an experimental API and may change or be removed.
+    escalation: EscalationAvailability | None = None
     follow_up: FusionFollowUpRecommendation | None = None
     # Experimental: this field is part of an experimental API and may change or be removed.
     hint: str | None = None
@@ -3033,6 +3189,7 @@ class SessionFusionResolvedData:
         synthetic_model = from_str(obj.get("syntheticModel"))
         turn_id = from_str(obj.get("turnId"))
         critics = from_union([from_none, lambda x: from_list(FusionCritic.from_dict, x)], obj.get("critics"))
+        escalation = from_union([from_none, EscalationAvailability.from_dict], obj.get("escalation"))
         follow_up = from_union([from_none, FusionFollowUpRecommendation.from_dict], obj.get("followUp"))
         hint = from_union([from_none, from_str], obj.get("hint"))
         judge_model = from_union([from_none, from_str], obj.get("judgeModel"))
@@ -3062,6 +3219,7 @@ class SessionFusionResolvedData:
             synthetic_model=synthetic_model,
             turn_id=turn_id,
             critics=critics,
+            escalation=escalation,
             follow_up=follow_up,
             hint=hint,
             judge_model=judge_model,
@@ -3095,6 +3253,8 @@ class SessionFusionResolvedData:
         result["turnId"] = from_str(self.turn_id)
         if self.critics is not None:
             result["critics"] = from_union([from_none, lambda x: from_list(lambda x: to_class(FusionCritic, x), x)], self.critics)
+        if self.escalation is not None:
+            result["escalation"] = from_union([from_none, lambda x: to_class(EscalationAvailability, x)], self.escalation)
         if self.follow_up is not None:
             result["followUp"] = from_union([from_none, lambda x: to_class(FusionFollowUpRecommendation, x)], self.follow_up)
         if self.hint is not None:
@@ -19765,7 +19925,7 @@ class WorkspaceFileChangedOperation(Enum):
     UPDATE = "update"
 
 
-SessionEventData = SessionSandboxStateChangedData | IdeConnectionChangedData | IdeSelectionChangedData | IdeAddFileReferenceData | IdeElicitationCompleteData | SessionJournalLinkData | SessionStartData | SessionResumeData | SessionRemoteSteerableChangedData | SessionErrorData | SessionIdleData | SessionAutopilotStoppedData | SessionTitleChangedData | SessionScheduleCreatedData | SessionScheduleCancelledData | SessionScheduleRearmedData | SessionAutopilotObjectiveChangedData | SessionInfoData | SessionIndexedSearchData | SessionWarningData | SessionModelChangeData | SessionServiceTierChangedData | SessionModelDeselectedData | SessionAutoTierRecommendationData | SessionFeedbackNudgeData | SessionAutoTierSwitchFailedData | SessionModeChangedData | SessionModeNoticeDeliveredData | SessionSessionLimitsChangedData | SessionPermissionsChangedData | SessionPlanChangedData | SessionTodosChangedData | SessionWorkspaceFileChangedData | SessionHandoffData | SessionTruncationData | SessionSnapshotRewindData | SessionShutdownData | SessionUsageCheckpointData | SessionQuotaObservationData | SessionSensitivityLabelObservationData | SessionContextChangedData | SessionUsageInfoData | SessionContextClearedData | SessionCompactionStartData | SessionCompactionSummarizedData | SessionCompactionCompleteData | SessionTaskCompleteData | SessionCompletionReceiptData | SessionFusionRouteStartedData | SessionFusionRouteFailedData | SessionFusionResolvedData | SessionFusionCompletedData | SessionPermissionRecoveryData | UserMessageData | PendingMessagesModifiedData | AssistantTurnStartData | AssistantTurnRetryData | AssistantServiceTierWaitData | AgentInterruptedData | AssistantIntentData | AssistantFusionPhaseStartedData | AssistantFusionPhaseActivityData | AssistantFusionPhaseCompletedData | AssistantFusionPhaseFailedData | AssistantServerToolProgressData | AssistantReasoningData | AssistantReasoningDeltaData | AssistantToolCallDeltaData | AssistantStreamingDeltaData | AssistantMessageData | AssistantMessageStartData | AssistantMessageDeltaData | AssistantTurnEndData | AssistantIdleData | AssistantUsageData | PromptCacheBreakData | ModelCallFailureData | ModelCallFinalResultData | ModelCallFinishedData | ModelCallStartData | AbortData | ToolUserRequestedData | ToolExecutionStartData | ToolShellOutputData | ToolExecutionProgressData | ToolExecutionCompleteData | ToolSearchActivatedData | SkillInvokedData | SkillInvokedRefData | SkillContextDeliveredData | SkillContextDeliveredRefData | SandboxDecisionData | SubagentStartedData | SubagentConfiguredData | SubagentCompletedData | SubagentFailedData | SubagentSelectedData | SubagentDeselectedData | HookStartData | HookEndData | HookProgressData | SessionBinaryAssetData | SystemMessageData | InstructionUpdateData | SystemNotificationData | PermissionRequestedData | PermissionCompletedData | PermissionCarriedForwardData | PermissionMessageAuthorizationData | PermissionMessageAuthorizationReadData | PermissionMessageAuthorizationDegradedData | PermissionAssentDetectedData | PermissionContextualAuthorizationData | UserInputRequestedData | UserInputCompletedData | ElicitationRequestedData | ElicitationCompletedData | SamplingRequestedData | SamplingCompletedData | McpOauthRequiredData | McpOauthCompletedData | McpOauthRecoveryCompletedData | McpHeadersRefreshRequiredData | McpHeadersRefreshCompletedData | SessionCustomNotificationData | UiEphemeralQueryData | ExternalToolRequestedData | ExternalToolCompletedData | CommandQueuedData | CommandExecuteData | CommandCompletedData | AutoModeSwitchRequestedData | AutoModeSwitchCompletedData | AutoModeRecoveryConsentRequestedData | AutoModeRecoveryConsentCompletedData | AutoModeRecoveryOutcomeData | SessionLimitsExhaustedRequestedData | SessionLimitsExhaustedCompletedData | SessionAutoModeResolvedData | SessionManagedPluginProgressData | SessionManagedSettingsResolvedData | SessionManagedSettingsEnforcedData | CommandsChangedData | CapabilitiesChangedData | ExitPlanModeRequestedData | ExitPlanModeCompletedData | HumanResponseRecordedData | SessionToolsUpdatedData | SessionBackgroundTasksChangedData | WorkflowRunUpdatedData | WorkflowRunStartedData | WorkflowRunSettledData | SessionSkillsLoadedData | SessionCustomAgentsUpdatedData | SessionMcpServersLoadedData | SessionMcpServerStatusChangedData | SessionMcpServerToolsLoadedData | SessionMcpServerRemovedData | SessionMcpServerNeedsReconnectData | McpToolsListChangedData | McpResourcesListChangedData | McpPromptsListChangedData | SessionExtensionsLoadedData | SessionCanvasOpenedData | SessionCanvasRegistryChangedData | SessionCanvasClosedData | SessionCanvasUnavailableData | SessionCanvasRecordedData | SessionCanvasRemovedData | SessionExtensionsAttachmentsPushedData | McpAppToolCallCompleteData | NextActionPredictionChangedData | RawSessionEventData | Data
+SessionEventData = SessionSandboxStateChangedData | IdeConnectionChangedData | IdeSelectionChangedData | IdeAddFileReferenceData | IdeElicitationCompleteData | SessionJournalLinkData | SessionStartData | SessionResumeData | SessionRemoteSteerableChangedData | SessionErrorData | SessionIdleData | SessionAutopilotStoppedData | SessionTitleChangedData | SessionScheduleCreatedData | SessionScheduleCancelledData | SessionScheduleRearmedData | SessionAutopilotObjectiveChangedData | SessionInfoData | SessionIndexedSearchData | SessionWarningData | SessionModelChangeData | SessionServiceTierChangedData | SessionModelDeselectedData | SessionAutoTierRecommendationData | SessionFeedbackNudgeData | SessionAutoTierSwitchFailedData | SessionModeChangedData | SessionModeNoticeDeliveredData | SessionSessionLimitsChangedData | SessionPermissionsChangedData | SessionPlanChangedData | SessionTodosChangedData | SessionWorkspaceFileChangedData | SessionHandoffData | SessionTruncationData | SessionSnapshotRewindData | SessionShutdownData | SessionUsageCheckpointData | SessionQuotaObservationData | SessionSensitivityLabelObservationData | SessionContextChangedData | SessionUsageInfoData | SessionContextClearedData | SessionCompactionStartData | SessionCompactionSummarizedData | SessionCompactionCompleteData | SessionTaskCompleteData | SessionCompletionReceiptData | SessionFusionRouteStartedData | SessionFusionRouteFailedData | SessionFusionResolvedData | SessionFusionCompletedData | SessionPermissionRecoveryData | UserMessageData | PendingMessagesModifiedData | AssistantTurnStartData | AssistantTurnRetryData | AssistantServiceTierWaitData | AgentInterruptedData | AssistantIntentData | AssistantFusionPhaseStartedData | AssistantFusionPhaseActivityData | AssistantFusionPhaseCompletedData | AssistantFusionPhaseFailedData | AssistantServerToolProgressData | AssistantReasoningData | AssistantReasoningDeltaData | AssistantToolCallDeltaData | AssistantStreamingDeltaData | AssistantMessageData | AssistantMessageStartData | AssistantMessageDeltaData | AssistantTurnEndData | AssistantIdleData | AssistantUsageData | PromptCacheBreakData | ModelCallFailureData | ModelCallFinalResultData | ModelCallFinishedData | ModelCallStartData | AbortData | ToolUserRequestedData | ToolExecutionStartData | ToolShellOutputData | ToolExecutionProgressData | ToolExecutionCompleteData | ToolSearchActivatedData | SkillInvokedData | SkillInvokedRefData | SkillContextDeliveredData | SkillContextDeliveredRefData | SandboxDecisionData | SubagentStartedData | SubagentConfiguredData | SubagentCompletedData | SubagentFailedData | SubagentSelectedData | SubagentDeselectedData | HookStartData | HookEndData | HookProgressData | SessionBinaryAssetData | SystemMessageData | InstructionUpdateData | SystemNotificationData | PermissionRequestedData | PermissionCompletedData | PermissionCarriedForwardData | PermissionMessageAuthorizationData | PermissionMessageAuthorizationReadData | PermissionMessageAuthorizationDegradedData | PermissionAssentDetectedData | PermissionContextualAuthorizationData | UserInputRequestedData | UserInputCompletedData | ElicitationRequestedData | ElicitationCompletedData | SamplingRequestedData | SamplingCompletedData | McpOauthRequiredData | McpOauthCompletedData | McpOauthRecoveryCompletedData | McpHeadersRefreshRequiredData | McpHeadersRefreshCompletedData | SessionCustomNotificationData | UiEphemeralQueryData | ExternalToolRequestedData | ExternalToolCompletedData | CommandQueuedData | CommandExecuteData | CommandCompletedData | AutoModeSwitchRequestedData | AutoModeSwitchCompletedData | AutoModeRecoveryConsentRequestedData | AutoModeRecoveryConsentCompletedData | AutoModeRecoveryOutcomeData | SessionLimitsExhaustedRequestedData | SessionLimitsExhaustedCompletedData | SessionAutoModeResolvedData | SessionEscalatedData | SessionEscalationResetData | SessionManagedPluginProgressData | SessionManagedSettingsResolvedData | SessionManagedSettingsEnforcedData | CommandsChangedData | CapabilitiesChangedData | ExitPlanModeRequestedData | ExitPlanModeCompletedData | HumanResponseRecordedData | SessionToolsUpdatedData | SessionBackgroundTasksChangedData | WorkflowRunUpdatedData | WorkflowRunStartedData | WorkflowRunSettledData | SessionSkillsLoadedData | SessionCustomAgentsUpdatedData | SessionMcpServersLoadedData | SessionMcpServerStatusChangedData | SessionMcpServerToolsLoadedData | SessionMcpServerRemovedData | SessionMcpServerNeedsReconnectData | McpToolsListChangedData | McpResourcesListChangedData | McpPromptsListChangedData | SessionExtensionsLoadedData | SessionCanvasOpenedData | SessionCanvasRegistryChangedData | SessionCanvasClosedData | SessionCanvasUnavailableData | SessionCanvasRecordedData | SessionCanvasRemovedData | SessionExtensionsAttachmentsPushedData | McpAppToolCallCompleteData | NextActionPredictionChangedData | RawSessionEventData | Data
 
 
 _EVENT_DATA_TYPES: dict[SessionEventType, type[SessionEventData]] = {
@@ -19908,6 +20068,8 @@ _EVENT_DATA_TYPES: dict[SessionEventType, type[SessionEventData]] = {
     SessionEventType.SESSION_LIMITS_EXHAUSTED_REQUESTED: SessionLimitsExhaustedRequestedData,
     SessionEventType.SESSION_LIMITS_EXHAUSTED_COMPLETED: SessionLimitsExhaustedCompletedData,
     SessionEventType.SESSION_AUTO_MODE_RESOLVED: SessionAutoModeResolvedData,
+    SessionEventType.SESSION_ESCALATED: SessionEscalatedData,
+    SessionEventType.SESSION_ESCALATION_RESET: SessionEscalationResetData,
     SessionEventType.SESSION_MANAGED_PLUGIN_PROGRESS: SessionManagedPluginProgressData,
     SessionEventType.SESSION_MANAGED_SETTINGS_RESOLVED: SessionManagedSettingsResolvedData,
     SessionEventType.SESSION_MANAGED_SETTINGS_ENFORCED: SessionManagedSettingsEnforcedData,
@@ -20131,6 +20293,9 @@ __all__ = [
     "ElicitationRequestedSchema",
     "EmbeddedBlobResourceContents",
     "EmbeddedTextResourceContents",
+    "EscalationAvailability",
+    "EscalationTarget",
+    "EscalationTargetStep",
     "ExitPlanModeAction",
     "ExitPlanModeCompletedData",
     "ExitPlanModeRequestedData",
@@ -20399,6 +20564,8 @@ __all__ = [
     "SessionCustomAgentsUpdatedData",
     "SessionCustomNotificationData",
     "SessionErrorData",
+    "SessionEscalatedData",
+    "SessionEscalationResetData",
     "SessionEvent",
     "SessionEventData",
     "SessionEventType",

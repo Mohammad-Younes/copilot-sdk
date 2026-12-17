@@ -86,19 +86,22 @@ final class LifecycleEventManager {
         }
 
         for (SessionLifecycleHandler handler : typed) {
-            try {
-                handler.onLifecycleEvent(event);
-            } catch (Exception e) {
-                LOG.log(Level.WARNING, "Lifecycle handler error", e);
-            }
+            invoke(handler, event);
         }
 
         for (SessionLifecycleHandler handler : wildcard) {
-            try {
-                handler.onLifecycleEvent(event);
-            } catch (Exception e) {
-                LOG.log(Level.WARNING, "Lifecycle handler error", e);
-            }
+            invoke(handler, event);
+        }
+    }
+
+    private static void invoke(SessionLifecycleHandler handler, SessionLifecycleEvent event) {
+        try {
+            handler.onLifecycleEvent(event);
+        } catch (Throwable e) {
+            // An Error (an AssertionError, say) must not escape to the connection's
+            // reader and close the client; only a fatal error is rethrown.
+            CopilotRequestHandler.rethrowFatalError(e);
+            LOG.log(Level.WARNING, "Lifecycle handler error", e);
         }
     }
 }

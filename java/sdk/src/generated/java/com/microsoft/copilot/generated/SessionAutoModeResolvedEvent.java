@@ -74,7 +74,10 @@ public final class SessionAutoModeResolvedEvent extends SessionEvent {
         /** The chosen model's score shortfall relative to the top candidate */
         @JsonProperty("chosenShortfall") Double chosenShortfall,
         /** Whether the routed prompt contained an image */
-        @JsonProperty("hasImage") Boolean hasImage
+        @JsonProperty("hasImage") Boolean hasImage,
+        /** Pre-minted escalation availability metadata for this routed turn, when supplied by CAPI. */
+        @CopilotExperimental
+        @JsonProperty("escalation") EscalationAvailability escalation
     ) {
 
         /**
@@ -115,6 +118,7 @@ public final class SessionAutoModeResolvedEvent extends SessionEvent {
             private Double endToEndLatencyMs;
             private Double chosenShortfall;
             private Boolean hasImage;
+            private EscalationAvailability escalation;
 
             /**
              * Sets the {@code chosenModel} property.
@@ -321,6 +325,18 @@ public final class SessionAutoModeResolvedEvent extends SessionEvent {
             }
 
             /**
+             * Sets the {@code escalation} property.
+             * @param value the property value
+             * @return this builder
+             * @since 2.0.0
+             */
+            @com.microsoft.copilot.CopilotExperimental
+            public Builder escalation(EscalationAvailability value) {
+                this.escalation = value;
+                return this;
+            }
+
+            /**
              * Builds a record after checking required property presence.
              * @return a new record
              * @throws IllegalStateException if a required property is missing
@@ -328,7 +344,7 @@ public final class SessionAutoModeResolvedEvent extends SessionEvent {
              */
             public SessionAutoModeResolvedEventData build() {
                 if (chosenModel == null) throw new IllegalStateException("Missing required property: chosenModel");
-                return new SessionAutoModeResolvedEventData(chosenModel, autoTier, reasoningBucket, categoryScores, predictedLabel, confidence, candidateModels, routingMethod, availableModels, fallback, fallbackReason, selectionReason, stickyOverride, routerLatencyMs, endToEndLatencyMs, chosenShortfall, hasImage);
+                return new SessionAutoModeResolvedEventData(chosenModel, autoTier, reasoningBucket, categoryScores, predictedLabel, confidence, candidateModels, routingMethod, availableModels, fallback, fallbackReason, selectionReason, stickyOverride, routerLatencyMs, endToEndLatencyMs, chosenShortfall, hasImage, escalation);
             }
         }
     }

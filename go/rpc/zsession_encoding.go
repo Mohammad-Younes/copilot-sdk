@@ -611,6 +611,18 @@ func (e *SessionEvent) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		e.Data = &d
+	case SessionEventTypeSessionEscalated:
+		var d SessionEscalatedData
+		if err := json.Unmarshal(raw.Data, &d); err != nil {
+			return err
+		}
+		e.Data = &d
+	case SessionEventTypeSessionEscalationReset:
+		var d SessionEscalationResetData
+		if err := json.Unmarshal(raw.Data, &d); err != nil {
+			return err
+		}
+		e.Data = &d
 	case SessionEventTypeSessionExtensionsAttachmentsPushed:
 		var d SessionExtensionsAttachmentsPushedData
 		if err := json.Unmarshal(raw.Data, &d); err != nil {

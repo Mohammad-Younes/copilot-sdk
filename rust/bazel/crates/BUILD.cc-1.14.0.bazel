@@ -64,7 +64,7 @@ rust_library(
     version = "1.14.0",
     deps = [
         "@sdk_vendor__find-msvc-tools-0.1.18//:find_msvc_tools",
-        "@sdk_vendor__jobserver-0.1.35//:jobserver",
+        "@sdk_vendor__jobserver-0.1.36//:jobserver",
         "@sdk_vendor__shlex-2.0.1//:shlex",
     ] + select({
         "@rules_rust//rust/platform:aarch64-apple-darwin": [

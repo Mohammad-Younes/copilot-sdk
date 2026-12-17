@@ -1695,13 +1695,18 @@ public final class CopilotSession implements AutoCloseable {
             }
             try {
                 handler.accept(event);
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Non-fatal Errors follow the configured error-handler and policy
+                // path, just like Exceptions; only fatal errors are rethrown.
+                CopilotRequestHandler.rethrowFatalError(e);
                 LOG.log(Level.WARNING, "Error in event handler", e);
                 EventErrorHandler errorHandler = this.eventErrorHandler;
                 if (errorHandler != null) {
+                    Exception reported = e instanceof Exception exception ? exception : new RuntimeException(e);
                     try {
-                        errorHandler.handleError(event, e);
-                    } catch (Exception errorHandlerException) {
+                        errorHandler.handleError(event, reported);
+                    } catch (Throwable errorHandlerException) {
+                        CopilotRequestHandler.rethrowFatalError(errorHandlerException);
                         LOG.log(Level.SEVERE, "Error in event error handler", errorHandlerException);
                         break; // error handler itself failed — stop regardless of policy
                     }

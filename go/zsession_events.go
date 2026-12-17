@@ -130,6 +130,9 @@ type (
 	ElicitationRequestedSchemaType                                 = rpc.ElicitationRequestedSchemaType
 	EmbeddedBlobResourceContents                                   = rpc.EmbeddedBlobResourceContents
 	EmbeddedTextResourceContents                                   = rpc.EmbeddedTextResourceContents
+	EscalationAvailability                                         = rpc.EscalationAvailability
+	EscalationTarget                                               = rpc.EscalationTarget
+	EscalationTargetStep                                           = rpc.EscalationTargetStep
 	ExitPlanModeAction                                             = rpc.ExitPlanModeAction
 	ExitPlanModeCompletedData                                      = rpc.ExitPlanModeCompletedData
 	ExitPlanModeRequestedData                                      = rpc.ExitPlanModeRequestedData
@@ -398,6 +401,8 @@ type (
 	SessionCustomAgentsUpdatedData                                 = rpc.SessionCustomAgentsUpdatedData
 	SessionCustomNotificationData                                  = rpc.SessionCustomNotificationData
 	SessionErrorData                                               = rpc.SessionErrorData
+	SessionEscalatedData                                           = rpc.SessionEscalatedData
+	SessionEscalationResetData                                     = rpc.SessionEscalationResetData
 	SessionEvent                                                   = rpc.SessionEvent
 	SessionEventData                                               = rpc.SessionEventData
 	SessionEventType                                               = rpc.SessionEventType
@@ -1169,6 +1174,8 @@ const (
 	SessionEventTypeSessionCustomAgentsUpdated                           = rpc.SessionEventTypeSessionCustomAgentsUpdated
 	SessionEventTypeSessionCustomNotification                            = rpc.SessionEventTypeSessionCustomNotification
 	SessionEventTypeSessionError                                         = rpc.SessionEventTypeSessionError
+	SessionEventTypeSessionEscalated                                     = rpc.SessionEventTypeSessionEscalated
+	SessionEventTypeSessionEscalationReset                               = rpc.SessionEventTypeSessionEscalationReset
 	SessionEventTypeSessionExtensionsAttachmentsPushed                   = rpc.SessionEventTypeSessionExtensionsAttachmentsPushed
 	SessionEventTypeSessionExtensionsLoaded                              = rpc.SessionEventTypeSessionExtensionsLoaded
 	SessionEventTypeSessionFeedbackNudge                                 = rpc.SessionEventTypeSessionFeedbackNudge

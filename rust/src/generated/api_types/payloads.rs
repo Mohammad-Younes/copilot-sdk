@@ -13,16 +13,16 @@ use serde::{Deserialize, Serialize};
 pub(crate) use super::lifecycle_diagnostics::LifecycleDiagnosticEvent;
 pub use super::session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
-    ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
-    McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
-    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
-    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
-    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
-    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
-    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
-    UserToolSessionApproval, Verbosity,
+    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
+    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
+    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
+    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
+    PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
+    PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
+    RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig, SessionMode,
+    ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome, UsageGetMetricsResult,
+    UserInputImageAttachment, UserToolSessionApproval, Verbosity,
 };
 use crate::types::{RequestId, SessionEvent, SessionId};
 
@@ -1530,6 +1530,8 @@ pub mod rpc_methods {
     pub(crate) const SESSION_SENDSYSTEMNOTIFICATION: &str = "session.sendSystemNotification";
     /// `session.abort`
     pub const SESSION_ABORT: &str = "session.abort";
+    /// `session.escalate`
+    pub const SESSION_ESCALATE: &str = "session.escalate";
     /// `session.interruptMainTurn`
     pub const SESSION_INTERRUPTMAINTURN: &str = "session.interruptMainTurn";
     /// `session.cancelAllBackgroundAgents`
@@ -2704,12 +2706,12 @@ pub use api_domain_session::{
     SessionDiagnosticsReadResultEntriesItem, SessionDiagnosticsReadResultEntriesItemSource,
     SessionDynamicContextConfig, SessionDynamicContextGetConfigParams,
     SessionDynamicContextGetConfigResponse, SessionDynamicContextGetConfigResult,
-    SessionDynamicContextSetConfigRequest, SessionEnrichMetadataResult, SessionEventLogEvictParams,
-    SessionEventLogPublishParams, SessionEventLogPublishResult, SessionEventLogReadResult,
-    SessionEventLogRegisterInterestResult, SessionEventLogReleaseInterestResult,
-    SessionEventLogResolveBinaryReferencesResult, SessionEventLogTailParams,
-    SessionEventLogTailResult, SessionEventPublishRequest, SessionEventPublishResult,
-    SessionExtensionsGetPolicyParams, SessionExtensionsGetPolicyResult,
+    SessionDynamicContextSetConfigRequest, SessionEnrichMetadataResult, SessionEscalateResult,
+    SessionEventLogEvictParams, SessionEventLogPublishParams, SessionEventLogPublishResult,
+    SessionEventLogReadResult, SessionEventLogRegisterInterestResult,
+    SessionEventLogReleaseInterestResult, SessionEventLogResolveBinaryReferencesResult,
+    SessionEventLogTailParams, SessionEventLogTailResult, SessionEventPublishRequest,
+    SessionEventPublishResult, SessionExtensionsGetPolicyParams, SessionExtensionsGetPolicyResult,
     SessionExtensionsInspectServiceParams, SessionExtensionsListParams,
     SessionExtensionsListResult, SessionExtensionsReconcileParams,
     SessionExtensionsReconcileResult, SessionExtensionsReloadParams,
@@ -3904,13 +3906,14 @@ pub use api_domain_services::{
     EntraTokenAcquireResultUnavailable, EntraTokenAcquireResultUnavailableKind,
     EntraTokenGetTokenRequest, EnvironmentCapabilities, EnvironmentKind, EnvironmentsDeleteRequest,
     EnvironmentsDeleteResult, EnvironmentsGetRequest, EnvironmentsGetResult,
-    EnvironmentsListOptions, EnvironmentsListRequest, EnvironmentsListResult, EventLogReadRequest,
-    EventLogReleaseInterestResult, EventLogResolveBinaryReferencesRequest,
-    EventLogResolveBinaryReferencesResult, EventLogTailResult, EventsAgentScope, EventsReadResult,
-    EventsReadView, ExecuteCommandParams, ExecuteCommandResult, ExternalToolTextResultForLlm,
-    ExternalToolTextResultForLlmContentAudio, ExternalToolTextResultForLlmContentAudioType,
-    ExternalToolTextResultForLlmContentImage, ExternalToolTextResultForLlmContentImageType,
-    ExternalToolTextResultForLlmContentResource, ExternalToolTextResultForLlmContentResourceLink,
+    EnvironmentsListOptions, EnvironmentsListRequest, EnvironmentsListResult, EscalateRequest,
+    EscalateResult, EventLogReadRequest, EventLogReleaseInterestResult,
+    EventLogResolveBinaryReferencesRequest, EventLogResolveBinaryReferencesResult,
+    EventLogTailResult, EventsAgentScope, EventsReadResult, EventsReadView, ExecuteCommandParams,
+    ExecuteCommandResult, ExternalToolTextResultForLlm, ExternalToolTextResultForLlmContentAudio,
+    ExternalToolTextResultForLlmContentAudioType, ExternalToolTextResultForLlmContentImage,
+    ExternalToolTextResultForLlmContentImageType, ExternalToolTextResultForLlmContentResource,
+    ExternalToolTextResultForLlmContentResourceLink,
     ExternalToolTextResultForLlmContentResourceLinkIcon,
     ExternalToolTextResultForLlmContentResourceLinkIconTheme,
     ExternalToolTextResultForLlmContentResourceLinkType,

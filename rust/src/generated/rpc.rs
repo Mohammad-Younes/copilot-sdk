@@ -481,6 +481,7 @@ pub const SESSION_METHOD_PATHS: &[(&str, &[&str])] = &[
         &["sendSystemNotification"],
     ),
     ("session.abort", &["abort"]),
+    ("session.escalate", &["escalate"]),
     ("session.interruptMainTurn", &["interruptMainTurn"]),
     (
         "session.cancelAllBackgroundAgents",
@@ -19812,6 +19813,34 @@ impl<'a> SessionRpc<'a> {
         self.session
             .client()
             .call_typed(rpc_methods::SESSION_ABORT, Some(wire_params))
+            .await
+    }
+
+    /// Escalates the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan, aborting it if running, and dispatches a continuation handoff turn.
+    ///
+    /// Wire method: `session.escalate`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Parameters for escalating the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan (Escalate & Fix).
+    ///
+    /// # Returns
+    ///
+    /// Result of escalating a session turn to a stronger model or Fusion plan (Escalate & Fix).
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    pub async fn escalate(&self, params: EscalateRequest) -> Result<EscalateResult, Error> {
+        let mut wire_params = serde_json::to_value(params)?;
+        wire_params["sessionId"] = serde_json::Value::String(self.session.id().to_string());
+        self.session
+            .client()
+            .call_typed(rpc_methods::SESSION_ESCALATE, Some(wire_params))
             .await
     }
 

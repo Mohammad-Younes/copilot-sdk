@@ -122,6 +122,8 @@ namespace Microsoft.Copilot;
 [JsonDerivedType(typeof(SessionCustomAgentsUpdatedEvent), "session.custom_agents_updated")]
 [JsonDerivedType(typeof(SessionCustomNotificationEvent), "session.custom_notification")]
 [JsonDerivedType(typeof(SessionErrorEvent), "session.error")]
+[JsonDerivedType(typeof(SessionEscalatedEvent), "session.escalated")]
+[JsonDerivedType(typeof(SessionEscalationResetEvent), "session.escalation_reset")]
 [JsonDerivedType(typeof(SessionExtensionsLoadedEvent), "session.extensions_loaded")]
 [JsonDerivedType(typeof(SessionExtensionsAttachmentsPushedEvent), "session.extensions.attachments_pushed")]
 [JsonDerivedType(typeof(SessionFeedbackNudgeEvent), "session.feedback_nudge")]
@@ -342,6 +344,8 @@ internal sealed partial class SessionEventJsonConverter : JsonConverter<SessionE
                     return SessionEventsJsonContext.Default.AssistantMessageEvent;
                 if (type.SequenceEqual("command.completed"u8))
                     return SessionEventsJsonContext.Default.CommandCompletedEvent;
+                if (type.SequenceEqual("session.escalated"u8))
+                    return SessionEventsJsonContext.Default.SessionEscalatedEvent;
                 if (type.SequenceEqual("skill.invoked_ref"u8))
                     return SessionEventsJsonContext.Default.SkillInvokedRefEvent;
                 if (type.SequenceEqual("subagent.selected"u8))
@@ -502,6 +506,8 @@ internal sealed partial class SessionEventJsonConverter : JsonConverter<SessionE
                     return SessionEventsJsonContext.Default.McpPromptsListChangedEvent;
                 if (type.SequenceEqual("session.compaction_start"u8))
                     return SessionEventsJsonContext.Default.SessionCompactionStartEvent;
+                if (type.SequenceEqual("session.escalation_reset"u8))
+                    return SessionEventsJsonContext.Default.SessionEscalationResetEvent;
                 if (type.SequenceEqual("session.fusion_completed"u8))
                     return SessionEventsJsonContext.Default.SessionFusionCompletedEvent;
                 if (type.SequenceEqual("session.model_deselected"u8))
@@ -2655,6 +2661,34 @@ public sealed partial class SessionAutoModeResolvedEvent : SessionEvent
     /// <summary>The <c>session.auto_mode_resolved</c> event payload.</summary>
     [JsonPropertyName("data")]
     public required SessionAutoModeResolvedData Data { get; set; }
+}
+
+/// <summary>Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate &amp; Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.</summary>
+/// <remarks>Represents the <c>session.escalated</c> event.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionEscalatedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Type => "session.escalated";
+
+    /// <summary>The <c>session.escalated</c> event payload.</summary>
+    [JsonPropertyName("data")]
+    public required SessionEscalatedData Data { get; set; }
+}
+
+/// <summary>Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).</summary>
+/// <remarks>Represents the <c>session.escalation_reset</c> event.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionEscalationResetEvent : SessionEvent
+{
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Type => "session.escalation_reset";
+
+    /// <summary>The <c>session.escalation_reset</c> event payload.</summary>
+    [JsonPropertyName("data")]
+    public required SessionEscalationResetData Data { get; set; }
 }
 
 /// <summary>Experimental transient presentation-neutral progress for organization-required plugin preparation. Clients should localize the phase copy and display plugin specs without translating them.</summary>
@@ -4903,6 +4937,12 @@ public sealed partial class SessionFusionResolvedData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("critics")]
     public FusionCritic[]? Critics { get; set; }
+
+    /// <summary>Pre-minted escalation availability metadata for this Fusion turn, when supplied by CAPI.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("escalation")]
+    public EscalationAvailability? Escalation { get; set; }
 
     /// <summary>Concrete model used when the planned primary model cannot execute.</summary>
     [JsonPropertyName("fallbackModel")]
@@ -8872,6 +8912,12 @@ public sealed partial class SessionAutoModeResolvedData
     [JsonPropertyName("endToEndLatencyMs")]
     public double? EndToEndLatencyMs { get; set; }
 
+    /// <summary>Pre-minted escalation availability metadata for this routed turn, when supplied by CAPI.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("escalation")]
+    public EscalationAvailability? Escalation { get; set; }
+
     /// <summary>Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("fallback")]
@@ -8916,6 +8962,34 @@ public sealed partial class SessionAutoModeResolvedData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("stickyOverride")]
     public bool? StickyOverride { get; set; }
+}
+
+/// <summary>Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate &amp; Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionEscalatedData
+{
+    /// <summary>Concrete model ID that was running before escalation.</summary>
+    [JsonPropertyName("fromModel")]
+    public required string FromModel { get; set; }
+
+    /// <summary>Server-supplied HYDRA capability vector for the escalated target, persisted so Auto multi-turn drift re-anchoring survives session resume.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("hydraScores")]
+    public IDictionary<string, double>? HydraScores { get; set; }
+
+    /// <summary>Validated model or Fusion workflow plan that escalation switched to.</summary>
+    [JsonPropertyName("target")]
+    public required EscalationTarget Target { get; set; }
+}
+
+/// <summary>Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class SessionEscalationResetData
+{
+    /// <summary>Reason why sticky escalation was cleared (e.g. `model_switch`, `tier_switch`, `user_reset`).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
 }
 
 /// <summary>Experimental transient presentation-neutral progress for organization-required plugin preparation. Clients should localize the phase copy and display plugin specs without translating them.</summary>
@@ -11276,6 +11350,70 @@ public sealed partial class FusionCritic
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("reasoningEffort")]
     public string? ReasoningEffort { get; set; }
+}
+
+/// <summary>A planned step in a multi-model Fusion escalation target.</summary>
+/// <remarks>Nested data type for <c>EscalationTargetStep</c>.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class EscalationTargetStep
+{
+    /// <summary>Concrete model ID assigned to this step.</summary>
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; set; }
+
+    /// <summary>Planned reasoning effort for this step, when applicable.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("reasoningEffort")]
+    public string? ReasoningEffort { get; set; }
+
+    /// <summary>Role of this step within the Fusion escalation plan (e.g. `generation`, `judge`, `repair`, `critic`).</summary>
+    [JsonPropertyName("role")]
+    public required string Role { get; set; }
+}
+
+/// <summary>Validated model or Fusion workflow plan that escalation targets.</summary>
+/// <remarks>Nested data type for <c>EscalationTarget</c>.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class EscalationTarget
+{
+    /// <summary>Concrete primary model ID for the escalated target.</summary>
+    [JsonPropertyName("modelId")]
+    public required string ModelId { get; set; }
+
+    /// <summary>Fusion orchestration pattern planned for escalation (e.g. `cascade` or `solo`), omitted for single-model Auto escalation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("pattern")]
+    public string? Pattern { get; set; }
+
+    /// <summary>Planned reasoning effort for the escalated target model, when applicable.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("reasoningEffort")]
+    public string? ReasoningEffort { get; set; }
+
+    /// <summary>Ordered list of planned steps for a Fusion escalation target (describing planned roles, models, and efforts, not a guarantee every step ran), omitted for single-model Auto escalation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("steps")]
+    public EscalationTargetStep[]? Steps { get; set; }
+}
+
+/// <summary>Whether the user can escalate the current Auto or Fusion turn to a stronger pre-minted model or plan.</summary>
+/// <remarks>Nested data type for <c>EscalationAvailability</c>.</remarks>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed partial class EscalationAvailability
+{
+    /// <summary>Whether escalation is available for this turn.</summary>
+    [JsonPropertyName("available")]
+    public required bool Available { get; set; }
+
+    /// <summary>Validated escalation target that will run when available.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("target")]
+    public EscalationTarget? Target { get; set; }
+
+    /// <summary>Machine-readable reason why escalation is unavailable (e.g. `already_at_ceiling`, `non_solo_pattern`, `uncarded_model`, `no_eligible_target`).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("unavailableReason")]
+    public string? UnavailableReason { get; set; }
 }
 
 /// <summary>Durable server recommendation for subsequent HydraFusion turns.</summary>
@@ -27602,6 +27740,9 @@ public readonly struct NextActionSuggestionKind : IEquatable<NextActionSuggestio
 [JsonSerializable(typeof(ElicitationRequestedSchema))]
 [JsonSerializable(typeof(EmbeddedBlobResourceContents))]
 [JsonSerializable(typeof(EmbeddedTextResourceContents))]
+[JsonSerializable(typeof(EscalationAvailability))]
+[JsonSerializable(typeof(EscalationTarget))]
+[JsonSerializable(typeof(EscalationTargetStep))]
 [JsonSerializable(typeof(ExitPlanModeCompletedData))]
 [JsonSerializable(typeof(ExitPlanModeCompletedEvent))]
 [JsonSerializable(typeof(ExitPlanModeRequestedData))]
@@ -27842,6 +27983,10 @@ public readonly struct NextActionSuggestionKind : IEquatable<NextActionSuggestio
 [JsonSerializable(typeof(SessionCustomNotificationEvent))]
 [JsonSerializable(typeof(SessionErrorData))]
 [JsonSerializable(typeof(SessionErrorEvent))]
+[JsonSerializable(typeof(SessionEscalatedData))]
+[JsonSerializable(typeof(SessionEscalatedEvent))]
+[JsonSerializable(typeof(SessionEscalationResetData))]
+[JsonSerializable(typeof(SessionEscalationResetEvent))]
 [JsonSerializable(typeof(SessionEvent))]
 [JsonSerializable(typeof(SessionEventEnvelope))]
 [JsonSerializable(typeof(SessionExtensionsAttachmentsPushedData))]

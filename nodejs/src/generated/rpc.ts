@@ -9,7 +9,7 @@ import { sendCancellableRequest } from "../rpcCancellation.js";
 import { sendRequestWithSignal } from "../jsonrpcTypes.js";
 import { assertStrictJson, validateMaxToolTurns } from "../jsonValue.js";
 import { settingsResponseParams, type SettingsResponse, type SettingsResponseOptions } from "../settingsJson.js";
-import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
+import type { AbortReason, AgentModelPolicy, AssistedApprovalAssessment, Attachment, AutoTier, ContextTier, EmbeddedBlobResourceContents, EmbeddedTextResourceContents, EscalationTarget, IdeConnectionState, IndexedSearchState, ManagedPermissionsContext, ManagedSettingsResolvedData, McpOauthHttpResponse, McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel, ServiceTierOptions, SessionEvent, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskCompleteData, TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment, UserToolSessionApproval, Verbosity } from "./session-events.js";
 import type { LifecycleDiagnosticEvent } from "./lifecycle-diagnostics.js";
 
 import type { PermissionRequest } from "./session-events.js";
@@ -24772,6 +24772,40 @@ export interface EnvironmentsListResult {
    * Server-requested minimum delay before automatically listing again, in milliseconds.
    */
   retryAfterMs?: number;
+}
+/**
+ * Parameters for escalating the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan (Escalate & Fix).
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "EscalateRequest".
+ */
+/** @experimental */
+export interface EscalateRequest {
+  /**
+   * Optional user guidance appended to the escalated Escalate & Fix handoff turn.
+   */
+  userMessage?: string;
+}
+/**
+ * Result of escalating a session turn to a stronger model or Fusion plan (Escalate & Fix).
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "EscalateResult".
+ */
+/** @experimental */
+export interface EscalateResult {
+  /**
+   * Model ID that was active before escalation.
+   */
+  fromModel: string;
+  /**
+   * Validated model or Fusion workflow plan that escalation switched to.
+   */
+  target: EscalationTarget;
+  /**
+   * Message ID of the newly dispatched escalated turn.
+   */
+  messageId?: string;
 }
 /**
  * Cursor, batch size, and optional long-poll/filter parameters for reading session events.
@@ -79601,6 +79635,17 @@ export function createSessionRpc(connection: MessageConnection, sessionId: strin
          */
         abort: async (params: AbortRequest): Promise<AbortResult> =>
             connection.sendRequest("session.abort", { ...params, sessionId }),
+        /**
+         * Escalates the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan, aborting it if running, and dispatches a continuation handoff turn.
+         *
+         * @param params Parameters for escalating the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan (Escalate & Fix).
+         *
+         * @returns Result of escalating a session turn to a stronger model or Fusion plan (Escalate & Fix).
+         *
+         * @experimental
+         */
+        escalate: async (params: EscalateRequest): Promise<EscalateResult> =>
+            connection.sendRequest("session.escalate", { ...params, sessionId }),
         /**
          * Interrupts the current main agent turn while leaving running background work (subagents, sidekicks, and promoted attached shells) alive. No-op when the main loop is not processing.
          *

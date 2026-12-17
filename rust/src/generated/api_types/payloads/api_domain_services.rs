@@ -12,16 +12,16 @@ pub(crate) use lifecycle_diagnostics::LifecycleDiagnosticEvent;
 use serde::{Deserialize, Serialize};
 pub use session_events::{
     AbortReason, AgentModelPolicy, AssistedApprovalAssessment, AutoTier, BlockedPermissionAction,
-    ContextTier, IdeConnectedInfo, IdeSelection, IndexedSearchState, ManagedPermissionsContext,
-    ManagedSettingsResolvedSource, McpOauthHttpResponse, McpOauthWWWAuthenticateParams,
-    McpServerMetadata, McpServerSource, McpServerStatus, McpSkillOrigin, ModelChangeSource,
-    ModelProviderKind, ModelProviderRef, OmittedBinaryOmittedReason, PermissionApprovalPolicy,
-    PermissionDecisionSource, PermissionMode, PermissionPromptRequest, PermissionRule,
-    PermissionSandboxPathGrant, PolicyHelperCapabilities, PolicyHelperDiagnostic,
-    PolicyHelperFailure, ProviderQuotaState, ReasoningSummary, RemediationAction, SensitivityLabel,
-    ServiceTierOptions, SessionLimitsConfig, SessionMode, ShutdownType, SkillSource, TaskBlocker,
-    TaskCompletionOutcome, UsageGetMetricsResult, UserInputImageAttachment,
-    UserToolSessionApproval, Verbosity,
+    ContextTier, EscalationTarget, IdeConnectedInfo, IdeSelection, IndexedSearchState,
+    ManagedPermissionsContext, ManagedSettingsResolvedSource, McpOauthHttpResponse,
+    McpOauthWWWAuthenticateParams, McpServerMetadata, McpServerSource, McpServerStatus,
+    McpSkillOrigin, ModelChangeSource, ModelProviderKind, ModelProviderRef,
+    OmittedBinaryOmittedReason, PermissionApprovalPolicy, PermissionDecisionSource, PermissionMode,
+    PermissionPromptRequest, PermissionRule, PermissionSandboxPathGrant, PolicyHelperCapabilities,
+    PolicyHelperDiagnostic, PolicyHelperFailure, ProviderQuotaState, ReasoningSummary,
+    RemediationAction, SensitivityLabel, ServiceTierOptions, SessionLimitsConfig, SessionMode,
+    ShutdownType, SkillSource, TaskBlocker, TaskCompletionOutcome, UsageGetMetricsResult,
+    UserInputImageAttachment, UserToolSessionApproval, Verbosity,
 };
 
 use super::api_domain_shared::*;
@@ -7972,6 +7972,40 @@ pub struct EnvironmentsListResult {
     pub retry_after_ms: Option<i64>,
 }
 crate::record_serde::wire_record!(EnvironmentsListResult { environments: "environments", retry_after_ms: "retryAfterMs" if is_none });
+
+/// Parameters for escalating the current or most recent Auto/Fusion turn to a stronger pre-minted model or plan (Escalate & Fix).
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct EscalateRequest {
+    /// Optional user guidance appended to the escalated Escalate & Fix handoff turn.
+    pub user_message: Option<String>,
+}
+crate::record_serde::wire_record!(EscalateRequest { user_message: "userMessage" if is_none });
+
+/// Result of escalating a session turn to a stronger model or Fusion plan (Escalate & Fix).
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct EscalateResult {
+    /// Model ID that was active before escalation.
+    pub from_model: String,
+    /// Message ID of the newly dispatched escalated turn.
+    pub message_id: Option<String>,
+    /// Validated model or Fusion workflow plan that escalation switched to.
+    pub target: EscalationTarget,
+}
+crate::record_serde::wire_record!(EscalateResult { from_model: "fromModel", message_id: "messageId" if is_none, target: "target" });
 
 /// Cursor, batch size, and optional long-poll/filter parameters for reading session events.
 ///

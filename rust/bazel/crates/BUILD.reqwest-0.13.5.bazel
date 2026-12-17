@@ -125,7 +125,7 @@ rust_library(
             "@sdk_vendor__http-body-1.1.0//:http_body",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__http-body-util-0.1.5//:http_body_util",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__hyper-1.13.1//:hyper",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__hyper-rustls-0.27.10//:hyper_rustls",  # aarch64-apple-darwin
+            "@sdk_vendor__hyper-rustls-0.27.11//:hyper_rustls",  # aarch64-apple-darwin
             "@sdk_vendor__hyper-util-0.1.22//:hyper_util",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__log-0.4.35//:log",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
@@ -174,7 +174,7 @@ rust_library(
             "@sdk_vendor__http-body-1.1.0//:http_body",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__http-body-util-0.1.5//:http_body_util",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__hyper-1.13.1//:hyper",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
-            "@sdk_vendor__hyper-rustls-0.27.10//:hyper_rustls",  # x86_64-apple-darwin
+            "@sdk_vendor__hyper-rustls-0.27.11//:hyper_rustls",  # x86_64-apple-darwin
             "@sdk_vendor__hyper-util-0.1.22//:hyper_util",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__log-0.4.35//:log",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))
             "@sdk_vendor__percent-encoding-2.3.2//:percent_encoding",  # cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))

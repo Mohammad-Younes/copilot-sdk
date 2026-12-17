@@ -141,6 +141,35 @@ class LifecycleEventManagerTest {
         ExpectedExceptionLogs.verify(failure, () -> assertEquals(1, received.size()));
     }
 
+    @Test
+    void handlerThrowingAnErrorDoesNotPreventOtherHandlers() {
+        var typedReceived = new ArrayList<SessionLifecycleEvent>();
+        var wildcardReceived = new ArrayList<SessionLifecycleEvent>();
+
+        manager.subscribe("created", e -> {
+            throw new AssertionError("typed handler assertion failed");
+        });
+        manager.subscribe("created", typedReceived::add);
+        manager.subscribe(e -> {
+            throw new AssertionError("wildcard handler assertion failed");
+        });
+        manager.subscribe(wildcardReceived::add);
+
+        assertDoesNotThrow(() -> manager.dispatch(event("created")));
+        assertEquals(1, typedReceived.size());
+        assertEquals(1, wildcardReceived.size());
+    }
+
+    @Test
+    void handlerThrowingAFatalErrorStillPropagates() {
+        var fatal = new OutOfMemoryError("simulated fatal error");
+        manager.subscribe("created", e -> {
+            throw fatal;
+        });
+
+        assertSame(fatal, assertThrows(OutOfMemoryError.class, () -> manager.dispatch(event("created"))));
+    }
+
     // ===== multiple handlers =====
 
     @Test

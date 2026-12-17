@@ -492,6 +492,24 @@ pub enum SessionEventType {
     /// and may change or be removed in future SDK or CLI releases.
     ///
     /// </div>
+    #[serde(rename = "session.escalated")]
+    SessionEscalated,
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.escalation_reset")]
+    SessionEscalationReset,
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
     #[serde(rename = "session.managed_plugin_progress")]
     SessionManagedPluginProgress,
     ///
@@ -1093,6 +1111,24 @@ pub enum SessionEventData {
     /// </div>
     #[serde(rename = "session.auto_mode_resolved")]
     SessionAutoModeResolved(SessionAutoModeResolvedData),
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.escalated")]
+    SessionEscalated(SessionEscalatedData),
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(rename = "session.escalation_reset")]
+    SessionEscalationReset(SessionEscalationResetData),
     ///
     /// <div class="warning">
     ///
@@ -3649,6 +3685,65 @@ pub struct FusionCritic {
 }
 crate::record_serde::wire_record!(FusionCritic { model: "model", phase_id: "phaseId", reasoning_effort: "reasoningEffort" if is_none });
 
+/// A planned step in a multi-model Fusion escalation target.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct EscalationTargetStep {
+    /// Concrete model ID assigned to this step.
+    pub model_id: String,
+    /// Planned reasoning effort for this step, when applicable.
+    pub reasoning_effort: Option<String>,
+    /// Role of this step within the Fusion escalation plan (e.g. `generation`, `judge`, `repair`, `critic`).
+    pub role: String,
+}
+crate::record_serde::wire_record!(EscalationTargetStep { model_id: "modelId", reasoning_effort: "reasoningEffort" if is_none, role: "role" });
+
+/// Validated model or Fusion workflow plan that escalation targets.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct EscalationTarget {
+    /// Concrete primary model ID for the escalated target.
+    pub model_id: String,
+    /// Fusion orchestration pattern planned for escalation (e.g. `cascade` or `solo`), omitted for single-model Auto escalation.
+    pub pattern: Option<String>,
+    /// Planned reasoning effort for the escalated target model, when applicable.
+    pub reasoning_effort: Option<String>,
+    /// Ordered list of planned steps for a Fusion escalation target (describing planned roles, models, and efforts, not a guarantee every step ran), omitted for single-model Auto escalation.
+    pub steps: Option<Vec<EscalationTargetStep>>,
+}
+crate::record_serde::wire_record!(EscalationTarget { model_id: "modelId", pattern: "pattern" if is_none, reasoning_effort: "reasoningEffort" if is_none, steps: "steps" if is_none });
+
+/// Whether the user can escalate the current Auto or Fusion turn to a stronger pre-minted model or plan.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct EscalationAvailability {
+    /// Whether escalation is available for this turn.
+    pub available: bool,
+    /// Validated escalation target that will run when available.
+    pub target: Option<EscalationTarget>,
+    /// Machine-readable reason why escalation is unavailable (e.g. `already_at_ceiling`, `non_solo_pattern`, `uncarded_model`, `no_eligible_target`).
+    pub unavailable_reason: Option<String>,
+}
+crate::record_serde::wire_record!(EscalationAvailability { available: "available", target: "target" if is_none, unavailable_reason: "unavailableReason" if is_none });
+
 /// Durable server recommendation for subsequent HydraFusion turns.
 ///
 /// <div class="warning">
@@ -3744,6 +3839,16 @@ pub struct SessionFusionResolvedData {
     /// </div>
     #[serde(skip_serializing_if = "Option::is_none")]
     pub critics: Option<Vec<FusionCritic>>,
+    /// Pre-minted escalation availability metadata for this Fusion turn, when supplied by CAPI.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub escalation: Option<EscalationAvailability>,
     /// Concrete model used when the planned primary model cannot execute.
     pub fallback_model: String,
     /// Router recommendation controlling reuse or rerouting on later turns.
@@ -9300,6 +9405,15 @@ pub struct SessionAutoModeResolvedData {
     pub confidence: Option<f64>,
     /// End-to-end client wait time for the router request in milliseconds
     pub end_to_end_latency_ms: Option<f64>,
+    /// Pre-minted escalation availability metadata for this routed turn, when supplied by CAPI.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub escalation: Option<EscalationAvailability>,
     /// Whether routing fell back to the standard Auto selection or a degraded Fusion fallback model
     pub fallback: Option<bool>,
     /// Reason for falling back, when available (for example, a server-provided Auto fallback reason or `static_context_budget` for Fusion static-context fallback)
@@ -9319,7 +9433,41 @@ pub struct SessionAutoModeResolvedData {
     /// Whether a sticky model choice overrode the router result
     pub sticky_override: Option<bool>,
 }
-crate::record_serde::wire_record!(SessionAutoModeResolvedData { auto_tier: "autoTier" if is_none, available_models: "availableModels" if is_none, candidate_models: "candidateModels" if is_none, category_scores: "categoryScores" if is_none, chosen_model: "chosenModel", chosen_shortfall: "chosenShortfall" if is_none, confidence: "confidence" if is_none, end_to_end_latency_ms: "endToEndLatencyMs" if is_none, fallback: "fallback" if is_none, fallback_reason: "fallbackReason" if is_none, has_image: "hasImage" if is_none, predicted_label: "predictedLabel" if is_none, reasoning_bucket: "reasoningBucket" if is_none, router_latency_ms: "routerLatencyMs" if is_none, routing_method: "routingMethod" if is_none, selection_reason: "selectionReason" if is_none, sticky_override: "stickyOverride" if is_none });
+crate::record_serde::wire_record!(SessionAutoModeResolvedData { auto_tier: "autoTier" if is_none, available_models: "availableModels" if is_none, candidate_models: "candidateModels" if is_none, category_scores: "categoryScores" if is_none, chosen_model: "chosenModel", chosen_shortfall: "chosenShortfall" if is_none, confidence: "confidence" if is_none, end_to_end_latency_ms: "endToEndLatencyMs" if is_none, escalation: "escalation" if is_none, fallback: "fallback" if is_none, fallback_reason: "fallbackReason" if is_none, has_image: "hasImage" if is_none, predicted_label: "predictedLabel" if is_none, reasoning_bucket: "reasoningBucket" if is_none, router_latency_ms: "routerLatencyMs" if is_none, routing_method: "routingMethod" if is_none, selection_reason: "selectionReason" if is_none, sticky_override: "stickyOverride" if is_none });
+
+/// Session event "session.escalated". Durable record emitted when the user escalates a turn to a stronger model or Fusion plan (Escalate & Fix). Replayed on resume to preserve multi-turn stickiness until `session.escalation_reset` or a model switch.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionEscalatedData {
+    /// Concrete model ID that was running before escalation.
+    pub from_model: String,
+    /// Server-supplied HYDRA capability vector for the escalated target, persisted so Auto multi-turn drift re-anchoring survives session resume.
+    pub hydra_scores: Option<HashMap<String, f64>>,
+    /// Validated model or Fusion workflow plan that escalation switched to.
+    pub target: EscalationTarget,
+}
+crate::record_serde::wire_record!(SessionEscalatedData { from_model: "fromModel", hydra_scores: "hydraScores" if is_none, target: "target" });
+
+/// Session event "session.escalation_reset". Durable record emitted when sticky user-triggered model escalation is cleared (for example by an explicit reset or a manual model/tier switch).
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct SessionEscalationResetData {
+    /// Reason why sticky escalation was cleared (e.g. `model_switch`, `tier_switch`, `user_reset`).
+    pub reason: Option<String>,
+}
+crate::record_serde::wire_record!(SessionEscalationResetData { reason: "reason" if is_none });
 
 /// Session event "session.managed_plugin_progress". Experimental transient presentation-neutral progress for organization-required plugin preparation. Clients should localize the phase copy and display plugin specs without translating them.
 ///

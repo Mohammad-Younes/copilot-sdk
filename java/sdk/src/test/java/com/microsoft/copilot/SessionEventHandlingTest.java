@@ -444,6 +444,120 @@ public class SessionEventHandlingTest {
     }
 
     @Test
+    void testHandlerThrowingAnErrorIsHandledLikeAnException() {
+        var capturedExceptions = new ArrayList<Exception>();
+        var handler2Called = new AtomicInteger(0);
+
+        Logger sessionLogger = Logger.getLogger(CopilotSession.class.getName());
+        Level originalLevel = sessionLogger.getLevel();
+        sessionLogger.setLevel(Level.OFF);
+
+        try {
+            session.setEventErrorPolicy(EventErrorPolicy.SUPPRESS_AND_LOG_ERRORS);
+            session.setEventErrorHandler((event, exception) -> capturedExceptions.add(exception));
+
+            var thrownError = new AssertionError("handler assertion failed");
+            session.on(AssistantMessageEvent.class, msg -> {
+                throw thrownError;
+            });
+            session.on(AssistantMessageEvent.class, msg -> handler2Called.incrementAndGet());
+
+            assertDoesNotThrow(() -> dispatchEvent(createAssistantMessageEvent("Test")));
+
+            assertEquals(1, handler2Called.get(), "SUPPRESS_AND_LOG_ERRORS should still reach the next handler");
+            assertEquals(1, capturedExceptions.size());
+            assertSame(thrownError, capturedExceptions.get(0).getCause());
+        } finally {
+            sessionLogger.setLevel(originalLevel);
+        }
+    }
+
+    @Test
+    void testHandlerThrowingAnErrorStopsDispatchUnderDefaultPolicy() {
+        var capturedExceptions = new ArrayList<Exception>();
+        var handler2Called = new AtomicInteger(0);
+
+        Logger sessionLogger = Logger.getLogger(CopilotSession.class.getName());
+        Level originalLevel = sessionLogger.getLevel();
+        sessionLogger.setLevel(Level.OFF);
+
+        try {
+            session.setEventErrorHandler((event, exception) -> capturedExceptions.add(exception));
+
+            var thrownError = new AssertionError("handler assertion failed");
+            session.on(AssistantMessageEvent.class, msg -> {
+                throw thrownError;
+            });
+            session.on(AssistantMessageEvent.class, msg -> handler2Called.incrementAndGet());
+
+            assertDoesNotThrow(() -> dispatchEvent(createAssistantMessageEvent("Test")));
+
+            assertEquals(0, handler2Called.get(), "PROPAGATE_AND_LOG_ERRORS should stop at the throwing handler");
+            assertEquals(1, capturedExceptions.size());
+            assertSame(thrownError, capturedExceptions.get(0).getCause());
+        } finally {
+            sessionLogger.setLevel(originalLevel);
+        }
+    }
+
+    @Test
+    void testHandlerThrowingAFatalErrorStillPropagates() {
+        var errorHandlerCalls = new AtomicInteger(0);
+
+        Logger sessionLogger = Logger.getLogger(CopilotSession.class.getName());
+        Level originalLevel = sessionLogger.getLevel();
+        sessionLogger.setLevel(Level.OFF);
+
+        try {
+            session.setEventErrorPolicy(EventErrorPolicy.SUPPRESS_AND_LOG_ERRORS);
+            session.setEventErrorHandler((event, exception) -> errorHandlerCalls.incrementAndGet());
+
+            var fatal = new OutOfMemoryError("simulated fatal error");
+            session.on(AssistantMessageEvent.class, msg -> {
+                throw fatal;
+            });
+
+            var thrown = assertThrows(RuntimeException.class, () -> dispatchEvent(createAssistantMessageEvent("Test")));
+            assertSame(fatal, thrown.getCause().getCause());
+            assertEquals(0, errorHandlerCalls.get());
+        } finally {
+            sessionLogger.setLevel(originalLevel);
+        }
+    }
+
+    @Test
+    void testErrorHandlerThrowingAnErrorStopsDispatch() {
+        var handler1Called = new AtomicInteger(0);
+        var handler2Called = new AtomicInteger(0);
+
+        Logger sessionLogger = Logger.getLogger(CopilotSession.class.getName());
+        Level originalLevel = sessionLogger.getLevel();
+        sessionLogger.setLevel(Level.OFF);
+
+        try {
+            session.setEventErrorPolicy(EventErrorPolicy.SUPPRESS_AND_LOG_ERRORS);
+            session.setEventErrorHandler((event, exception) -> {
+                throw new AssertionError("error handler assertion failed");
+            });
+
+            session.on(AssistantMessageEvent.class, msg -> {
+                handler1Called.incrementAndGet();
+                throw new RuntimeException("handler error");
+            });
+            session.on(AssistantMessageEvent.class, msg -> {
+                handler2Called.incrementAndGet();
+                throw new RuntimeException("handler error");
+            });
+
+            assertDoesNotThrow(() -> dispatchEvent(createAssistantMessageEvent("Test")));
+            assertEquals(1, handler1Called.get() + handler2Called.get(),
+                    "Only one handler should have been called (dispatch stopped when error handler threw)");
+        } finally {
+            sessionLogger.setLevel(originalLevel);
+        }
+    }
+
+    @Test
     void testSetEventErrorHandlerToNullRestoresDefaultBehavior() {
         var errorCount = new AtomicInteger(0);
 
