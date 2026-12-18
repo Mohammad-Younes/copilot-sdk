@@ -269,6 +269,8 @@ export type {
     LocalModelsDismissNoticeRequest,
     HostLocalServerOptions,
     HostGitHubEnvironmentOptions,
+    HostPublicIdentity,
+    HostSealingKey,
     Model,
     ModelGetReasoningSummariesRequest,
     ModelGetReasoningSummariesResult,

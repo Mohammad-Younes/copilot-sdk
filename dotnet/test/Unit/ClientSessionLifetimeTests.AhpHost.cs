@@ -23,6 +23,13 @@ public sealed partial class ClientSessionLifetimeTests
         {
             result["url"] = "ws://127.0.0.1:12345";
             result["token"] = "test-token";
+            result["publicIdentity"] = new Dictionary<string, object?>
+            {
+                ["computeId"] = "compute",
+                ["generation"] = "listener-generation",
+                ["address"] = "ws://127.0.0.1:12345",
+                ["encryptionKeys"] = Array.Empty<object?>()
+            };
         }
         if (parameters.TryGetProperty("githubEnvironment", out var github) && github.ValueKind == JsonValueKind.Object)
             result["environmentId"] = "environment-123";
@@ -176,6 +183,17 @@ public sealed partial class ClientSessionLifetimeTests
         Assert.Equal(local ? "ws://127.0.0.1:12345" : null, host.Url);
         Assert.Equal(local ? "test-token" : null, host.Token);
         Assert.Equal(github ? "environment-123" : null, host.EnvironmentId);
+        if (local)
+        {
+            Assert.NotNull(host.PublicIdentity);
+            Assert.Equal("compute", host.PublicIdentity.ComputeId);
+            Assert.Equal("listener-generation", host.PublicIdentity.Generation);
+            Assert.Equal(host.Url, host.PublicIdentity.Address);
+        }
+        else
+        {
+            Assert.Null(host.PublicIdentity);
+        }
         Assert.Null(host.Pid);
     }
 

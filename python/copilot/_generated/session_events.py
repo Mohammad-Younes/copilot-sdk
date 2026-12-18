@@ -2467,7 +2467,7 @@ class ProviderQuotaState:
 # Experimental: this type is part of an experimental API and may change or be removed.
 @dataclass
 class SensitivityLabel:
-    "A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result."
+    "A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result or extension attachment."
     id: str
     name: str
     color: str | None = None
@@ -5533,6 +5533,8 @@ class AttachmentExtensionContext:
     canvas_id: str | None = None
     instance_id: str | None = None
     payload: Any = None
+    # Experimental: this field is part of an experimental API and may change or be removed.
+    sensitivity_label: SensitivityLabel | None = None
 
     @staticmethod
     def from_dict(obj: Any) -> "AttachmentExtensionContext":
@@ -5543,6 +5545,7 @@ class AttachmentExtensionContext:
         canvas_id = from_union([from_none, from_str], obj.get("canvasId"))
         instance_id = from_union([from_none, from_str], obj.get("instanceId"))
         payload = obj.get("payload")
+        sensitivity_label = from_union([from_none, SensitivityLabel.from_dict], obj.get("sensitivityLabel"))
         return AttachmentExtensionContext(
             captured_at=captured_at,
             extension_id=extension_id,
@@ -5550,6 +5553,7 @@ class AttachmentExtensionContext:
             canvas_id=canvas_id,
             instance_id=instance_id,
             payload=payload,
+            sensitivity_label=sensitivity_label,
         )
 
     def to_dict(self) -> dict:
@@ -5564,6 +5568,8 @@ class AttachmentExtensionContext:
             result["instanceId"] = from_union([from_none, from_str], self.instance_id)
         if self.payload is not None:
             result["payload"] = self.payload
+        if self.sensitivity_label is not None:
+            result["sensitivityLabel"] = from_union([from_none, lambda x: to_class(SensitivityLabel, x)], self.sensitivity_label)
         return result
 
 
@@ -6521,6 +6527,8 @@ class _CompactionCompleteAttemptMetrics:
     # Internal: this field is an internal SDK API and is not part of the public surface.
     _summarizer_reasoning_effort: str | None = None
     # Internal: this field is an internal SDK API and is not part of the public surface.
+    _summarizer_setup_stage: str | None = None
+    # Internal: this field is an internal SDK API and is not part of the public surface.
     _suspended: timedelta | None = None
     # Internal: this field is an internal SDK API and is not part of the public surface.
     _trigger_threshold: float | None = None
@@ -6554,6 +6562,7 @@ class _CompactionCompleteAttemptMetrics:
         _shrink_removed_attachments = from_union([from_none, from_int], obj.get("shrinkRemovedAttachments"))
         _shrink_stripped_reasoning = from_union([from_none, from_int], obj.get("shrinkStrippedReasoning"))
         _summarizer_reasoning_effort = from_union([from_none, from_str], obj.get("summarizerReasoningEffort"))
+        _summarizer_setup_stage = from_union([from_none, from_str], obj.get("summarizerSetupStage"))
         _suspended = from_union([from_none, from_timedelta], obj.get("suspendedMs"))
         _trigger_threshold = from_union([from_none, from_float], obj.get("triggerThreshold"))
         return _CompactionCompleteAttemptMetrics(
@@ -6583,6 +6592,7 @@ class _CompactionCompleteAttemptMetrics:
             _shrink_removed_attachments=_shrink_removed_attachments,
             _shrink_stripped_reasoning=_shrink_stripped_reasoning,
             _summarizer_reasoning_effort=_summarizer_reasoning_effort,
+            _summarizer_setup_stage=_summarizer_setup_stage,
             _suspended=_suspended,
             _trigger_threshold=_trigger_threshold,
         )
@@ -6640,6 +6650,8 @@ class _CompactionCompleteAttemptMetrics:
             result["shrinkStrippedReasoning"] = from_union([from_none, to_int], self._shrink_stripped_reasoning)
         if self._summarizer_reasoning_effort is not None:
             result["summarizerReasoningEffort"] = from_union([from_none, from_str], self._summarizer_reasoning_effort)
+        if self._summarizer_setup_stage is not None:
+            result["summarizerSetupStage"] = from_union([from_none, from_str], self._summarizer_setup_stage)
         if self._suspended is not None:
             result["suspendedMs"] = from_union([from_none, to_timedelta_int], self._suspended)
         if self._trigger_threshold is not None:

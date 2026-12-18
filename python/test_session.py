@@ -36,6 +36,7 @@ from copilot.session import (
     CopilotSession,
     ElicitationContext,
     ElicitationResult,
+    ExtensionContextAttachment,
 )
 from copilot.session_events import (
     AssistantMessageData,
@@ -44,6 +45,7 @@ from copilot.session_events import (
     ExternalToolCompletedData,
     ExternalToolRequestedData,
     PermissionRequestRead,
+    SensitivityLabel,
     SessionAutopilotStoppedData,
     SessionErrorData,
     SessionEvent,
@@ -373,6 +375,44 @@ async def test_send_source_is_optional(source: MessageSource | None, wire, monke
     if source is not None:
         expected["source"] = wire
     client.request.assert_awaited_once_with("session.send", expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("generated_label", [False, True])
+async def test_send_preserves_extension_context_sensitivity_label(generated_label, monkeypatch):
+    monkeypatch.setattr("copilot.session.get_trace_context", lambda: {})
+    client = Mock()
+    client.request = AsyncMock(return_value={"messageId": "message-1"})
+    session = CopilotSession("session-1", client)
+    label_wire = {
+        "id": "3c1c1a9a-8d1c-4e2f-9a43-7b2f7d1e2c10",
+        "name": "Confidential",
+        "color": "#a1b2c3",
+        "tooltip": "Selection label",
+        "isEncrypted": False,
+    }
+    label = SensitivityLabel.from_dict(label_wire) if generated_label else label_wire
+    plain: ExtensionContextAttachment = {
+        "type": "extension_context",
+        "capturedAt": "2026-11-14T12:00:00Z",
+        "extensionId": "selection-provider",
+        "title": "Selected text",
+        "payload": {"text": "selected"},
+    }
+    labeled: ExtensionContextAttachment = {**plain, "sensitivityLabel": label}
+
+    assert await session.send("Read this selection.", attachments=[labeled, plain]) == "message-1"
+
+    client.request.assert_awaited_once_with(
+        "session.send",
+        {
+            "sessionId": "session-1",
+            "prompt": "Read this selection.",
+            "attachments": [{**plain, "sensitivityLabel": label_wire}, plain],
+        },
+    )
+    assert labeled["sensitivityLabel"] is label
+    assert "sensitivityLabel" not in plain
 
 
 @pytest.mark.parametrize(("source", "wire"), MESSAGE_SOURCE_CASES)

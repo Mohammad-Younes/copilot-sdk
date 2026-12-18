@@ -16,7 +16,9 @@ from copilot._jsonrpc import JsonRpcClient
 from copilot.rpc import (
     HostGitHubEnvironmentOptions,
     HostLocalServerOptions,
+    HostReadyRequest,
     HostStartRequest,
+    HostStartResult,
     ServerRpc,
 )
 
@@ -83,6 +85,18 @@ async def test_github_hosting_with_optional_local_transport(local):
         return {
             "hostId": params["hostId"],
             "environmentId": "environment-1",
+            **(
+                {
+                    "publicIdentity": {
+                        "computeId": "compute",
+                        "generation": "listener-generation",
+                        "address": "ws://127.0.0.1:12345",
+                        "encryptionKeys": [],
+                    }
+                }
+                if local
+                else {}
+            ),
             **({"url": "ws://127.0.0.1:12345", "token": "local-token"} if local else {}),
         }
 
@@ -108,6 +122,30 @@ async def test_github_hosting_with_optional_local_transport(local):
     assert host.url == ("ws://127.0.0.1:12345" if local else None)
     assert host.token == ("local-token" if local else None)
     assert host.pid is None
+    if local:
+        assert host.public_identity is not None
+        assert host.public_identity.compute_id == "compute"
+        assert host.public_identity.generation == "listener-generation"
+        assert host.public_identity.address == host.url
+        assert host in {host}
+    else:
+        assert host.public_identity is None
+
+
+def test_host_start_result_preserves_existing_positional_arguments():
+    info = HostStartResult("host", "environment", 123, "secret", "ws://127.0.0.1:12345")
+    assert info.token == "secret"
+    assert info.url == "ws://127.0.0.1:12345"
+    assert info.public_identity is None
+
+
+def test_host_ready_request_preserves_existing_positional_arguments():
+    request = HostReadyRequest("ws://127.0.0.1:12345", "environment", "secret")
+    assert request.to_dict() == {
+        "address": "ws://127.0.0.1:12345",
+        "environmentId": "environment",
+        "token": "secret",
+    }
 
 
 @pytest.mark.parametrize(

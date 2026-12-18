@@ -2246,12 +2246,21 @@ pub struct AttachmentExtensionContext {
     pub instance_id: Option<String>,
     /// Caller-supplied JSON payload
     pub payload: Option<serde_json::Value>,
+    /// Optional provider-reported sensitivity label. Attachment metadata only; never included in model context or used for access control.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This type is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases.
+    ///
+    /// </div>
+    pub sensitivity_label: Option<SensitivityLabel>,
     /// Human-readable composer pill label
     pub title: String,
     /// Attachment type discriminator
     pub r#type: AttachmentExtensionContextType,
 }
-crate::record_serde::wire_record!(AttachmentExtensionContext { canvas_id: "canvasId" if is_none, captured_at: "capturedAt", extension_id: "extensionId", instance_id: "instanceId" if is_none, payload: "payload" if is_none, title: "title", r#type: "type" });
+crate::record_serde::wire_record!(AttachmentExtensionContext { canvas_id: "canvasId" if is_none, captured_at: "capturedAt", extension_id: "extensionId", instance_id: "instanceId" if is_none, payload: "payload" if is_none, sensitivity_label: "sensitivityLabel" if is_none, title: "title", r#type: "type" });
 
 /// Optional line range to scope the attachment to a specific section of the file
 ///
@@ -11049,6 +11058,58 @@ crate::record_serde::wire_record!(HostPolicyPreCheckResult {
     policy_revision: "policyRevision"
 });
 
+/// A public sealing key in the host endpoint-record shape; never contains private key material.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct HostSealingKey {
+    /// Backend-supported sealing algorithm.
+    pub algorithm: String,
+    /// Backend-generated identifier selecting the recipient key.
+    pub key_id: String,
+    /// Standard base64-encoded public recipient key.
+    pub public_key: String,
+    /// Trust domain served by this key, such as auth-token or mcp-auth-token.
+    pub r#use: String,
+}
+crate::record_serde::wire_record!(HostSealingKey {
+    algorithm: "algorithm",
+    key_id: "keyId",
+    public_key: "publicKey",
+    r#use: "use"
+});
+
+/// Public metadata from a live host; obtaining it does not authorize a connection.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+pub struct HostPublicIdentity {
+    /// Actual bound WebSocket endpoint, without connection credentials.
+    pub address: String,
+    /// Stable compute identity selecting the host's catalog within its runtime data directory.
+    pub compute_id: String,
+    /// Current backend sealing keys. An empty set means sealing is unavailable.
+    pub encryption_keys: Vec<HostSealingKey>,
+    /// Runtime-generated listener UUID, fresh on every start even when the caller reuses hostId; not a compute identity.
+    pub generation: String,
+}
+crate::record_serde::wire_record!(HostPublicIdentity {
+    address: "address",
+    compute_id: "computeId",
+    encryption_keys: "encryptionKeys",
+    generation: "generation"
+});
+
 /// Publishes a resident session attached to the listener's owning connection.
 ///
 /// <div class="warning">
@@ -11644,6 +11705,34 @@ pub struct HostStartResult {
     pub url: Option<String>,
 }
 crate::record_serde::wire_record!(HostStartResult { environment_id: "environmentId" if is_none, host_id: "hostId", pid: "pid" if is_none, token: "token" if is_none, url: "url" if is_none });
+
+/// Listener readiness, returned only after binding and the supervised participant's SDK handshake.
+///
+/// Expanded projection for the existing `Client::call` API. It includes fields added after `HostStartResult` was published.
+///
+/// <div class="warning">
+///
+/// **Experimental.** This type is part of an experimental wire-protocol surface
+/// and may change or be removed in future SDK or CLI releases.
+///
+/// </div>
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct HostStartResultDetails {
+    /// GitHub Mission Control environment ID, present when its relay transport is ready.
+    pub environment_id: Option<String>,
+    /// Caller-generated listener UUID.
+    pub host_id: String,
+    /// Separate host process ID, when provided by a legacy runtime. Absent for in-process listeners.
+    pub pid: Option<i64>,
+    /// Credential-free direct-listener identity, present only with STANDALONE_SSH_HOST enabled.
+    pub public_identity: Option<HostPublicIdentity>,
+    /// Secret connection token, absent when authentication is disabled.
+    pub token: Option<String>,
+    /// Actual bound WebSocket URL, including the allocated port.
+    pub url: Option<String>,
+}
+crate::record_serde::wire_record!(HostStartResultDetails { environment_id: "environmentId" if is_none, host_id: "hostId", pid: "pid" if is_none, public_identity: "publicIdentity" if is_none, token: "token" if is_none, url: "url" if is_none });
 
 /// Resolved attribution and policy for an application-owned runtime.
 ///

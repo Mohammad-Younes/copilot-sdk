@@ -2677,6 +2677,11 @@ type AttachmentExtensionContext struct {
 	InstanceID *string `json:"instanceId,omitempty"`
 	// Caller-supplied JSON payload
 	Payload any `json:"payload,omitempty"`
+	// Optional provider-reported sensitivity label. Attachment metadata only; never included in
+	// model context or used for access control.
+	// Experimental: SensitivityLabel is part of an experimental API and may change or be
+	// removed.
+	SensitivityLabel *SensitivityLabel `json:"sensitivityLabel,omitempty"`
 	// Human-readable composer pill label
 	Title string `json:"title"`
 }
@@ -14570,6 +14575,21 @@ type HostPrepareMCPGitHubAuthResult struct {
 	AdditionalConfigJSON string `json:"additionalConfigJson"`
 }
 
+// Public metadata from a live host; obtaining it does not authorize a connection.
+// Experimental: HostPublicIdentity is part of an experimental API and may change or be
+// removed.
+type HostPublicIdentity struct {
+	// Actual bound WebSocket endpoint, without connection credentials.
+	Address string `json:"address"`
+	// Stable compute identity selecting the host's catalog within its runtime data directory.
+	ComputeID string `json:"computeId"`
+	// Current backend sealing keys. An empty set means sealing is unavailable.
+	EncryptionKeys []HostSealingKey `json:"encryptionKeys"`
+	// Runtime-generated listener UUID, fresh on every start even when the caller reuses hostId;
+	// not a compute identity.
+	Generation string `json:"generation"`
+}
+
 // Publishes a resident session attached to the listener's owning connection.
 // Experimental: HostPublishSessionRequest is part of an experimental API and may change or
 // be removed.
@@ -14681,6 +14701,20 @@ type HostRetainSessionRequest struct {
 type HostRetainSessionResult struct {
 	// Runtime lease identifier, released automatically when its connection closes.
 	RetentionID int64 `json:"retentionId"`
+}
+
+// A public sealing key in the host endpoint-record shape; never contains private key
+// material.
+// Experimental: HostSealingKey is part of an experimental API and may change or be removed.
+type HostSealingKey struct {
+	// Backend-supported sealing algorithm.
+	Algorithm string `json:"algorithm"`
+	// Backend-generated identifier selecting the recipient key.
+	KeyID string `json:"keyId"`
+	// Standard base64-encoded public recipient key.
+	PublicKey string `json:"publicKey"`
+	// Trust domain served by this key, such as auth-token or mcp-auth-token.
+	Use string `json:"use"`
 }
 
 // Trusted admission context, not inference authentication or session configuration.
@@ -15043,6 +15077,26 @@ type HostStartResult struct {
 	// Separate host process ID, when provided by a legacy runtime. Absent for in-process
 	// listeners.
 	Pid *int64 `json:"pid,omitempty"`
+	// Secret connection token, absent when authentication is disabled.
+	Token *string `json:"token,omitempty"`
+	// Actual bound WebSocket URL, including the allocated port.
+	URL *string `json:"url,omitempty"`
+}
+
+// Listener readiness, returned only after binding and the supervised participant's SDK
+// handshake.
+// Experimental: HostStartResultDetails is part of an experimental API and may change or be
+// removed.
+type HostStartResultDetails struct {
+	// GitHub Mission Control environment ID, present when its relay transport is ready.
+	EnvironmentID *string `json:"environmentId,omitempty"`
+	// Caller-generated listener UUID.
+	HostID string `json:"hostId"`
+	// Separate host process ID, when provided by a legacy runtime. Absent for in-process
+	// listeners.
+	Pid *int64 `json:"pid,omitempty"`
+	// Credential-free direct-listener identity, present only with STANDALONE_SSH_HOST enabled.
+	PublicIdentity *HostPublicIdentity `json:"publicIdentity,omitempty"`
 	// Secret connection token, absent when authentication is disabled.
 	Token *string `json:"token,omitempty"`
 	// Actual bound WebSocket URL, including the allocated port.
@@ -34757,7 +34811,7 @@ type SendSystemNotificationRequest struct {
 }
 
 // A Microsoft Purview sensitivity label, as applied to a model request or reported by a
-// tool result.
+// tool result or extension attachment.
 // Experimental: SensitivityLabel is part of an experimental API and may change or be
 // removed.
 type SensitivityLabel struct {
@@ -58718,6 +58772,29 @@ func (a *ServerHostAPI) Start(ctx context.Context, params *HostStartRequest) (*H
 		return nil, err
 	}
 	var result HostStartResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// StartWithDetails starts a connection-owned AHP host with explicit localServer and/or
+// githubEnvironment transports as a supervised SDK participant.
+//
+// Returns the complete result, including fields added after HostStartResult.
+//
+// RPC method: host.start.
+//
+// Parameters: Starts a supervised AHP host with at least one explicitly selected transport.
+//
+// Returns: Listener readiness, returned only after binding and the supervised participant's
+// SDK handshake.
+func (a *ServerHostAPI) StartWithDetails(ctx context.Context, params *HostStartRequest) (*HostStartResultDetails, error) {
+	raw, err := a.client.Request(ctx, "host.start", params)
+	if err != nil {
+		return nil, err
+	}
+	var result HostStartResultDetails
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, err
 	}

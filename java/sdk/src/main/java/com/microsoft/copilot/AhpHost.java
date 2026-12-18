@@ -9,6 +9,7 @@ import com.microsoft.copilot.generated.rpc.HostListSessionsParams;
 import com.microsoft.copilot.generated.rpc.HostListSessionsResult;
 import com.microsoft.copilot.generated.rpc.HostPublishSessionParams;
 import com.microsoft.copilot.generated.rpc.HostPublishSessionResult;
+import com.microsoft.copilot.generated.rpc.HostPublicIdentity;
 import com.microsoft.copilot.generated.rpc.HostStartResult;
 import com.microsoft.copilot.generated.rpc.HostSetSessionCreationPolicyParams;
 import com.microsoft.copilot.generated.rpc.HostUnpublishSessionParams;
@@ -79,6 +80,15 @@ public final class AhpHost implements AutoCloseable {
      */
     public String getEnvironmentId() {
         return info.environmentId();
+    }
+
+    /**
+     * Gets credential-free listener metadata.
+     *
+     * @return the public identity, or {@code null} if none was published
+     */
+    public HostPublicIdentity getPublicIdentity() {
+        return info.publicIdentity();
     }
 
     /**

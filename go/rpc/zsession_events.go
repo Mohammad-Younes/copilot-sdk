@@ -4840,6 +4840,9 @@ type CompactionCompleteAttemptMetrics struct {
 	// Reasoning effort the summarizer requests were sent with
 	// Internal: SummarizerReasoningEffort is part of the SDK's internal API surface and is not intended for external use.
 	SummarizerReasoningEffort *string `json:"summarizerReasoningEffort,omitempty"`
+	// Bounded stage of a failed local summarizer setup. Absent for other compaction outcomes.
+	// Internal: SummarizerSetupStage is part of the SDK's internal API surface and is not intended for external use.
+	SummarizerSetupStage *string `json:"summarizerSetupStage,omitempty"`
 	// Estimated time the machine spent suspended or asleep during the compaction, in milliseconds
 	// Internal: SuspendedMs is part of the SDK's internal API surface and is not intended for external use.
 	SuspendedMs *int64 `json:"suspendedMs,omitempty"`

@@ -91,6 +91,10 @@ func TestAhpHostTransportsAndOptionalResults(t *testing.T) {
 				result := map[string]any{"hostId": hostID}
 				if transport != "github" {
 					result["url"] = "ws://127.0.0.1:12345"
+					result["publicIdentity"] = map[string]any{
+						"computeId": "compute", "generation": "listener-generation",
+						"address": "ws://127.0.0.1:12345", "encryptionKeys": []any{},
+					}
 				}
 				if transport != "local" {
 					result["environmentId"] = "environment"
@@ -106,11 +110,17 @@ func TestAhpHostTransportsAndOptionalResults(t *testing.T) {
 				t.Fatal("absent result fields must remain nil")
 			}
 			if transport == "github" {
+				if host.PublicIdentity != nil {
+					t.Fatal("absent public identity must remain nil")
+				}
 				if host.URL != nil {
 					t.Fatal("Mission Control-only host has a local URL")
 				}
 			} else if host.URL == nil || *host.URL != "ws://127.0.0.1:12345" {
 				t.Fatalf("incorrect local URL: %v", host.URL)
+			}
+			if transport != "github" && (host.PublicIdentity == nil || host.PublicIdentity.ComputeID != "compute" || host.PublicIdentity.Generation != "listener-generation" || host.PublicIdentity.Address != *host.URL) {
+				t.Fatalf("lost public identity: %#v", host.PublicIdentity)
 			}
 			if transport == "local" {
 				if host.EnvironmentID != nil {

@@ -32,6 +32,7 @@ from ._generated.rpc import (
     HostGitHubEnvironmentOptions,
     HostListSessionsResult,
     HostLocalServerOptions,
+    HostPublicIdentity,
     HostPublishSessionResult,
     HostStartResult,
     HostUnpublishSessionResult,
@@ -121,6 +122,8 @@ class AhpHost:
     pid: int | None
     environment_id: str | None
     _rpc: JsonRpcClient = field(repr=False, compare=False)
+    # Observational metadata: keep the frozen handle hashable and comparable by identity fields.
+    public_identity: HostPublicIdentity | None = field(default=None, compare=False)
 
     async def dispose(self) -> None:
         """Stop and join the listener, including on repeated/concurrent calls."""
@@ -391,7 +394,15 @@ class _AhpHostManager:
         )
         try:
             info = HostStartResult.from_dict(await asyncio.shield(startup))
-            return AhpHost(info.host_id, info.url, info.token, info.pid, info.environment_id, rpc)
+            return AhpHost(
+                info.host_id,
+                info.url,
+                info.token,
+                info.pid,
+                info.environment_id,
+                rpc,
+                public_identity=info.public_identity,
+            )
         except asyncio.CancelledError:
             # Settle startup before disposing: the runtime may not have registered
             # the host yet, and canceling the local RPC does not cancel that work.

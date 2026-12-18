@@ -33,7 +33,9 @@ public record HostStartResult(
     /** GitHub Mission Control environment ID, present when its relay transport is ready. */
     @JsonProperty("environmentId") String environmentId,
     /** Separate host process ID, when provided by a legacy runtime. Absent for in-process listeners. */
-    @JsonProperty("pid") Long pid
+    @JsonProperty("pid") Long pid,
+    /** Credential-free direct-listener identity, present only with STANDALONE_SSH_HOST enabled. */
+    @JsonProperty("publicIdentity") HostPublicIdentity publicIdentity
 ) {
 
     /**
@@ -62,6 +64,7 @@ public record HostStartResult(
         private String token;
         private String environmentId;
         private Long pid;
+        private HostPublicIdentity publicIdentity;
 
         /**
          * Sets the {@code hostId} property.
@@ -124,6 +127,18 @@ public record HostStartResult(
         }
 
         /**
+         * Sets the {@code publicIdentity} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder publicIdentity(HostPublicIdentity value) {
+            this.publicIdentity = value;
+            return this;
+        }
+
+        /**
          * Builds a record after checking required property presence.
          * @return a new record
          * @throws IllegalStateException if a required property is missing
@@ -131,7 +146,7 @@ public record HostStartResult(
          */
         public HostStartResult build() {
             if (hostId == null) throw new IllegalStateException("Missing required property: hostId");
-            return new HostStartResult(hostId, url, token, environmentId, pid);
+            return new HostStartResult(hostId, url, token, environmentId, pid, publicIdentity);
         }
     }
 }

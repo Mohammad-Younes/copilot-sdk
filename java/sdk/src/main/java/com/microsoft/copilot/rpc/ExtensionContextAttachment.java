@@ -6,6 +6,8 @@ package com.microsoft.copilot.rpc;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.microsoft.copilot.CopilotExperimental;
+import com.microsoft.copilot.generated.rpc.SensitivityLabel;
 
 /**
  * Structured context contributed by an extension.
@@ -36,6 +38,9 @@ public final class ExtensionContextAttachment implements MessageAttachment {
 
     @JsonProperty("payload")
     private Object payload;
+
+    @JsonProperty("sensitivityLabel")
+    private SensitivityLabel sensitivityLabel;
 
     /**
      * Returns the attachment type, always {@code "extension_context"}.
@@ -170,6 +175,29 @@ public final class ExtensionContextAttachment implements MessageAttachment {
      */
     public ExtensionContextAttachment setPayload(Object payload) {
         this.payload = payload;
+        return this;
+    }
+
+    /**
+     * Gets the sensitivity label applied to this context.
+     *
+     * @return the sensitivity label, or {@code null} when unlabeled
+     */
+    @CopilotExperimental
+    public SensitivityLabel getSensitivityLabel() {
+        return sensitivityLabel;
+    }
+
+    /**
+     * Sets the sensitivity label applied to this context.
+     *
+     * @param sensitivityLabel
+     *            the sensitivity label, or {@code null} when unlabeled
+     * @return this attachment for method chaining
+     */
+    @CopilotExperimental
+    public ExtensionContextAttachment setSensitivityLabel(SensitivityLabel sensitivityLabel) {
+        this.sensitivityLabel = sensitivityLabel;
         return this;
     }
 }

@@ -1935,6 +1935,83 @@ fn automation_source_preserves_opaque_ids() {
 }
 
 #[tokio::test]
+async fn send_preserves_extension_context_sensitivity_label() {
+    use copilot_sdk::rpc::{AttachmentExtensionContext, SensitivityLabel};
+    use copilot_sdk::types::Attachment;
+
+    let payload = serde_json::json!({"text": "selected"});
+    let label = serde_json::json!({
+        "id": "3c1c1a9a-8d1c-4e2f-9a43-7b2f7d1e2c10",
+        "name": "Confidential",
+        "color": "#a1b2c3",
+        "tooltip": "Selection label",
+        "isEncrypted": false,
+    });
+    let labeled = Attachment::LabeledExtensionContext(AttachmentExtensionContext {
+        captured_at: "2026-11-14T12:00:00Z".into(),
+        extension_id: "selection-provider".into(),
+        title: "Selected text".into(),
+        payload: Some(payload.clone()),
+        sensitivity_label: Some(serde_json::from_value::<SensitivityLabel>(label.clone()).unwrap()),
+        ..Default::default()
+    });
+    let plain = Attachment::ExtensionContext {
+        captured_at: "2026-11-14T12:00:00Z".into(),
+        extension_id: "selection-provider".into(),
+        canvas_id: None,
+        instance_id: None,
+        title: "Selected text".into(),
+        payload: Some(payload.clone()),
+    };
+    let typed_unlabeled = Attachment::LabeledExtensionContext(AttachmentExtensionContext {
+        captured_at: "2026-11-14T12:00:00Z".into(),
+        extension_id: "selection-provider".into(),
+        title: "Selected text".into(),
+        payload: Some(payload.clone()),
+        ..Default::default()
+    });
+    let (session, mut server) = create_session_pair().await;
+    let handle = tokio::spawn(async move {
+        session
+            .send(
+                MessageOptions::new("Read this selection.").with_attachments(vec![
+                    labeled,
+                    plain,
+                    typed_unlabeled,
+                ]),
+            )
+            .await
+    });
+    let request = server.read_request().await;
+    server
+        .respond(&request, serde_json::json!({"messageId": "message-1"}))
+        .await;
+    handle.await.unwrap().unwrap();
+
+    assert_eq!(request["method"], "session.send");
+    let attachments = request["params"]["attachments"].as_array().unwrap();
+    assert_eq!(attachments.len(), 3);
+    assert_eq!(attachments[0]["type"], "extension_context");
+    assert_eq!(attachments[0]["sensitivityLabel"], label);
+    assert_eq!(attachments[0]["payload"], payload);
+    assert_eq!(attachments[1]["type"], "extension_context");
+    assert_eq!(attachments[1]["payload"], payload);
+    assert!(attachments[1].get("sensitivityLabel").is_none());
+    assert_eq!(attachments[2], attachments[1]);
+    let canonical_unlabeled: Attachment = serde_json::from_value(attachments[2].clone()).unwrap();
+    assert!(matches!(
+        canonical_unlabeled,
+        Attachment::ExtensionContext { .. }
+    ));
+    assert_eq!(
+        serde_json::to_value(canonical_unlabeled).unwrap(),
+        attachments[2]
+    );
+    let restored: Attachment = serde_json::from_value(attachments[0].clone()).unwrap();
+    assert_eq!(serde_json::to_value(restored).unwrap(), attachments[0]);
+}
+
+#[tokio::test]
 async fn send_serializes_request_headers() {
     use std::collections::HashMap;
 

@@ -2975,7 +2975,7 @@ pub struct SensitivityLabelFailure {
 }
 crate::record_serde::wire_record!(SensitivityLabelFailure { category: "category", retryable: "retryable", status: "status" if is_none });
 
-/// A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result.
+/// A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result or extension attachment.
 ///
 /// <div class="warning">
 ///
@@ -3218,6 +3218,9 @@ pub(crate) struct CompactionCompleteAttemptMetrics {
     /// Reasoning effort the summarizer requests were sent with
     #[doc(hidden)]
     pub(crate) summarizer_reasoning_effort: Option<String>,
+    /// Bounded stage of a failed local summarizer setup. Absent for other compaction outcomes.
+    #[doc(hidden)]
+    pub(crate) summarizer_setup_stage: Option<String>,
     /// Estimated time the machine spent suspended or asleep during the compaction, in milliseconds
     #[doc(hidden)]
     pub(crate) suspended_ms: Option<i64>,
@@ -3225,7 +3228,7 @@ pub(crate) struct CompactionCompleteAttemptMetrics {
     #[doc(hidden)]
     pub(crate) trigger_threshold: Option<f64>,
 }
-crate::record_serde::wire_record!(CompactionCompleteAttemptMetrics { admission_input_tokens: "admissionInputTokens" if is_none, admission_limit_tokens: "admissionLimitTokens" if is_none, admission_output_reserve_tokens: "admissionOutputReserveTokens" if is_none, apply_delay_ms: "applyDelayMs" if is_none, blocking_wait_ms: "blockingWaitMs" if is_none, cancelled_request_count: "cancelledRequestCount" if is_none, capacity_refresh_outcome: "capacityRefreshOutcome" if is_none, capacity_source: "capacitySource" if is_none, context_limit_omitted_tool_outputs: "contextLimitOmittedToolOutputs" if is_none, context_limit_shrink_count: "contextLimitShrinkCount" if is_none, deadline_limit_ms: "deadlineLimitMs" if is_none, deadline_overshoot_ms: "deadlineOvershootMs" if is_none, deadline_policy: "deadlinePolicy" if is_none, dispatch_wait_ms: "dispatchWaitMs" if is_none, duration_ms: "durationMs", failed_request_count: "failedRequestCount" if is_none, failed_request_input_tokens_estimate: "failedRequestInputTokensEstimate" if is_none, failure_operation: "failureOperation" if is_none, inferred_context_limit_tokens: "inferredContextLimitTokens" if is_none, last_retry_after_ms: "lastRetryAfterMs" if is_none, max_output_tokens: "maxOutputTokens" if is_none, requested_reasoning_effort: "requestedReasoningEffort" if is_none, retry_wait_ms: "retryWaitMs" if is_none, shrink_removed_attachments: "shrinkRemovedAttachments" if is_none, shrink_stripped_reasoning: "shrinkStrippedReasoning" if is_none, summarizer_reasoning_effort: "summarizerReasoningEffort" if is_none, suspended_ms: "suspendedMs" if is_none, trigger_threshold: "triggerThreshold" if is_none });
+crate::record_serde::wire_record!(CompactionCompleteAttemptMetrics { admission_input_tokens: "admissionInputTokens" if is_none, admission_limit_tokens: "admissionLimitTokens" if is_none, admission_output_reserve_tokens: "admissionOutputReserveTokens" if is_none, apply_delay_ms: "applyDelayMs" if is_none, blocking_wait_ms: "blockingWaitMs" if is_none, cancelled_request_count: "cancelledRequestCount" if is_none, capacity_refresh_outcome: "capacityRefreshOutcome" if is_none, capacity_source: "capacitySource" if is_none, context_limit_omitted_tool_outputs: "contextLimitOmittedToolOutputs" if is_none, context_limit_shrink_count: "contextLimitShrinkCount" if is_none, deadline_limit_ms: "deadlineLimitMs" if is_none, deadline_overshoot_ms: "deadlineOvershootMs" if is_none, deadline_policy: "deadlinePolicy" if is_none, dispatch_wait_ms: "dispatchWaitMs" if is_none, duration_ms: "durationMs", failed_request_count: "failedRequestCount" if is_none, failed_request_input_tokens_estimate: "failedRequestInputTokensEstimate" if is_none, failure_operation: "failureOperation" if is_none, inferred_context_limit_tokens: "inferredContextLimitTokens" if is_none, last_retry_after_ms: "lastRetryAfterMs" if is_none, max_output_tokens: "maxOutputTokens" if is_none, requested_reasoning_effort: "requestedReasoningEffort" if is_none, retry_wait_ms: "retryWaitMs" if is_none, shrink_removed_attachments: "shrinkRemovedAttachments" if is_none, shrink_stripped_reasoning: "shrinkStrippedReasoning" if is_none, summarizer_reasoning_effort: "summarizerReasoningEffort" if is_none, summarizer_setup_stage: "summarizerSetupStage" if is_none, suspended_ms: "suspendedMs" if is_none, trigger_threshold: "triggerThreshold" if is_none });
 
 /// Token usage detail for a single billing category
 #[derive(Debug, Clone, Default)]

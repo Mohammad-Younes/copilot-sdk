@@ -5965,7 +5965,7 @@ export interface SensitivityLabelFailure {
   status?: number;
 }
 /**
- * A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result.
+ * A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result or extension attachment.
  */
 /** @experimental */
 export interface SensitivityLabel {
@@ -6726,6 +6726,12 @@ export interface CompactionCompleteAttemptMetrics {
    * @internal
    */
   summarizerReasoningEffort?: string;
+  /**
+   * Bounded stage of a failed local summarizer setup. Absent for other compaction outcomes.
+   *
+   * @internal
+   */
+  summarizerSetupStage?: string;
   /**
    * Estimated time the machine spent suspended or asleep during the compaction, in milliseconds
    *
@@ -8659,6 +8665,12 @@ export interface AttachmentExtensionContext {
    * Caller-supplied JSON payload
    */
   payload?: JsonValue;
+  /**
+   * Optional provider-reported sensitivity label. Attachment metadata only; never included in model context or used for access control.
+   *
+   * @experimental
+   */
+  sensitivityLabel?: SensitivityLabel;
   /**
    * Human-readable composer pill label
    */

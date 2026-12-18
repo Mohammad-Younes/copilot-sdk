@@ -132,7 +132,9 @@ type AhpHost struct {
 	EnvironmentID *string
 	// PID is absent for in-process listeners, not the owning runtime's PID.
 	PID *int64
-	rpc *rpc.ServerHostAPI
+	// PublicIdentity contains credential-free listener metadata when standalone SSH hosting is enabled.
+	PublicIdentity *rpc.HostPublicIdentity
+	rpc            *rpc.ServerHostAPI
 }
 
 // Dispose stops the listener and joins runtime cleanup without deleting application
@@ -265,12 +267,12 @@ func (c *Client) StartAhpHost(ctx context.Context, options *AhpHostOptions) (*Ah
 		params.ResumeFactory = Bool(true)
 	}
 	type startResult struct {
-		info *rpc.HostStartResult
+		info *rpc.HostStartResultDetails
 		err  error
 	}
 	started := make(chan startResult, 1)
 	go func() {
-		info, err := hostRPC.Start(context.WithoutCancel(ctx), params)
+		info, err := hostRPC.StartWithDetails(context.WithoutCancel(ctx), params)
 		started <- startResult{info, err}
 	}()
 	select {
@@ -280,7 +282,7 @@ func (c *Client) StartAhpHost(ctx context.Context, options *AhpHostOptions) (*Ah
 			return nil, result.err
 		}
 		info := result.info
-		return &AhpHost{HostID: info.HostID, URL: info.URL, Token: info.Token, PID: info.Pid, EnvironmentID: info.EnvironmentID, rpc: hostRPC}, nil
+		return &AhpHost{HostID: info.HostID, URL: info.URL, Token: info.Token, PID: info.Pid, EnvironmentID: info.EnvironmentID, PublicIdentity: info.PublicIdentity, rpc: hostRPC}, nil
 	case <-ctx.Done():
 		// Wait for registration before disposing: an early dispose can miss the listener.
 		go func() {

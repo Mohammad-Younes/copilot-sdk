@@ -71,6 +71,8 @@ public record CompactionCompleteAttemptMetrics(
     @JsonProperty("contextLimitOmittedToolOutputs") Long contextLimitOmittedToolOutputs,
     /** Step whose failure ended the compaction before or after its summarizer request: "session_read", "auth_hydration", "model_resolution", "context_breakdown", "token_limit", "start_publication", "pre_compact_hook", "output_hydration", "auth_missing", "agent_context_missing", "summarizer_setup", "summarizer_admission", "summary_parse", "plan_read", "history_write", "background_apply" or "checkpoint_boundary". Absent when the summarizer request itself failed, or nothing failed. */
     @JsonProperty("failureOperation") String failureOperation,
+    /** Bounded stage of a failed local summarizer setup. Absent for other compaction outcomes. */
+    @JsonProperty("summarizerSetupStage") String summarizerSetupStage,
     /** Estimated input tokens evaluated by the final summarizer pre-dispatch admission check. Absent when no admission check ran. */
     @JsonProperty("admissionInputTokens") Double admissionInputTokens,
     /** Input token limit enforced by the final summarizer pre-dispatch admission check. Absent when no admission check ran. */
@@ -123,6 +125,7 @@ public record CompactionCompleteAttemptMetrics(
         private Long contextLimitShrinkCount;
         private Long contextLimitOmittedToolOutputs;
         private String failureOperation;
+        private String summarizerSetupStage;
         private Double admissionInputTokens;
         private Double admissionLimitTokens;
         private Double admissionOutputReserveTokens;
@@ -403,6 +406,17 @@ public record CompactionCompleteAttemptMetrics(
         }
 
         /**
+         * Sets the {@code summarizerSetupStage} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        public Builder summarizerSetupStage(String value) {
+            this.summarizerSetupStage = value;
+            return this;
+        }
+
+        /**
          * Sets the {@code admissionInputTokens} property.
          * @param value the property value
          * @return this builder
@@ -443,7 +457,7 @@ public record CompactionCompleteAttemptMetrics(
          */
         public CompactionCompleteAttemptMetrics build() {
             if (durationMs == null) throw new IllegalStateException("Missing required property: durationMs");
-            return new CompactionCompleteAttemptMetrics(durationMs, blockingWaitMs, dispatchWaitMs, applyDelayMs, suspendedMs, summarizerReasoningEffort, requestedReasoningEffort, deadlinePolicy, deadlineLimitMs, deadlineOvershootMs, triggerThreshold, maxOutputTokens, capacitySource, capacityRefreshOutcome, inferredContextLimitTokens, failedRequestCount, failedRequestInputTokensEstimate, cancelledRequestCount, retryWaitMs, lastRetryAfterMs, shrinkRemovedAttachments, shrinkStrippedReasoning, contextLimitShrinkCount, contextLimitOmittedToolOutputs, failureOperation, admissionInputTokens, admissionLimitTokens, admissionOutputReserveTokens);
+            return new CompactionCompleteAttemptMetrics(durationMs, blockingWaitMs, dispatchWaitMs, applyDelayMs, suspendedMs, summarizerReasoningEffort, requestedReasoningEffort, deadlinePolicy, deadlineLimitMs, deadlineOvershootMs, triggerThreshold, maxOutputTokens, capacitySource, capacityRefreshOutcome, inferredContextLimitTokens, failedRequestCount, failedRequestInputTokensEstimate, cancelledRequestCount, retryWaitMs, lastRetryAfterMs, shrinkRemovedAttachments, shrinkStrippedReasoning, contextLimitShrinkCount, contextLimitOmittedToolOutputs, failureOperation, summarizerSetupStage, admissionInputTokens, admissionLimitTokens, admissionOutputReserveTokens);
         }
     }
 }

@@ -111,6 +111,7 @@ public sealed class AhpHost : IAsyncDisposable
         Token = info.Token;
         Pid = info.Pid;
         EnvironmentId = info.EnvironmentId;
+        PublicIdentity = info.PublicIdentity;
         _rpc = rpc;
     }
 
@@ -124,6 +125,8 @@ public sealed class AhpHost : IAsyncDisposable
     public long? Pid { get; }
     /// <summary>The GitHub Mission Control environment ID, absent without a GitHub environment.</summary>
     public string? EnvironmentId { get; }
+    /// <summary>Credential-free listener metadata, absent unless standalone SSH hosting is enabled.</summary>
+    public HostPublicIdentity? PublicIdentity { get; }
 
     /// <summary>Durably advertises an attached session without invoking factories or transferring ownership.</summary>
     public Task<HostPublishSessionResult> PublishSessionAsync(string sessionId, CancellationToken cancellationToken = default)

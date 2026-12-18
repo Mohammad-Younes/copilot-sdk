@@ -20,9 +20,9 @@ pub use crate::generated::api_types::HostExitReason as AhpHostExitReason;
 pub use crate::generated::api_types::HostExitedNotification as AhpHostExit;
 use crate::generated::api_types::{
     HostAuthenticationCancelledNotification, HostDisposeRequest, HostListSessionsRequest,
-    HostListSessionsResult, HostPublishSessionRequest, HostPublishSessionResult,
-    HostSessionCreateCallback, HostSessionReleasedNotification,
-    HostSetSessionCreationPolicyRequest, HostStartOptions, HostStartResult,
+    HostListSessionsResult, HostPublicIdentity, HostPublishSessionRequest,
+    HostPublishSessionResult, HostSessionCreateCallback, HostSessionReleasedNotification,
+    HostSetSessionCreationPolicyRequest, HostStartOptions, HostStartResultDetails,
     HostUnpublishSessionRequest, HostUnpublishSessionResult, HostValidateAuthenticationRequest,
 };
 use crate::session::Session;
@@ -459,6 +459,8 @@ pub struct AhpHost {
     pub pid: Option<i64>,
     /// Connection token, absent when token authentication is disabled.
     pub token: Option<String>,
+    /// Credential-free listener metadata, absent unless standalone SSH hosting is enabled.
+    pub public_identity: Option<HostPublicIdentity>,
     client: WeakClientInner,
 }
 
@@ -606,7 +608,7 @@ struct PendingStart {
     callbacks: Arc<ExitCallbacks>,
     sessions: Arc<HostSessions>,
     host_id: Option<String>,
-    start: Option<tokio::task::JoinHandle<Result<HostStartResult, Error>>>,
+    start: Option<tokio::task::JoinHandle<Result<HostStartResultDetails, Error>>>,
     client: WeakClientInner,
 }
 
@@ -820,6 +822,7 @@ impl Client {
             environment_id: result.environment_id,
             pid: result.pid,
             token: result.token,
+            public_identity: result.public_identity,
             client: WeakClientInner::downgrade(&self.inner),
         })
     }

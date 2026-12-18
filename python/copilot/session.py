@@ -115,6 +115,7 @@ from ._generated.session_events import (
     PermissionPromptRequest,
     PermissionRequest,
     PermissionRequestedData,
+    SensitivityLabel,
     SessionAutopilotStoppedData,
     SessionCanvasClosedData,
     SessionCanvasOpenedData,
@@ -476,6 +477,8 @@ class ExtensionContextAttachment(TypedDict):
     canvasId: NotRequired[str]
     instanceId: NotRequired[str]
     payload: NotRequired[Any]
+    sensitivityLabel: NotRequired[SensitivityLabel | dict[str, Any]]
+    """Provider-reported metadata; not model content or an access-control decision."""
 
 
 Attachment = (
@@ -2695,7 +2698,14 @@ class CopilotSession:
         if max_tool_turns is not None:
             params["maxToolTurns"] = max_tool_turns
         if attachments is not None:
-            params["attachments"] = attachments
+            params["attachments"] = [
+                {**attachment, "sensitivityLabel": attachment["sensitivityLabel"].to_dict()}
+                if attachment["type"] == "extension_context"
+                and "sensitivityLabel" in attachment
+                and isinstance(attachment["sensitivityLabel"], SensitivityLabel)
+                else attachment
+                for attachment in attachments
+            ]
         if source is not None:
             if isinstance(source, AgentMessageSource):
                 params["source"] = "agent-" + source.agent_id

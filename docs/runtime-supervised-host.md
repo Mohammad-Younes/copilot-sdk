@@ -513,8 +513,8 @@ connection token. `--host-ahp-token <value>` supplies a fixed nonempty token
 `localServer.requireConnectionToken` to `false`. These options require
 `--host-ahp` and cannot be combined. Explicit tokens are visible in process
 arguments and may be stored in shell history. Startup prints a connectable
-`AHP 1.0 endpoint` URL with the active token URL-encoded in its `tkn` query parameter,
-not a separate token line. Disabling the token leaves the URL without that
+`AHP 1.0 endpoint` URL with `tkn` unless private standalone discovery serves it;
+standalone clients use same-account private IPC instead. Disabling the token omits that
 parameter. Treat this stdout URL as a credential; ordinary host logs retain
 the bare endpoint. GitHub authentication and resource authorization remain
 required in both modes, independently of SDK `--auth-token-env` or client-side

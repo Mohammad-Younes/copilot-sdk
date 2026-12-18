@@ -6141,15 +6141,22 @@ pub struct GitHubSnippetLineRange {
     pub end: i64,
 }
 
-/// An attachment included with a user message.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-#[non_exhaustive]
-pub enum Attachment {
+// Keep the private Serde mirror in sync without adding inherent methods that shadow Deserialize.
+macro_rules! define_attachment {
+    ($($variants:tt)*) => {
+        /// An attachment included with a user message.
+        #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+        #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+        #[non_exhaustive]
+        pub enum Attachment { $($variants)* }
+
+        #[derive(Deserialize)]
+        #[serde(remote = "Attachment", tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+        enum AttachmentWire { $($variants)* }
+    };
+}
+
+define_attachment! {
     /// A file path, optionally with a line range.
     File {
         /// Absolute path to the file.
@@ -6335,7 +6342,72 @@ pub enum Attachment {
         /// URL to the snippet on GitHub (with line anchor).
         url: String,
     },
+    /// Typed extension context including optional provider-reported sensitivity-label metadata.
+    ///
+    /// The original `ExtensionContext` variant remains available so existing struct literals compile.
+    /// With no label, this has the same wire shape as `ExtensionContext` and decodes to that variant.
+    #[serde(untagged)]
+    LabeledExtensionContext(crate::rpc::AttachmentExtensionContext),
 }
+
+impl<'de> Deserialize<'de> for Attachment {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        // The legacy tagged variant would otherwise ignore the new metadata.
+        if value.get("type").and_then(Value::as_str) == Some("extension_context")
+            && value.get("sensitivityLabel").is_some()
+        {
+            return serde_json::from_value(value)
+                .map(Self::LabeledExtensionContext)
+                .map_err(serde::de::Error::custom);
+        }
+        AttachmentWire::deserialize(value).map_err(serde::de::Error::custom)
+    }
+}
+
+impl PartialEq for crate::rpc::AttachmentExtensionContext {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            canvas_id,
+            captured_at,
+            extension_id,
+            instance_id,
+            payload,
+            sensitivity_label,
+            title,
+            r#type,
+        } = self;
+        canvas_id == &other.canvas_id
+            && captured_at == &other.captured_at
+            && extension_id == &other.extension_id
+            && instance_id == &other.instance_id
+            && payload == &other.payload
+            && sensitivity_label == &other.sensitivity_label
+            && title == &other.title
+            && r#type == &other.r#type
+    }
+}
+
+impl Eq for crate::rpc::AttachmentExtensionContext {}
+
+impl PartialEq for crate::rpc::SensitivityLabel {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            id,
+            name,
+            color,
+            tooltip,
+            is_encrypted,
+        } = self;
+        id == &other.id
+            && name == &other.name
+            && color == &other.color
+            && tooltip == &other.tooltip
+            && is_encrypted == &other.is_encrypted
+    }
+}
+
+impl Eq for crate::rpc::SensitivityLabel {}
 
 impl Attachment {
     /// Returns the display name, if set.
@@ -6355,7 +6427,8 @@ impl Attachment {
             | Self::GitHubUrl { .. }
             | Self::GitHubFile { .. }
             | Self::GitHubSnippet { .. }
-            | Self::ExtensionContext { .. } => None,
+            | Self::ExtensionContext { .. }
+            | Self::LabeledExtensionContext(_) => None,
         }
     }
 
@@ -6378,7 +6451,10 @@ impl Attachment {
                     title.to_owned()
                 })
             }
-            Self::ExtensionContext { title, .. } => {
+            Self::ExtensionContext { title, .. }
+            | Self::LabeledExtensionContext(crate::rpc::AttachmentExtensionContext {
+                title, ..
+            }) => {
                 let title = title.trim();
                 if title.is_empty() {
                     self.derived_display_name()
@@ -6419,7 +6495,8 @@ impl Attachment {
             | Self::GitHubUrl { .. }
             | Self::GitHubFile { .. }
             | Self::GitHubSnippet { .. }
-            | Self::ExtensionContext { .. } => {}
+            | Self::ExtensionContext { .. }
+            | Self::LabeledExtensionContext(_) => {}
         }
     }
 
@@ -6440,7 +6517,8 @@ impl Attachment {
             | Self::GitHubUrl { .. }
             | Self::GitHubFile { .. }
             | Self::GitHubSnippet { .. }
-            | Self::ExtensionContext { .. } => None,
+            | Self::ExtensionContext { .. }
+            | Self::LabeledExtensionContext(_) => None,
         }
     }
 }

@@ -36,8 +36,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.copilot.generated.rpc.SessionSendParams;
+import com.microsoft.copilot.generated.rpc.SensitivityLabel;
 import com.microsoft.copilot.rpc.AgentMode;
 import com.microsoft.copilot.rpc.Attachment;
+import com.microsoft.copilot.rpc.ExtensionContextAttachment;
 import com.microsoft.copilot.rpc.CopilotClientOptions;
 import com.microsoft.copilot.rpc.RuntimeConnection;
 import com.microsoft.copilot.rpc.MessageOptions;
@@ -187,6 +189,44 @@ class MessageSourceTest {
                     server.takeSendParams());
             assertEquals("message-1", session.send("hello").get(5, TimeUnit.SECONDS));
             assertFalse(server.takeSendParams().has("source"));
+        }
+    }
+
+    @Test
+    void sendPreservesExtensionContextSensitivityLabels() throws Exception {
+        var fullLabel = SensitivityLabel.builder().id("00000000-0000-0000-0000-000000000001").name("Confidential")
+                .color("#ff0000").tooltip("Internal content").isEncrypted(false).build();
+        var minimalLabel = SensitivityLabel.builder().id("00000000-0000-0000-0000-000000000002").name("General")
+                .build();
+        var options = new MessageOptions().setPrompt("Review this context")
+                .setAttachments(List.of(
+                        new ExtensionContextAttachment().setCapturedAt("2026-09-18T20:00:00Z")
+                                .setExtensionId("scenario-extension").setTitle("Selected change").setCanvasId("diff")
+                                .setInstanceId("diff-17").setPayload(Map.of("selection", "active"))
+                                .setSensitivityLabel(fullLabel),
+                        new ExtensionContextAttachment().setCapturedAt("2026-09-18T20:00:00Z")
+                                .setExtensionId("scenario-extension").setTitle("General context")
+                                .setSensitivityLabel(minimalLabel),
+                        new ExtensionContextAttachment().setCapturedAt("2026-09-18T20:00:00Z")
+                                .setExtensionId("scenario-extension").setTitle("Unlabeled context")));
+
+        try (var server = new SendServer(Outcome.IDLE);
+                var client = server.createClient();
+                var session = client.createSession(sessionConfig()).get()) {
+            assertEquals("message-1", session.send(options).get());
+            assertEquals(MAPPER.readTree("""
+                    {"sessionId":"source-session","prompt":"Review this context","attachments":[
+                      {"type":"extension_context","capturedAt":"2026-09-18T20:00:00Z",
+                       "extensionId":"scenario-extension","title":"Selected change","canvasId":"diff",
+                       "instanceId":"diff-17","payload":{"selection":"active"},"sensitivityLabel":{
+                         "id":"00000000-0000-0000-0000-000000000001","name":"Confidential",
+                         "color":"#ff0000","tooltip":"Internal content","isEncrypted":false}},
+                      {"type":"extension_context","capturedAt":"2026-09-18T20:00:00Z",
+                       "extensionId":"scenario-extension","title":"General context","sensitivityLabel":{
+                         "id":"00000000-0000-0000-0000-000000000002","name":"General"}},
+                      {"type":"extension_context","capturedAt":"2026-09-18T20:00:00Z",
+                       "extensionId":"scenario-extension","title":"Unlabeled context"}]}
+                    """), server.takeSendParams());
         }
     }
 

@@ -214,6 +214,10 @@ async fn github_and_combined_transports_preserve_optional_results() {
         if local {
             expected["localServer"] = json!({});
             result["url"] = json!("ws://127.0.0.1:4321");
+            result["publicIdentity"] = json!({
+                "computeId": "compute", "generation": "listener-generation",
+                "address": "ws://127.0.0.1:4321", "encryptionKeys": []
+            });
         }
         assert_eq!(request["params"], expected);
         peer.respond(&request, result).await;
@@ -222,6 +226,17 @@ async fn github_and_combined_transports_preserve_optional_results() {
         assert_eq!(host.url.as_deref(), local.then_some("ws://127.0.0.1:4321"));
         assert_eq!(host.token, None);
         assert_eq!(host.pid, None);
+        if local {
+            let identity = host
+                .public_identity
+                .as_ref()
+                .expect("public identity retained");
+            assert_eq!(identity.compute_id, "compute");
+            assert_eq!(identity.generation, "listener-generation");
+            assert_eq!(Some(&identity.address), host.url.as_ref());
+        } else {
+            assert!(host.public_identity.is_none());
+        }
     }
 }
 

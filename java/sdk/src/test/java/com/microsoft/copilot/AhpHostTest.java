@@ -328,6 +328,14 @@ class AhpHostTest {
                 assertEquals(local ? "test-token" : null, host.getToken());
                 assertEquals(github ? "environment-123" : null, host.getEnvironmentId());
                 assertNull(host.getPid());
+                if (local) {
+                    assertNotNull(host.getPublicIdentity());
+                    assertEquals("compute", host.getPublicIdentity().computeId());
+                    assertEquals("listener-generation", host.getPublicIdentity().generation());
+                    assertEquals(host.getUrl(), host.getPublicIdentity().address());
+                } else {
+                    assertNull(host.getPublicIdentity());
+                }
             }
         }
     }
@@ -795,6 +803,9 @@ class AhpHostTest {
                             result.put("hostId", params.get("hostId").asText());
                             if (params.hasNonNull("localServer")) {
                                 result.put("url", "ws://127.0.0.1:12345");
+                                result.put("publicIdentity",
+                                        Map.of("computeId", "compute", "generation", "listener-generation", "address",
+                                                "ws://127.0.0.1:12345", "encryptionKeys", List.of()));
                                 result.put("token", "test-token");
                             }
                             if (params.hasNonNull("githubEnvironment")) {

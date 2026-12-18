@@ -5,6 +5,7 @@
 import type {
     HostExitedNotification,
     HostStartResult,
+    HostPublicIdentity,
     HostPublishSessionResult,
     HostUnpublishSessionResult,
     HostListSessionsResult,
@@ -147,6 +148,8 @@ export class AhpHost {
     readonly token: string | undefined;
     /** Legacy separate host process ID. Absent for in-process listeners; use dispose() to stop. */
     readonly pid: number | undefined;
+    /** Credential-free listener identity, absent unless standalone SSH hosting is enabled. */
+    readonly publicIdentity: HostPublicIdentity | undefined;
 
     /** @internal */
     constructor(
@@ -166,6 +169,7 @@ export class AhpHost {
         this.environmentId = info.environmentId;
         this.token = info.token;
         this.pid = info.pid;
+        this.publicIdentity = info.publicIdentity;
     }
 
     /** Ask the runtime to stop the listener and await its cleanup, on every call. */

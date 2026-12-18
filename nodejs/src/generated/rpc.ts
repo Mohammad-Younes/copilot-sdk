@@ -31218,6 +31218,56 @@ export interface HostPolicyPreCheckResult {
   policyRevision: number;
 }
 /**
+ * Public metadata from a live host; obtaining it does not authorize a connection.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "HostPublicIdentity".
+ */
+/** @experimental */
+export interface HostPublicIdentity {
+  /**
+   * Stable compute identity selecting the host's catalog within its runtime data directory.
+   */
+  computeId: string;
+  /**
+   * Runtime-generated listener UUID, fresh on every start even when the caller reuses hostId; not a compute identity.
+   */
+  generation: string;
+  /**
+   * Actual bound WebSocket endpoint, without connection credentials.
+   */
+  address: string;
+  /**
+   * Current backend sealing keys. An empty set means sealing is unavailable.
+   */
+  encryptionKeys: HostSealingKey[];
+}
+/**
+ * A public sealing key in the host endpoint-record shape; never contains private key material.
+ *
+ * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
+ * via the `definition` "HostSealingKey".
+ */
+/** @experimental */
+export interface HostSealingKey {
+  /**
+   * Backend-generated identifier selecting the recipient key.
+   */
+  keyId: string;
+  /**
+   * Trust domain served by this key, such as auth-token or mcp-auth-token.
+   */
+  use: string;
+  /**
+   * Backend-supported sealing algorithm.
+   */
+  algorithm: string;
+  /**
+   * Standard base64-encoded public recipient key.
+   */
+  publicKey: string;
+}
+/**
  * Publishes a resident session attached to the listener's owning connection.
  *
  * This interface was referenced by `_RpcSchemaRoot`'s JSON-Schema
@@ -31259,6 +31309,10 @@ export interface HostPublishSessionResult {
  */
 /** @experimental */
 export interface HostReadyRequest {
+  /**
+   * Current backend public sealing keys, supplied only for opted-in direct-listener discovery.
+   */
+  encryptionKeys?: HostSealingKey[];
   /**
    * Actual bound WebSocket URL.
    */
@@ -31697,6 +31751,10 @@ export interface HostStartResult {
    * Separate host process ID, when provided by a legacy runtime. Absent for in-process listeners.
    */
   pid?: number;
+  /**
+   * Credential-free direct-listener identity, present only with STANDALONE_SSH_HOST enabled.
+   */
+  publicIdentity?: HostPublicIdentity;
 }
 /**
  * Application facts for the runtime-owned process telemetry pipeline.

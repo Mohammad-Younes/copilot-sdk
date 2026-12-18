@@ -10801,7 +10801,7 @@ public sealed partial class SensitivityLabelFailure
     public int? Status { get; set; }
 }
 
-/// <summary>A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result.</summary>
+/// <summary>A Microsoft Purview sensitivity label, as applied to a model request or reported by a tool result or extension attachment.</summary>
 /// <remarks>Nested data type for <c>SensitivityLabel</c>.</remarks>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed partial class SensitivityLabel
@@ -10996,6 +10996,12 @@ internal sealed partial class CompactionCompleteAttemptMetrics
     [JsonInclude]
     [JsonPropertyName("summarizerReasoningEffort")]
     internal string? SummarizerReasoningEffort { get; set; }
+
+    /// <summary>Bounded stage of a failed local summarizer setup. Absent for other compaction outcomes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonInclude]
+    [JsonPropertyName("summarizerSetupStage")]
+    internal string? SummarizerSetupStage { get; set; }
 
     /// <summary>Estimated time the machine spent suspended or asleep during the compaction, in milliseconds.</summary>
     [JsonConverter(typeof(MillisecondsTimeSpanConverter))]
@@ -12192,6 +12198,12 @@ public sealed partial class AttachmentExtensionContext : Attachment
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("payload")]
     public JsonElement? Payload { get; set; }
+
+    /// <summary>Optional provider-reported sensitivity label. Attachment metadata only; never included in model context or used for access control.</summary>
+    [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("sensitivityLabel")]
+    public SensitivityLabel? SensitivityLabel { get; set; }
 
     /// <summary>Human-readable composer pill label.</summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Safe for generated string properties: JSON Schema minLength/maxLength map to string length validation, not reflection over trimmed Count members")]

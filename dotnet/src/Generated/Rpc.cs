@@ -638,6 +638,48 @@ internal sealed class HostReleaseSessionRequest
     public string HandoffId { get; set; } = string.Empty;
 }
 
+/// <summary>A public sealing key in the host endpoint-record shape; never contains private key material.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class HostSealingKey
+{
+    /// <summary>Backend-supported sealing algorithm.</summary>
+    [JsonPropertyName("algorithm")]
+    public string Algorithm { get; set; } = string.Empty;
+
+    /// <summary>Backend-generated identifier selecting the recipient key.</summary>
+    [JsonPropertyName("keyId")]
+    public string KeyId { get; set; } = string.Empty;
+
+    /// <summary>Standard base64-encoded public recipient key.</summary>
+    [JsonPropertyName("publicKey")]
+    public string PublicKey { get; set; } = string.Empty;
+
+    /// <summary>Trust domain served by this key, such as auth-token or mcp-auth-token.</summary>
+    [JsonPropertyName("use")]
+    public string Use { get; set; } = string.Empty;
+}
+
+/// <summary>Public metadata from a live host; obtaining it does not authorize a connection.</summary>
+[Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
+public sealed class HostPublicIdentity
+{
+    /// <summary>Actual bound WebSocket endpoint, without connection credentials.</summary>
+    [JsonPropertyName("address")]
+    public string Address { get; set; } = string.Empty;
+
+    /// <summary>Stable compute identity selecting the host's catalog within its runtime data directory.</summary>
+    [JsonPropertyName("computeId")]
+    public string ComputeId { get; set; } = string.Empty;
+
+    /// <summary>Current backend sealing keys. An empty set means sealing is unavailable.</summary>
+    [JsonPropertyName("encryptionKeys")]
+    public IList<HostSealingKey> EncryptionKeys { get => field ??= []; set; }
+
+    /// <summary>Runtime-generated listener UUID, fresh on every start even when the caller reuses hostId; not a compute identity.</summary>
+    [JsonPropertyName("generation")]
+    public string Generation { get; set; } = string.Empty;
+}
+
 /// <summary>Listener readiness, returned only after binding and the supervised participant's SDK handshake.</summary>
 [Experimental(global::Microsoft.Copilot.Diagnostics.Experimental)]
 public sealed class HostStartResult
@@ -655,6 +697,11 @@ public sealed class HostStartResult
     [JsonPropertyName("pid")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? Pid { get; set; }
+
+    /// <summary>Credential-free direct-listener identity, present only with STANDALONE_SSH_HOST enabled.</summary>
+    [JsonPropertyName("publicIdentity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HostPublicIdentity? PublicIdentity { get; set; }
 
     /// <summary>Secret connection token, absent when authentication is disabled.</summary>
     [JsonPropertyName("token")]
@@ -1425,6 +1472,11 @@ internal sealed class HostReadyRequest
     [JsonPropertyName("address")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Address { get; set; }
+
+    /// <summary>Current backend public sealing keys, supplied only for opted-in direct-listener discovery.</summary>
+    [JsonPropertyName("encryptionKeys")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IList<HostSealingKey>? EncryptionKeys { get; set; }
 
     /// <summary>Registered environment ID, reported only once the relay transport is connected.</summary>
     [JsonPropertyName("environmentId")]
@@ -87384,14 +87436,15 @@ public sealed class ServerHostApi
     }
 
     /// <summary>Reports a supervised hosting participant's bound AHP endpoint after its SDK handshake.</summary>
+    /// <param name="encryptionKeys">Current backend public sealing keys, supplied only for opted-in direct-listener discovery.</param>
     /// <param name="address">Actual bound WebSocket URL.</param>
     /// <param name="token">Configured secret token, absent when authentication is disabled.</param>
     /// <param name="environmentId">Registered environment ID, reported only once the relay transport is connected.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to monitor for cancellation requests. The default is <see cref="CancellationToken.None"/>.</param>
     /// <returns>Empty acknowledgement for a completed host lifecycle operation.</returns>
-    internal async Task<HostReadyResult> ReadyAsync(string? address = null, string? token = null, string? environmentId = null, CancellationToken cancellationToken = default)
+    internal async Task<HostReadyResult> ReadyAsync(IList<HostSealingKey>? encryptionKeys = null, string? address = null, string? token = null, string? environmentId = null, CancellationToken cancellationToken = default)
     {
-        var request = new HostReadyRequest { Address = address, Token = token, EnvironmentId = environmentId };
+        var request = new HostReadyRequest { EncryptionKeys = encryptionKeys, Address = address, Token = token, EnvironmentId = environmentId };
         return await CopilotClient.InvokeRpcAsync<HostReadyResult>(_rpc, "host.ready", [request], cancellationToken);
     }
 
@@ -106325,6 +106378,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(HostManagedSessionOptions))]
 [JsonSerializable(typeof(HostPrepareMcpGitHubAuthRequest))]
 [JsonSerializable(typeof(HostPrepareMcpGitHubAuthResult))]
+[JsonSerializable(typeof(HostPublicIdentity))]
 [JsonSerializable(typeof(HostPublishSessionRequest))]
 [JsonSerializable(typeof(HostPublishSessionResult))]
 [JsonSerializable(typeof(HostReadyRequest))]
@@ -106335,6 +106389,7 @@ internal static class ClientGlobalApiRegistration
 [JsonSerializable(typeof(HostReleaseSessionRetentionResult))]
 [JsonSerializable(typeof(HostRetainSessionRequest))]
 [JsonSerializable(typeof(HostRetainSessionResult))]
+[JsonSerializable(typeof(HostSealingKey))]
 [JsonSerializable(typeof(HostSessionAuthentication))]
 [JsonSerializable(typeof(HostSessionSummary))]
 [JsonSerializable(typeof(HostSetForegroundSessionRequest))]

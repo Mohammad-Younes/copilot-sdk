@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.microsoft.copilot.CopilotExperimental;
+import java.util.List;
 import javax.annotation.processing.Generated;
 
 /**
@@ -24,6 +25,8 @@ import javax.annotation.processing.Generated;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 record HostReadyParams(
+    /** Current backend public sealing keys, supplied only for opted-in direct-listener discovery. */
+    @JsonProperty("encryptionKeys") List<HostSealingKey> encryptionKeys,
     /** Actual bound WebSocket URL. */
     @JsonProperty("address") String address,
     /** Configured secret token, absent when authentication is disabled. */
@@ -53,9 +56,22 @@ record HostReadyParams(
     @com.microsoft.copilot.CopilotExperimental
     public static final class Builder {
         private Builder() {}
+        private List<HostSealingKey> encryptionKeys;
         private String address;
         private String token;
         private String environmentId;
+
+        /**
+         * Sets the {@code encryptionKeys} property.
+         * @param value the property value
+         * @return this builder
+         * @since 2.0.0
+         */
+        @com.microsoft.copilot.CopilotExperimental
+        public Builder encryptionKeys(List<HostSealingKey> value) {
+            this.encryptionKeys = value;
+            return this;
+        }
 
         /**
          * Sets the {@code address} property.
@@ -100,7 +116,7 @@ record HostReadyParams(
          * @since 2.0.0
          */
         public HostReadyParams build() {
-            return new HostReadyParams(address, token, environmentId);
+            return new HostReadyParams(encryptionKeys, address, token, environmentId);
         }
     }
 }

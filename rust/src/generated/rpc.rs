@@ -7896,6 +7896,37 @@ impl<'a> ClientRpcHost<'a> {
     ///
     /// </div>
     ///
+    /// Retains additional response fields without changing [`Self::start`].
+    pub async fn start_details(
+        &self,
+        params: HostStartRequest,
+    ) -> Result<HostStartResultDetails, Error> {
+        let wire_params = serde_json::to_value(params)?;
+        self.client
+            .call_typed(rpc_methods::HOST_START, Some(wire_params))
+            .await
+    }
+
+    /// Starts a connection-owned AHP host with explicit localServer and/or githubEnvironment transports as a supervised SDK participant.
+    ///
+    /// Wire method: `host.start`.
+    ///
+    /// # Parameters
+    ///
+    /// * `params` - Starts a supervised AHP host with at least one explicitly selected transport.
+    ///
+    /// # Returns
+    ///
+    /// Listener readiness, returned only after binding and the supervised participant's SDK handshake.
+    ///
+    /// <div class="warning">
+    ///
+    /// **Experimental.** This API is part of an experimental wire-protocol surface
+    /// and may change or be removed in future SDK or CLI releases. Pin both the
+    /// SDK and CLI versions if your code depends on it.
+    ///
+    /// </div>
+    ///
     /// Accepts [`HostStartOptions`], including inputs added after [`HostStartRequest`].
     pub async fn start_with_options(
         &self,
